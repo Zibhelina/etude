@@ -30,6 +30,7 @@ import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { buildCrumbs, isMarkdownFile, saveSource, saveWrap, sourceOf, wrapOf } from "./helpers";
 import { NoteBreadcrumbs, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, NotebookBack } from "./note-topbar";
 import { exportNote } from "./export-note";
+import { MountedDraftRecovery } from "./draft-recovery-bar";
 
 /** A link in a Markdown file that was clicked: a [[name]], or the address or path of a [text](link). */
 export type FileLink = { kind: "wiki" | "href"; target: string };
@@ -246,6 +247,7 @@ export function FileView({ note, all, onTitle, onContent, saveState, onPick, onS
           </DropdownMenu>
         </span>
       </div>
+      {!ro && <MountedDraftRecovery noteId={note.id} />}
       <div ref={host} className={cn("note-file-editor", live && "note-md-editor", vim && "is-vim")} />
       {!ro && isPhone() && <PhoneFileKeyboardBar hostRef={host} />}
       <div className="note-file-status" aria-label={t("notes.view.fileStatusAria")}>

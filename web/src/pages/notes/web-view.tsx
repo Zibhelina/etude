@@ -11,6 +11,7 @@ import { EditedBy, ShareBits, useReadOnly } from "@/components/note-share";
 import { buildCrumbs, display } from "./helpers";
 import { NoteBreadcrumbs, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, NotebookBack } from "./note-topbar";
 import { exportNote } from "./export-note";
+import { MountedDraftRecovery } from "./draft-recovery-bar";
 
 /** A web file, open on its own: running big, and its HTML beside it (or under it) while you edit. */
 export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }: {
@@ -71,6 +72,7 @@ export function WebNoteView({ note, all, saveState, onPick, onContent, onBack }:
           </DropdownMenu>
         </span>
       </div>
+      {!ro && <MountedDraftRecovery noteId={note.id} />}
       <div className={cn("note-web-body", code && !ro && "has-code")}>
         <div className="note-web-stage">
           <HtmlFrame html={shown} run={run} title={display({ title: noteTitle, kind: "web" })} className="note-web-frame" minHeight={200} />

@@ -1,11 +1,12 @@
 import type { Note, NoteDoc } from "@/lib/api";
 import { copyScene, detachedEditorDrafts, registerBeforeHandoff } from "../../lib/local-save.ts";
 import { clearLatestBoard, latestBoard, queueBoard, sameBoard, trackBoardPatch } from "../../editor/kanban-events.ts";
-import { hasNoteBody, NoteSaver, type FlushOptions, type FlushResult, type NoteSaverOptions, type SaveHooks, type SaveState } from "../../lib/note-saver.ts";
-import { applyNotePatch, resolveDoc, type SavePatch } from "./note-cache.ts";
+import { errorStatus, hasNoteBody, NoteSaver, type FlushOptions, type FlushResult, type NoteSaverOptions, type SaveHooks, type SaveState } from "../../lib/note-saver.ts";
+import { applyNotePatch, resolveDoc, type ResolvedSavePatch, type SavePatch } from "./note-cache.ts";
 
 type Options = Pick<NoteSaverOptions<Note, SavePatch>, "save" | "onError" | "retryMs"> & {
   holdReload?: (busy: () => boolean) => () => void;
+  saveAsNew?: (note: Note, draft: ResolvedSavePatch, kind: Note["kind"]) => Promise<Note | void>;
 };
 
 export interface WriteClient {
@@ -22,6 +23,8 @@ type Entry = {
   snapshot?: Note;
   client: WriteClient;
   error?: string;
+  errorStatus?: number | null;
+  recovering?: boolean;
 };
 
 // A metadata PATCH returns the entire server note, including any body changed elsewhere.
@@ -38,7 +41,17 @@ function acknowledgedSnapshot(before: Note | undefined, note: Note, sent: SavePa
   return note;
 }
 
-type DetachedDraft = { id: string; title: string; error: string; copyText(): string };
+export type FailedDraft = {
+  id: string;
+  noteKind: Note["kind"];
+  title: string;
+  error: string;
+  status: number | null;
+  mounted: boolean;
+  busy: boolean;
+  copyText(): string;
+  save?: () => Promise<void>;
+};
 
 // A pane borrows a writer. Changing the pane never changes the writer's target or
 // sends its draft through the lossy, bounded background queue of another note.
@@ -74,24 +87,51 @@ export function createNoteWriteCoordinator(options: Options) {
   }
 
   const listeners = new Set<() => void>();
-  let drafts: DetachedDraft[] = [];
+  let drafts: FailedDraft[] = [];
+  let failedById = new Map<string, FailedDraft>();
   function subscribe(listener: () => void) {
     listeners.add(listener);
     return () => { listeners.delete(listener); };
   }
 
+  function inferKind(entry: Entry, patch: SavePatch): Note["kind"] {
+    if (entry.snapshot?.kind) return entry.snapshot.kind;
+    if (patch.scene !== undefined) return "canvas";
+    if (patch.board !== undefined) return "kanban";
+    if (patch.content !== undefined) return "file";
+    return "page";
+  }
+
+  function discardEntry(id: string, entry: Entry, force = false) {
+    if (!force && entry.recovering) return false;
+    const board = entry.saver.pendingPatch(id)?.board;
+    if (!entry.saver.discardFailed()) return false;
+    if (board && latestBoard(id) === board) clearLatestBoard(id, "discard");
+    for (const client of clients.get(id) ?? [entry.client]) client.onDiscard?.(id);
+    return true;
+  }
+
   function updateDrafts() {
-    const next: DetachedDraft[] = [];
+    const nextDetached: FailedDraft[] = [];
+    const nextById = new Map<string, FailedDraft>();
     for (const [id, entry] of entries) {
-      if (clients.has(id) || entry.saver.state !== "error") continue;
+      if (entry.saver.state !== "error") continue;
       const patch = entry.saver.pendingPatch(id);
       if (!patch) continue;
-      const title = patch.pageTitle ?? patch.title ?? entry.snapshot?.local?.pageTitle ?? entry.snapshot?.title;
-      next.push({
-        id, title: title || id,
+      const mounted = clients.has(id);
+      const noteKind = inferKind(entry, patch);
+      const rawTitle = patch.pageTitle ?? patch.title ?? entry.snapshot?.local?.pageTitle ?? entry.snapshot?.title;
+      const title = rawTitle || id;
+      const item: FailedDraft = {
+        id,
+        noteKind,
+        title,
         error: entry.error ?? "",
+        status: entry.errorStatus ?? null,
+        mounted,
+        busy: !!entry.recovering,
         copyText() {
-          if (patch.scene) return JSON.stringify(copyScene(patch.scene, title ?? ""));
+          if (patch.scene) return JSON.stringify(copyScene(patch.scene, rawTitle ?? ""));
           if (Object.keys(patch).length === 1) {
             if (patch.content !== undefined) return patch.content;
             if (patch.title !== undefined) return patch.title;
@@ -99,10 +139,59 @@ export function createNoteWriteCoordinator(options: Options) {
           // Preserve structure, including non-text blocks and board data.
           return JSON.stringify({ ...patch, doc: resolveDoc(patch.doc) }, null, 2);
         },
-      });
+        ...(options.saveAsNew
+          ? {
+              save: async () => {
+                if (entries.get(id) !== entry || entry.recovering || entry.saver.writing) return;
+                const currentPatch = entry.saver.pendingPatch(id);
+                if (!currentPatch) return;
+                const resolved: ResolvedSavePatch = { ...currentPatch, doc: resolveDoc(currentPatch.doc) };
+                const base: Note = entry.snapshot ?? {
+                  id,
+                  title: rawTitle ?? "",
+                  kind: noteKind,
+                  doc: resolved.doc ?? { type: "doc", content: [] },
+                  text: "",
+                  scene: resolved.scene ?? null,
+                  file: null,
+                  content: resolved.content ?? null,
+                  board: resolved.board ?? null,
+                  database: undefined,
+                  icon: resolved.icon ?? null,
+                  look: resolved.look ?? {},
+                  parentId: null,
+                  position: 0,
+                  children: 0,
+                  pinned: null,
+                  archived: false,
+                  empty: false,
+                  created: "",
+                  updated: "",
+                };
+                const recovered = applyNotePatch(base, currentPatch, resolved.doc);
+                entry.recovering = true;
+                updateDrafts();
+                for (const client of clients.get(id) ?? []) client.changed();
+                try {
+                  await options.saveAsNew!(recovered, resolved, noteKind);
+                  if (entries.get(id) === entry) discardEntry(id, entry, true);
+                } finally {
+                  if (entries.get(id) === entry) {
+                    entry.recovering = false;
+                    updateDrafts();
+                    for (const client of clients.get(id) ?? []) client.changed();
+                  }
+                }
+              },
+            }
+          : {}),
+      };
+      nextById.set(id, item);
+      if (!mounted) nextDetached.push(item);
     }
-    if (!next.length && !drafts.length) return;
-    drafts = next;
+    if (!nextById.size && !failedById.size) return;
+    drafts = nextDetached;
+    failedById = nextById;
     for (const listener of listeners) listener();
   }
 
@@ -165,11 +254,14 @@ export function createNoteWriteCoordinator(options: Options) {
       retryActive: (target) => !clients.has(target),
       getHooks: () => entry.client.getHooks(),
       onSaved: (note, sent) => {
+        entry.error = undefined;
+        entry.errorStatus = undefined;
         entry.snapshot = acknowledgedSnapshot(entry.snapshot, note, sent);
         entry.client.onSaved(entry.snapshot, sent);
       },
       onError: (error, target) => {
         entry.error = error instanceof Error ? error.message : String(error);
+        entry.errorStatus = errorStatus(error);
         options.onError?.(error, target);
       },
       onStateChange: (state) => {
@@ -196,15 +288,11 @@ export function createNoteWriteCoordinator(options: Options) {
     if (!active) void flushTarget(id, { keepalive: true });
   }
 
-  // A mounted editor still owns its visible text. Only abandon a detached draft.
-  function discardFailed(id: string) {
+  // Detached drafts discard directly; mounted drafts require explicit allowMounted confirmation.
+  function discardFailed(id: string, opts?: { allowMounted?: boolean }) {
     const entry = entries.get(id);
-    if (clients.has(id) || !entry) return false;
-    const board = entry.saver.pendingPatch(id)?.board;
-    if (!entry.saver.discardFailed()) return false;
-    if (board && latestBoard(id) === board) clearLatestBoard(id, "discard");
-    entry.client.onDiscard?.(id);
-    return true;
+    if (!entry || (!opts?.allowMounted && clients.has(id))) return false;
+    return discardEntry(id, entry);
   }
 
   const writing = (id: string) => entries.get(id)?.saver.writing;
@@ -257,7 +345,7 @@ export function createNoteWriteCoordinator(options: Options) {
     return results.every((result) => result.ok) && ![...entries.keys()].some(affected);
   }
 
-  return { mount, subscribe, detachedEditorDrafts, failedDetachedDrafts: () => drafts, attach, queue, discardFailed, viewer, writing, state, has, hasKey, recover, snapshot, rebase, flushTarget, flushAll, ready };
+  return { mount, subscribe, detachedEditorDrafts, failedDetachedDrafts: () => drafts, failedDraft: (id: string) => failedById.get(id) ?? null, attach, queue, discardFailed, viewer, writing, state, has, hasKey, recover, snapshot, rebase, flushTarget, flushAll, ready };
 }
 
 export type NoteWriteCoordinator = ReturnType<typeof createNoteWriteCoordinator>;

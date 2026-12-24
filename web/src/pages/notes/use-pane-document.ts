@@ -100,7 +100,15 @@ export function usePaneDocument(ctx: PaneDocuments, pane: string, noteId: string
     writes,
     base,
     {
-      onDiscard: (id) => ctx.evictNote(id),
+      onDiscard: (id) => {
+        ctx.evictNote(id, "discard");
+        if (id === noteIdRef.current) {
+          base.current = null;
+          setNote(null);
+          setRev((r) => r + 1);
+          setRetryNonce((n) => n + 1);
+        }
+      },
       mergePage: (latest) => edRef.current && base.current?.id === latest.id ? takeTheirs(latest) : undefined,
       showFile: (latest, content) => {
         base.current = latest;

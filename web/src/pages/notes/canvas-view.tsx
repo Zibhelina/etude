@@ -14,6 +14,7 @@ import { PhoneMoreButton } from "./phone-note-menu";
 import { buildCrumbs, display } from "./helpers";
 import { NoteBreadcrumbs, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, NotebookBack } from "./note-topbar";
 import { exportNote } from "./export-note";
+import { MountedDraftRecovery } from "./draft-recovery-bar";
 
 /** A canvas note: its title in the top bar and the board filling the rest of the screen. */
 export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
@@ -65,6 +66,7 @@ export function CanvasView({ note, all, onScene, saveState, onPick, onBack }: {
           </DropdownMenu>}
         </span>
       </div>
+      {!ro && <MountedDraftRecovery noteId={note.id} />}
       <CanvasBoard key={`${note.id}:${ro}`} scene={note.scene!} onChange={onScene}
         onPrepare={(prepare, draft) => onScene(deferScene(draft, prepare))}
         name={noteTitle} onApi={(a) => (xapi.current = a)} className="note-canvas-full" readOnly={ro} presenceNote={canvasShared ? note.id : undefined} stateKey={note.id} />

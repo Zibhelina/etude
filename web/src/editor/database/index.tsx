@@ -1240,7 +1240,7 @@ const DatabaseBody = memo(function DatabaseBody({
           error={error}
           recovery={draft.recovery}
           reload={() => void draft.reload().catch(message)}
-          retry={() => draft.change({})}
+          retry={() => void draft.mergeRetry().catch(message)}
         />
         {filterOpen && !readonly && <FilterBar key={view.id} requested={requested} handled={() => requestFilter(undefined)} />}
         <div className="db-work" ref={workRef}>

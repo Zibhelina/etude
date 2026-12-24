@@ -641,7 +641,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, ctx, focused, act
               }} />
           ) : shown && isKanban(shown) ? (
             <KanbanNoteView
-              key={shown.id}
+              key={`${shown.id}:${rev}`}
               note={shown}
               all={list ?? []}
               saveState={saver.state}
@@ -728,7 +728,7 @@ export const NotePane = memo(function NotePane({ pane, noteId, ctx, focused, act
                   const saved = await saver.flush();
                   if (!saved.ok || saver.has(shown.id)) throw new Error(tr("notes.lecture.pending"));
                 }}
-                key={shown.id}
+                key={`${shown.id}:${rev}`}
                 editorRef={edRef}
                 note={shown}
                 tree={tree}

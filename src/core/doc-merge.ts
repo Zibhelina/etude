@@ -5,18 +5,70 @@
 
 type Doc = { type: "doc"; content?: unknown[] };
 
+const MAX_LCS_CELLS = 2000 * 2000;
+
 /** Pairs of indices (in a and in b) of a longest common subsequence, in order. */
 function common(a: string[], b: string[]): [number, number][] {
-  const n = a.length;
-  const m = b.length;
-  const len: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) len[i][j] = a[i] === b[j] ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
-  const out: [number, number][] = [];
-  for (let i = 0, j = 0; i < n && j < m; ) {
-    if (a[i] === b[j]) out.push([i++, j++]);
-    else if (len[i + 1][j] >= len[i][j + 1]) i++;
-    else j++;
+  let start = 0;
+  let endA = a.length;
+  let endB = b.length;
+  while (start < endA && start < endB && a[start] === b[start]) start++;
+  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
+    endA--;
+    endB--;
   }
+  const out: [number, number][] = [];
+  for (let i = 0; i < start; i++) out.push([i, i]);
+  const n = endA - start;
+  const m = endB - start;
+  if (n > 0 && m > 0) {
+    if (n * m <= MAX_LCS_CELLS) {
+      const stride = m + 1;
+      const len = new Int32Array((n + 1) * stride);
+      for (let i = n - 1; i >= 0; i--) {
+        const ai = a[start + i];
+        const row = i * stride;
+        const nextRow = (i + 1) * stride;
+        for (let j = m - 1; j >= 0; j--) {
+          len[row + j] = ai === b[start + j] ? len[nextRow + j + 1] + 1 : Math.max(len[nextRow + j], len[row + j + 1]);
+        }
+      }
+      for (let i = 0, j = 0; i < n && j < m; ) {
+        if (a[start + i] === b[start + j]) {
+          out.push([start + i, start + j]);
+          i++;
+          j++;
+        } else if (len[(i + 1) * stride + j] >= len[i * stride + j + 1]) {
+          i++;
+        } else {
+          j++;
+        }
+      }
+    } else {
+      // Avoid quadratic DP memory blowup on huge divergent inputs: anchor on unique matching items in order.
+      const countsA = new Map<string, number>();
+      const countsB = new Map<string, number>();
+      const indexB = new Map<string, number>();
+      for (let i = 0; i < n; i++) countsA.set(a[start + i], (countsA.get(a[start + i]) ?? 0) + 1);
+      for (let j = 0; j < m; j++) {
+        const s = b[start + j];
+        countsB.set(s, (countsB.get(s) ?? 0) + 1);
+        indexB.set(s, j);
+      }
+      let lastJ = -1;
+      for (let i = 0; i < n; i++) {
+        const s = a[start + i];
+        if (countsA.get(s) !== 1 || countsB.get(s) !== 1) continue;
+        const j = indexB.get(s)!;
+        if (j > lastJ) {
+          out.push([start + i, start + j]);
+          lastJ = j;
+        }
+      }
+    }
+  }
+  const tail = a.length - endA;
+  for (let k = 0; k < tail; k++) out.push([endA + k, endB + k]);
   return out;
 }
 
@@ -52,7 +104,8 @@ export function merge3(base: string[], mine: string[], theirs: string[]): { resu
     else if (same(t, b) || same(m, t)) result.push(...m);
     else {
       conflicts++;
-      result.push(...m, ...t.filter((x) => !m.includes(x)));
+      const mineSet = new Set(m);
+      result.push(...m, ...t.filter((x) => !mineSet.has(x)));
     }
     if (b1 < base.length) result.push(base[b1]);
     b0 = b1 + 1;

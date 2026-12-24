@@ -8,6 +8,7 @@ import { draftRecoveryActions, guardLocalSave, missingEditorTarget } from "@/lib
 import { api, ApiError, type Note } from "@/lib/api";
 import type { DatabaseDoc } from "../../../src/core/database.ts";
 import { mergeDatabase, sameValue, shareDatabase } from "./database/merge.ts";
+import { noteChanged } from "../lib/note-revision.ts";
 import { toast } from "sonner";
 
 type Entry = { note: Note; saving?: boolean; error?: string; missing?: boolean; recovering?: boolean; revision: number };
@@ -54,7 +55,7 @@ function publish(d: Draft, next: Entry) {
   window.dispatchEvent(new CustomEvent(DATABASE_CHANGED, { detail: next }));
 }
 function receive(d: Draft, note: Note, force = false) {
-  if (note.archived || !note.database || (!force && (d.current.saving || d.current.error || note.updated <= d.saved.updated))) return;
+  if (note.archived || !note.database || (!force && (d.current.saving || d.current.error || !noteChanged(d.saved.id, note.updated, d.saved.updated)))) return;
   d.past.length = d.future.length = 0;
   d.saved = note;
   publish(d, { note, revision: d.current.revision + 1 });
@@ -64,7 +65,7 @@ function receive(d: Draft, note: Note, force = false) {
 function absorb(d: Draft, note: Note) {
   if (note.archived || !note.database || d.current.missing) return;
   if (d.writing) {
-    if (!d.incoming || note.updated > d.incoming.updated) d.incoming = note;
+    if (!d.incoming || noteChanged(d.saved.id, note.updated, d.incoming.updated)) d.incoming = note;
     return;
   }
   rebase(d, note);
@@ -72,7 +73,7 @@ function absorb(d: Draft, note: Note) {
 
 function rebase(d: Draft, note: Note): boolean {
   const { current, saved } = d;
-  if (note.updated <= saved.updated) return false;
+  if (!noteChanged(saved.id, note.updated, saved.updated)) return false;
   if (!current.saving && !current.error) {
     receive(d, note, true);
     return true;
@@ -367,16 +368,17 @@ function metadata(before: Note, after: Note) {
   };
 }
 
-async function flush(d: Draft, leaving = false): Promise<boolean> {
+async function flush(d: Draft, leaving = false, mergeOnConflict = false): Promise<boolean> {
   window.clearTimeout(d.timer);
   if (d.writing) return d.writing;
   // A save sent now would carry a base the running server write is about to replace.
-  if (d.serverWrites.size && !leaving) return Promise.all(d.serverWrites).then(() => flush(d));
+  if (d.serverWrites.size && !leaving) return Promise.all(d.serverWrites).then(() => flush(d, false, mergeOnConflict));
   if (d.current.missing) return !d.current.error;
   if (d.current.error) publish(d, { note: d.current.note, revision: d.current.revision, saving: true });
   if (!d.current.saving) return true;
   d.writing = (async () => {
     const pendingRefreshes = new Set<string>();
+    let conflicts = 0;
     try {
       while (d.current.saving) {
         const { note, revision } = d.current;
@@ -394,9 +396,16 @@ async function flush(d: Draft, leaving = false): Promise<boolean> {
         ).catch(async (error: unknown) => {
           if ((error as { status?: number })?.status !== 409) throw error;
           await Promise.all(d.serverWrites);
-          if (!takeIncoming(d)) throw error;
+          if (takeIncoming(d)) return undefined;
+          if (!mergeOnConflict || conflicts >= 3) throw error;
+          const latest = await api.note(d.saved.id);
+          if (latest.archived || !latest.database) throw new ApiError(t("notes.database.unavailable"), 404);
+          if (!rebase(d, latest)) throw error;
+          conflicts++;
+          return undefined;
         });
         if (!reply) continue;
+        conflicts = 0;
         if (reply.archived || !reply.database) throw new ApiError(t("notes.database.unavailable"), 404);
         const fresh: Note = { ...reply, database: shareDatabase(note.database, reply.database) };
         const mirroredTargets = body
@@ -532,7 +541,7 @@ export function useDatabaseDraft(initial: Note, active = true) {
       checking = true;
       try {
         const { updated } = await api.noteStamp(id);
-        if (!live || document.hidden || updated <= d.saved.updated) return;
+        if (!live || document.hidden || !noteChanged(id, updated, d.saved.updated)) return;
         const n = await api.note(id);
         if (live) receive(d, n);
       } catch {
@@ -573,6 +582,11 @@ export function useDatabaseDraft(initial: Note, active = true) {
     change,
     latest: () => d.current.note,
     flush: () => flush(d),
+    mergeRetry: async () => {
+      if (d.writing || d.current.missing) return false;
+      if (!d.current.saving) publish(d, { note: d.current.note, saving: true, revision: d.current.revision + 1 });
+      return flush(d, false, true);
+    },
     /** Adds one undo step, or extends the last one while someone keeps typing in the same view field. */
     record: (before: DatabaseDoc, next: DatabaseDoc) => {
       const field = viewTextField(before, next);

@@ -24,11 +24,11 @@ export function markedFiles(host: FoldersHost, which: "pinned" | "opened", limit
 
 export async function resolveLink(host: FoldersHost, fromId: string, target: string): Promise<string | null> {
   const { folder, rel } = host.at(fromId);
-  let t = String(target ?? "").trim();
+  let t = String(target ?? "").trim().split("|")[0].split("#")[0].trim();
   try {
-    t = decodeURI(t);
+    t = decodeURIComponent(t);
   } catch {}
-  t = t.split("|")[0].split("#")[0].trim().replace(/\\/g, "/");
+  t = t.trim().replace(/\\/g, "/");
   if (!t) return fromId;
   if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return null;
   const here = parentRel(rel);

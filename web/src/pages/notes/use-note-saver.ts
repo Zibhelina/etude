@@ -6,6 +6,8 @@ import { t as tr } from "@/lib/i18n";
 import { type SaveHooks as SaverHooks } from "@/lib/note-saver";
 import { api, ApiError, type Note } from "@/lib/api";
 import { holdReload } from "@/lib/live-reload";
+import { copyScene } from "@/lib/local-save";
+import { navigate } from "@/lib/router";
 import { saveBoardPatch } from "@/editor/kanban-events";
 import type { ResolvedSavePatch, SavePatch } from "./note-cache";
 import { createNoteWriteCoordinator, type NoteWriteCoordinator, type WriteClient } from "./note-write-coordinator";
@@ -30,6 +32,31 @@ export const notebookWrites = createNoteWriteCoordinator({
     });
   },
   onError: (e) => toast.error(tr("notes.toast.saveFailed", { error: (e as Error).message })),
+  async saveAsNew(recovered, draft, kind) {
+    const title = recovered.local?.pageTitle ?? recovered.title ?? "";
+    let saved: Note;
+    if (kind === "canvas") {
+      const scene = draft.scene ?? recovered.scene;
+      const copied = scene ? copyScene(scene, title) : null;
+      const hasPendingPicture = !!copied && Object.values(copied.files as Record<string, { dataURL?: string }>).some((f) => !!f?.dataURL);
+      saved = hasPendingPicture
+        ? await api.importExcalidraw(JSON.stringify(copied), title)
+        : await api.createNote({ kind: "canvas", title, icon: recovered.icon, scene: scene ?? undefined });
+    } else if (kind === "kanban") {
+      saved = await api.createNote({ kind: "kanban", title, icon: recovered.icon, board: draft.board ?? recovered.board ?? undefined });
+    } else if (kind === "web") {
+      saved = await api.createNote({ kind: "web", title, icon: recovered.icon, content: draft.content ?? recovered.content ?? "" });
+    } else if (kind === "file") {
+      saved = await api.createNote({ kind: "file", title: recovered.local?.name ?? title, icon: recovered.icon, content: draft.content ?? recovered.content ?? "" });
+    } else {
+      saved = await api.createNote({ kind: "page", title, icon: recovered.icon, doc: draft.doc ?? recovered.doc });
+    }
+    window.dispatchEvent(new window.Event("etude:notes-changed"));
+    toast.success(tr("notes.save.saved"), {
+      action: { label: tr("notes.editor.common.open"), onClick: () => navigate("/notes?id=" + encodeURIComponent(saved.id)) },
+    });
+    return saved;
+  },
 });
 
 export function* pendingSavesFor(id: string) {

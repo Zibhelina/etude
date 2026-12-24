@@ -35,6 +35,8 @@
 .kb-icon:hover, .kb-icon.is-open { background: color-mix(in oklab, var(--foreground) 8%, transparent); color: var(--foreground); }
 .kb-colmenu { opacity: 0; transition: opacity 0.12s; }
 .kb-col:hover .kb-colmenu, .kb-colmenu.is-open, .kb-colmenu:focus-visible, [data-device="phone"] .kb-colmenu, .kb-board:not(:hover) .kb-colmenu:focus { opacity: 1; }
+[data-device="phone"] .kb-colmenu { position: relative; }
+[data-device="phone"] .kb-colmenu::after { content: ""; position: absolute; inset: -9px; }
 @media (hover: none) { .kb-colmenu { opacity: 1; } }
 .kb-list { display: flex; flex-direction: column; gap: 8px; padding: 3px 8px 4px; min-height: 10px; overflow-y: auto; overscroll-behavior: contain; }
 .kb-card { position: relative; background: var(--kb-card); border-radius: 15px; border: 1px solid var(--et-tile-border); box-shadow: none; padding: 11px 13px 12px; cursor: pointer; font-size: 13.5px; line-height: 1.44; outline: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: border-color 150ms ease, transform 200ms var(--et-spring); overflow-wrap: anywhere; }

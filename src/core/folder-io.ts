@@ -78,15 +78,17 @@ export const isDir = (path: string) => !!statOrNull(path)?.isDirectory();
 
 export const reason = (e: unknown) => String((e as { code?: string })?.code ?? (e as Error)?.message ?? e);
 
+export const entryExists = (path: string) => fs.lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+
 /** `name` if nothing in `dir` has it, else "name 1", "name 2"… before the extension. */
 export function freeName(dir: string, name: string): string {
-  if (!fs.existsSync(join(dir, name))) return name;
+  if (!entryExists(join(dir, name))) return name;
   const dot = name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : "";
   for (let i = 1; i < 10_000; i++) {
     const next = `${stem} ${i}${ext}`;
-    if (!fs.existsSync(join(dir, next))) return next;
+    if (!entryExists(join(dir, next))) return next;
   }
   throw new EtudeError(`too many files called "${name}"`, 409);
 }

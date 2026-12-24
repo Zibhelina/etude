@@ -114,9 +114,17 @@ export function DraftRecovery() {
   return (
     <div className="max-h-[40dvh] divide-y overflow-y-auto border-b bg-muted/50 text-sm text-foreground" data-draft-recovery>
       {drafts.map((draft) => {
-        const portal = "kind" in draft ? draft : null;
-        const saveLabel = portal?.kind === "web" ? tr("notes.editor.portal.saveDraft")
-          : tr("editor.common.save") + " · " + (portal?.kind === "canvas" ? tr("notes.menu.newCanvas") : tr("notes.menu.newKanban"));
+        const portal = "discard" in draft ? draft : null;
+        const kind = "discard" in draft ? draft.kind : draft.noteKind;
+        const saveLabel = kind === "web" ? tr("notes.editor.portal.saveDraft")
+          : tr("editor.common.save") + " · " + (
+            kind === "canvas" ? tr("notes.menu.newCanvas")
+              : kind === "kanban" ? tr("notes.menu.newKanban")
+              : kind === "file" ? tr("notes.newFile.title")
+              : tr("notes.menu.newPage")
+          );
+        const busy = draft.busy;
+        const save = draft.save;
         return (
           <div key={(portal?.kind ?? "page") + ":" + draft.id} role="group" aria-label={draft.title} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
             <div role="status" className="min-w-0 flex-1 basis-56 wrap-anywhere">
@@ -124,15 +132,15 @@ export function DraftRecovery() {
               <p className="text-muted-foreground">{tr("notes.view.saveError", { error: draft.error })}</p>
             </div>
             {(!portal || portal.retry) && (
-              <Action variant="outline" disabled={portal?.busy} onClick={() => void (portal ? portal.retry?.() : notebookWrites.flushTarget(draft.id))}>{tr("notes.database.retry")}</Action>
+              <Action variant="outline" disabled={busy} onClick={() => void (portal ? portal.retry?.() : notebookWrites.flushTarget(draft.id))}>{tr("notes.database.retry")}</Action>
             )}
             <Action variant="ghost" onClick={() => void copy(draft)}>{portal ? tr("notes.editor.portal.copyDraft") : tr("notes.database.copy")}</Action>
-            {portal && (
-              <Action variant="outline" disabled={portal.busy} className="h-auto max-w-full whitespace-normal py-2"
-                onClick={() => void portal.save().catch(error => toast.error(tr("notes.save.error"), { description: String(error) }))}>{saveLabel}</Action>
+            {save && (
+              <Action variant="outline" disabled={busy} className="h-auto max-w-full whitespace-normal py-2"
+                onClick={() => void save().catch(error => toast.error(tr("notes.save.error"), { description: String(error) }))}>{saveLabel}</Action>
             )}
             <AlertDialog>
-              <AlertDialogTrigger asChild><Action variant="ghost" disabled={portal?.busy}>{portal ? tr("notes.editor.portal.discardDraft") : tr("editor.common.discard")}</Action></AlertDialogTrigger>
+              <AlertDialogTrigger asChild><Action variant="ghost" disabled={busy}>{portal ? tr("notes.editor.portal.discardDraft") : tr("editor.common.discard")}</Action></AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>{tr("compose.discard")}</AlertDialogTitle>
@@ -140,7 +148,7 @@ export function DraftRecovery() {
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>{tr("notes.common.cancel")}</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" disabled={portal?.busy} onClick={() => portal ? portal.discard() : notebookWrites.discardFailed(draft.id)}>{tr("compose.discardAction")}</AlertDialogAction>
+                  <AlertDialogAction variant="destructive" disabled={busy} onClick={() => portal ? portal.discard() : notebookWrites.discardFailed(draft.id)}>{tr("compose.discardAction")}</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -697,15 +705,9 @@ export function NotesPage({
                   <DropdownMenuItem onSelect={() => setTutorialAsk(true)}>{tr("notes.menu.tutorial")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <button type="button" onClick={() => void add(null, "canvas")} aria-label={tr("notes.menu.newCanvas")} title={tr("notes.menu.newCanvas")} className="note-row-act is-visible">
-                <PenTool className="size-4" />
-              </button>
-              <button type="button" onClick={() => void addFolder(null)} aria-label={tr("notes.menu.newFolder")} title={tr("notes.menu.newFolder")} className="note-row-act is-visible">
-                <FolderPlus className="size-4" />
-              </button>
-              <button type="button" onClick={() => void add(null)} aria-label={tr("notes.menu.newPage")} title={`${tr("notes.menu.newPage")} (Ctrl+Alt+N)`} className="note-row-act is-visible">
-                <FilePlus2 className="size-4" />
-              </button>
+              <button type="button" onClick={() => void add(null, "canvas")} aria-label={tr("notes.menu.newCanvas")} title={tr("notes.menu.newCanvas")} className="note-row-act is-visible"><PenTool className="size-4" /></button>
+              <button type="button" onClick={() => void addFolder(null)} aria-label={tr("notes.menu.newFolder")} title={tr("notes.menu.newFolder")} className="note-row-act is-visible"><FolderPlus className="size-4" /></button>
+              <button type="button" onClick={() => void add(null)} aria-label={tr("notes.menu.newPage")} title={`${tr("notes.menu.newPage")} (Ctrl+Alt+N)`} className="note-row-act is-visible"><FilePlus2 className="size-4" /></button>
             </span>
           </div>
           <div role="tree" className="notes-tree-list">
@@ -725,24 +727,12 @@ export function NotesPage({
                 menuItems={stableMenuItems}
               />
             )}
-            <button type="button" onClick={() => void add(null)} className="note-row note-new">
-              <Plus className="size-3.5" /> {tr("notes.menu.newPage")}
-            </button>
-            <button type="button" onClick={() => void add(null, "canvas")} className="note-row note-new">
-              <PenTool className="size-3.5" /> {tr("notes.menu.newCanvas")}
-            </button>
-            <button type="button" onClick={() => setNewFileIn(null)} className="note-row note-new">
-              <FileCode2 className="size-3.5" /> {tr("notes.newFile.title")}
-            </button>
-            <button type="button" onClick={() => void add(null, "web")} className="note-row note-new">
-              <Code2 className="size-3.5" /> {tr("notes.menu.newWebFile")}
-            </button>
-            <button type="button" onClick={() => void add(null, "database")} className="note-row note-new">
-              <Database className="size-3.5" /> {tr("notes.menu.newDatabase")}
-            </button>
-            <button type="button" onClick={() => void add(null, "kanban")} className="note-row note-new">
-              <SquareKanban className="size-3.5" /> {tr("notes.menu.newKanban")}
-            </button>
+            <button type="button" onClick={() => void add(null)} className="note-row note-new"><Plus className="size-3.5" /> {tr("notes.menu.newPage")}</button>
+            <button type="button" onClick={() => void add(null, "canvas")} className="note-row note-new"><PenTool className="size-3.5" /> {tr("notes.menu.newCanvas")}</button>
+            <button type="button" onClick={() => setNewFileIn(null)} className="note-row note-new"><FileCode2 className="size-3.5" /> {tr("notes.newFile.title")}</button>
+            <button type="button" onClick={() => void add(null, "web")} className="note-row note-new"><Code2 className="size-3.5" /> {tr("notes.menu.newWebFile")}</button>
+            <button type="button" onClick={() => void add(null, "database")} className="note-row note-new"><Database className="size-3.5" /> {tr("notes.menu.newDatabase")}</button>
+            <button type="button" onClick={() => void add(null, "kanban")} className="note-row note-new"><SquareKanban className="size-3.5" /> {tr("notes.menu.newKanban")}</button>
           </div>
         </aside>
       )}

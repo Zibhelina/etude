@@ -530,6 +530,11 @@ export function docToMarkdown(doc: DocNode, title?: string): string {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const SAFE_MEDIA_URL = /^(https?:\/\/|\/media\/)/i;
+const safeMediaUrl = (u: unknown): string | null => {
+  const s = String(u ?? "").trim();
+  return SAFE_MEDIA_URL.test(s) ? s : null;
+};
 
 function inlineHtml(nodes: DocNode[] | undefined): string {
   return (nodes ?? [])
@@ -545,7 +550,10 @@ function inlineHtml(nodes: DocNode[] | undefined): string {
         else if (m.type === "underline") t = `<u>${t}</u>`;
         else if (m.type === "strike") t = `<s>${t}</s>`;
         else if (m.type === "code") t = `<code>${t}</code>`;
-        else if (m.type === "link" && /^(https?:|mailto:)/i.test(String(m.attrs?.href))) t = `<a href="${esc(String(m.attrs?.href))}">${t}</a>`;
+        else if (m.type === "link") {
+          const href = String(m.attrs?.href ?? "").trim();
+          if (/^(https?:\/\/|mailto:)/i.test(href)) t = `<a href="${esc(href)}">${t}</a>`;
+        }
         else if (m.type === "textStyle") {
           const st = styleOf(m.attrs);
           if (st) t = `<span style="${st}">${t}</span>`;
@@ -596,6 +604,8 @@ function blockHtml(n: DocNode): string {
     case "horizontalRule":
       return "<hr>";
     case "image": {
+      const src = safeMediaUrl(n.attrs?.src);
+      if (!src) return "";
       const w = typeof n.attrs?.width === "number" && Number.isFinite(n.attrs.width) && n.attrs.width > 0 ? Math.round(n.attrs.width) : null;
       const h = typeof n.attrs?.height === "number" && Number.isFinite(n.attrs.height) && n.attrs.height > 0 ? Math.round(n.attrs.height) : null;
       const cx = typeof n.attrs?.cropX === "number" && Number.isFinite(n.attrs.cropX) && n.attrs.cropX >= 0 && n.attrs.cropX <= 100 ? Math.round(n.attrs.cropX * 10) / 10 : null;
@@ -607,7 +617,7 @@ function blockHtml(n: DocNode): string {
           ? ` style="width:${w}px;max-width:100%;height:auto;aspect-ratio:${w}/${h};object-fit:cover${pos}"`
           : ` style="width:100%;height:${h}px;object-fit:cover${pos}"`
         : "";
-      const img = `<img src="${esc(String(n.attrs?.src ?? ""))}" alt="${esc(String(n.attrs?.alt ?? ""))}"${w ? ` width="${w}"` : ""}${h ? ` height="${h}"` : ""}${style}>`;
+      const img = `<img src="${esc(src)}" alt="${esc(String(n.attrs?.alt ?? ""))}"${w ? ` width="${w}"` : ""}${h ? ` height="${h}"` : ""}${style}>`;
       return align ? `<div style="text-align:${align}">${img}</div>` : img;
     }
     case "canvasEmbed":
@@ -622,10 +632,14 @@ function blockHtml(n: DocNode): string {
       return `<div class="math">\\[${esc(String(n.attrs?.latex ?? ""))}\\]</div>`;
     case "htmlEmbed":
       return `<iframe class="embed" sandbox="allow-scripts" srcdoc="${esc(String(n.attrs?.html ?? ""))}"></iframe>`;
-    case "noteVideo":
-      return n.attrs?.src ? `<video src="${esc(String(n.attrs.src))}" controls></video>` : "";
-    case "notePdf":
-      return n.attrs?.src ? `<p><a href="${esc(String(n.attrs.src))}">${esc(String(n.attrs?.name ?? "PDF"))}</a></p>` : "";
+    case "noteVideo": {
+      const src = safeMediaUrl(n.attrs?.src);
+      return src ? `<video src="${esc(src)}" controls></video>` : "";
+    }
+    case "notePdf": {
+      const src = safeMediaUrl(n.attrs?.src);
+      return src ? `<p><a href="${esc(src)}">${esc(String(n.attrs?.name ?? "PDF"))}</a></p>` : "";
+    }
     case "callout":
       return `<aside class="callout ${esc(String(n.attrs?.kind ?? "note"))}">${inner()}</aside>`;
     case "details":

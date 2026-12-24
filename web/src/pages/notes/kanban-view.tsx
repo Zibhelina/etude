@@ -18,6 +18,7 @@ import { buildCrumbs, display } from "./helpers";
 import { NoteBreadcrumbs, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, NotebookBack } from "./note-topbar";
 import { titleHint } from "./page-view";
 import { exportNote } from "./export-note";
+import { MountedDraftRecovery } from "./draft-recovery-bar";
 
 /** A board open on its own: its name, a filter, and the columns filling the rest of the screen. */
 export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTitle, onBoard, links, onBack }: {
@@ -116,6 +117,7 @@ export function KanbanNoteView({ note, all, saveState, onPick, onTitle, onPageTi
           </DropdownMenu>}
         </span>
       </div>
+      {!ro && <MountedDraftRecovery noteId={note.id} />}
       {phone && (
         <NotebookSheet open={archivedOpen} onClose={() => setArchivedOpen(false)} title={t("notes.view.archivedCards")} done={t("decks.common.done")}>
           <div className="kb-pop"><ArchivedList board={board} onChange={change} /></div>

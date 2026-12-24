@@ -397,6 +397,11 @@ html[data-device="phone"] body:has(.lecture-dock) .pn-starter-dock { display: no
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+[data-device="phone"] .pn-pc-pin::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
 [data-device="phone"] .pn-pc-pin.is-pinned {
   color: var(--foreground);
 }

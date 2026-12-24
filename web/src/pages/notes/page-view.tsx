@@ -31,6 +31,7 @@ import { buildCrumbs, display, fallbackIcon, type Tree } from "./helpers";
 import { NoteBreadcrumbs, NoteDrawerCtx, NotePlusCtx, NoteTabsCtx, NotebookBack } from "./note-topbar";
 import { exportNote } from "./export-note";
 import { Backlinks } from "./backlinks";
+import { MountedDraftRecovery } from "./draft-recovery-bar";
 
 /**
  * A page or board kept as a file has a title of its own, apart from its name on disk. Until it has one, the name shows
@@ -251,6 +252,7 @@ export function PageView({ note, tree, all, onTitle, onPageTitle, onDoc, saveSta
           </DropdownMenu>}
         </span>
       </div>
+      {!ro && <MountedDraftRecovery noteId={note.id} />}
       <div ref={findDock} className="note-find-dock" />
       {look.cover && (
         <div ref={coverRef} className={cn("note-cover group/cover", look.cover.kind === "image" && "is-image")} onPointerDown={ro ? undefined : dragCover}>

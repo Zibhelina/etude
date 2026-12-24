@@ -3,7 +3,7 @@ import { basename, dirname } from "node:path";
 import { prepareDatabase } from "./database-relations.ts";
 import { checkDatabase, type DatabaseStarter, databaseText, emptyDatabase, rowTitle } from "./database.ts";
 import { EtudeError } from "./errors.ts";
-import { checkedText, editableBytes, freeName, isDir, peekHeadCache, reason, statOrNull, writeWhole } from "./folder-io.ts";
+import { checkedText, editableBytes, entryExists, freeName, isDir, peekHeadCache, reason, statOrNull, writeWhole } from "./folder-io.ts";
 import {
   cleanName, decodeText, diskName, EMPTY_DOC, hasBom, isCrlf, iso, MAX_NATIVE_BYTES, MAX_TEXT_BYTES, parentRel, SNIFF_BYTES, WEB,
 } from "./folder-paths.ts";
@@ -54,6 +54,19 @@ export function readLocal(host: FoldersHost, id: string): LocalNote {
   return { ...base, local, content, src };
 }
 
+/** Two writes can finish inside the same millisecond; advancing mtime guarantees stale base checks catch conflicts. */
+function advanceMtime(full: string, before: fs.Stats) {
+  const saved = fs.statSync(full);
+  if (Math.round(saved.mtimeMs) <= Math.round(before.mtimeMs)) {
+    try {
+      fs.utimesSync(full, saved.atime, new Date(Math.round(before.mtimeMs) + 1));
+    } catch (error) {
+      // Remote mounts may support writing the file but disallow setting its modification time.
+      if (!["EACCES", "EPERM", "ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EINVAL"].includes(reason(error))) throw error;
+    }
+  }
+}
+
 export function writeText(host: FoldersHost, id: string, content: unknown, opts: { base?: unknown; dryRun?: boolean } = {}): LocalNote {
   const { folder, rel, full } = host.at(id);
   if (typeof content !== "string") throw new EtudeError("a file's text is a string");
@@ -87,6 +100,7 @@ export function writeText(host: FoldersHost, id: string, content: unknown, opts:
   if (opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw new EtudeError("the file changed on disk since it was opened", 409);
   if (opts.dryRun) return host.get(id);
   writeWhole(full, text, st);
+  advanceMtime(full, st);
   peekHeadCache.delete(full);
   return host.get(id);
 }
@@ -122,7 +136,7 @@ export function createFile(host: FoldersHost, parentId: string, input: { title?:
   if (!folder.hidden && name.startsWith(".")) throw new EtudeError(`"${folder.name}" doesn't show names that start with a dot`, 400);
   if (input.unique || !given) name = freeName(full, name);
   const target = host.childPath(full, name);
-  if (fs.existsSync(target)) throw new EtudeError(`"${name}" is already there`, 409);
+  if (entryExists(target)) throw new EtudeError(`"${name}" is already there`, 409);
   if (kind === "folder") fs.mkdirSync(target);
   else if (native) {
     if (input.content !== undefined && input.content !== null) throw new EtudeError(`a ${kind === "kanban" ? "kanban board" : kind} isn't text: make a file for text (name.md, name.txt)`);
@@ -182,18 +196,9 @@ export function writePage(host: FoldersHost, id: string, patch: { doc?: unknown;
   if (body && opts.base !== undefined && opts.base !== null && String(opts.base) !== iso(st.mtimeMs)) throw Object.assign(new EtudeError("this page was changed somewhere else since it was opened", 409), { code: "changed" });
   if (opts.dryRun) return host.get(id);
   writeWhole(full, text, st);
+  advanceMtime(full, st);
   peekHeadCache.delete(full);
   if (was.kind === "database") {
-    // A cell edit and a mirror update can finish inside the same millisecond. Both must invalidate stale bases.
-    const saved = fs.statSync(full);
-    if (Math.round(saved.mtimeMs) <= Math.round(st.mtimeMs)) {
-      try {
-        fs.utimesSync(full, saved.atime, new Date(Math.round(st.mtimeMs) + 1));
-      } catch (error) {
-        // Remote mounts may support writing the file but disallow setting its modification time.
-        if (!["EACCES", "EPERM", "ENOSYS", "ENOTSUP", "EOPNOTSUPP", "EINVAL"].includes(reason(error))) throw error;
-      }
-    }
     const cached = host.agendaFiles.get(folder.id)?.files.get(id);
     if (cached) cached.mtime = -1;
   }

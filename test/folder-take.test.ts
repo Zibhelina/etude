@@ -180,7 +180,7 @@ test("folder take: --keep copies, a folder goes into its directory when it's alr
   const later = await takeIntoFolder(e, s.ideas.id, "Vault/Second");
   assert.deepEqual(later.relinked, { files: 1, notes: 0 });
   assert.equal((e.folders.get(journal).doc.content![0] as any).content[1].attrs.id, fsId(f.id, "Second/Reading list.etude"));
-  assert.equal(statSync(join(vault, "First/Diary 3-4.etude")).mtimeMs, before, "following a link isn't an edit");
+  assert.ok(statSync(join(vault, "First/Diary 3-4.etude")).mtimeMs > before, "relinking advances mtime so open editors detect the rewrite");
 
   // A folder taken where a directory of its name already is goes into it; files never land on top of one another.
   mkdirSync(join(vault, "Third", "Empty"), { recursive: true });

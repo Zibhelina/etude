@@ -210,13 +210,10 @@ export async function takeIntoFolder(e: Etude, noteRef: string, destRef: string,
     if (mine.has(id)) continue;
     const path = e.folders.pathOf(id);
     try {
-      const st = fs.statSync(path);
       const was = nativeFromText(fs.readFileSync(path, "utf8"));
       const body = was.kind === "database" ? repointDatabase(was.database!, (id) => newIds.get(id)) : was.kind === "canvas" ? repoint(was.scene, newIds) : was.kind === "kanban" ? repoint(was.board, newIds) : repoint(was.doc, newIds);
       if (!body.changed) continue;
       e.folders.writePage(id, was.kind === "database" ? { database: body.value } : was.kind === "canvas" ? { scene: body.value } : was.kind === "kanban" ? { board: body.value } : { doc: body.value }, { relocating: true });
-      // Following a link isn't an edit: the file keeps its time.
-      fs.utimesSync(path, st.atime, st.mtime);
       report.relinked.files++;
     } catch {
       // Not a page this Etude reads: left as it is.

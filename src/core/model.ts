@@ -320,11 +320,14 @@ export interface Preset {
   config: Partial<PresetConfig>;
 }
 
+export type DeckSkinSlot = "card" | "square" | "banner";
+export type DeckSkinBundle = Partial<Record<DeckSkinSlot, string>>;
+
 export interface Deck {
   id: number;
   name: string;
   presetId: string | null;
-  config: Partial<PresetConfig> & { skin?: string | null };
+  config: Partial<PresetConfig> & { skin?: string | null; skinBundle?: DeckSkinBundle | null };
   description: string;
   instructions: string;
   archived: boolean;

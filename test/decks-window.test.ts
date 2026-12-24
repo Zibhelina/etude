@@ -41,7 +41,7 @@ const stubs: Record<string, string> = {
   "@/lib/i18n": "export const t = k => k, fmtNumber = String, fmtDate = String, translateApiError = String, useI18n = () => ({ t, fmtNumber })",
   "@/lib/device": "export const isPhone = () => false, usePhone = isPhone, useNarrow = isPhone, dialogClasses = () => ''",
   "@/lib/deck-icons": "export const artUrl = String, DECK_ART = [], EMOJI_SUGGESTIONS = [], parseDeckIcon = () => null",
-  "@/lib/deck-skins": "export const skinUrl = () => '', editorialSkinUrl = () => '', resolveDeckCover = () => '', defaultEditorialSkin = () => 'editorial-sea-bridge', DECK_SKINS = [], getPhoneDeckHeaderStyle = () => 'full-bleed', setPhoneDeckHeaderStyle = () => {}, getEditorialArtProfile = () => null, supportsEtudimOverlay = () => false",
+  "@/lib/deck-skins": "export const skinUrl = () => '', skinSlotUrl = () => '', editorialSkinUrl = () => '', resolveDeckCover = () => '', resolveSingleDeckCover = () => '', defaultEditorialSkin = () => 'editorial-sea-bridge', DECK_SKINS = [], getPhoneDeckHeaderStyle = () => 'full-bleed', setPhoneDeckHeaderStyle = () => {}, getEditorialArtProfile = () => null, supportsEtudimOverlay = () => false",
   "@/components/deck-etudim-overlay": "export const DeckEtudimOverlay = () => null",
   "@/lib/local-url": "export const useEtudeSrc = (s) => s ?? undefined, EtudeImg = () => null",
   "@/lib/lazy-pages": "export const LazyPhoneDecks = () => null, LazyPhoneSheet = LazyPhoneDecks, LazyPhoneOptionList = LazyPhoneDecks",

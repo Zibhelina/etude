@@ -47,7 +47,7 @@ export type { ViewTarget, ViewCommand, ViewShell, UpdateCommit, UpdateStatus, Th
 export type { AgendaItem, Agenda, CalendarSource, CalendarEventStatus, CalendarEditScope, CalendarInfo, CalendarEvent, CalendarOccurrence, CalendarEventInput, CalendarImportResult } from "./api/types/calendar";
 export type { FieldSpec, LeftoverReport, CleanupReport, CardType, TypeSummary } from "./api/types/card-types";
 export type { CourseLessonOutlineInfo, CourseManifestInfo, CourseProgressInfo, InstalledCourseInfo } from "./api/types/courses";
-export type { PresetConfig, SchedulerOption, DeckDetail, SchedulerSummary, DeckHomeSpec, DeckHomeSubdeck, DeckHomeData, DeckNode, ArchivedDeck, DeckFace, Preset } from "./api/types/decks";
+export type { PresetConfig, SchedulerOption, DeckDetail, SchedulerSummary, DeckHomeSpec, DeckHomeSubdeck, DeckHomeData, DeckNode, DeckSkinSlot, DeckSkinBundle, ArchivedDeck, DeckFace, Preset } from "./api/types/decks";
 export type { SearchRow, ItemEditProposal, StoredMedia, ItemDetail, AnkiImportReport } from "./api/types/items";
 export type { MarketKind, MarketMeta, MarketSummary, MarketEntry, MarketListing, ComingSoonEntry, MarketFile, PublishInput, PublishResult, MarketInstallReport, MarketInstallResult } from "./api/types/market";
 export type { CanvasScene, NoteSummary, LocalInfo, SyncedFolder, FolderLink, LocalFolder, FolderStamps, NotePreview, NoteLook, NoteDoc, NoteGraph, Note, KanbanColor, KanbanLabel, KanbanColumn, KanbanCard, KanbanBoard } from "./api/types/notes";

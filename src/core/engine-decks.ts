@@ -1,7 +1,7 @@
 import { buildAgenda, type Agenda } from "./agenda.ts";
 import type { Db, Row } from "./db.ts";
 import { EtudeError, deckIcon } from "./errors.ts";
-import type { CardRow, CardTypeDef, Deck, PresetConfig, Template } from "./model.ts";
+import type { CardRow, CardTypeDef, Deck, DeckSkinBundle, DeckSkinSlot, PresetConfig, Template } from "./model.ts";
 import * as sched from "./scheduler.ts";
 import { deckParts, parse } from "./util.ts";
 import { itemTitle } from "./engine-labels.ts";
@@ -114,7 +114,36 @@ export function deckFromRow(r: Row): Deck {
   return { id: r.id, name: r.name, presetId: r.preset_id, config: parse(r.config, {}), description: r.description, instructions: r.instructions, archived: !!r.archived, position: r.position ?? null, icon: r.icon ?? null };
 }
 
-export function updateDeck(host: DeckHost, nameOrId: string | number, patch: Partial<Pick<Deck, "presetId" | "config" | "description" | "instructions" | "archived" | "icon">> & { name?: string; skin?: string | null }) {
+const SKIN_REF_RE = /^(?:skin:[a-z0-9][a-z0-9-]{0,39}|media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp))$/;
+const SKIN_SLOTS = new Set<DeckSkinSlot>(["card", "square", "banner"]);
+
+function validateSkinRef(value: unknown): string {
+  if (typeof value !== "string" || !SKIN_REF_RE.test(value)) {
+    throw new EtudeError("deck skin must be skin:<id>, media:files/<image> or null");
+  }
+  return value;
+}
+
+function validateSkinBundle(value: unknown): DeckSkinBundle | null {
+  if (value === null) return null;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new EtudeError("deck skinBundle must be an object with card, square, or banner image refs, or null");
+  }
+  const out: DeckSkinBundle = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (!SKIN_SLOTS.has(k as DeckSkinSlot)) {
+      throw new EtudeError(`unknown deck skinBundle slot "${k}" (expected card, square, or banner)`);
+    }
+    if (v == null || v === "") continue;
+    out[k as DeckSkinSlot] = validateSkinRef(v);
+  }
+  if (!Object.keys(out).length) {
+    throw new EtudeError("deck skinBundle must include at least one of card, square, or banner");
+  }
+  return out;
+}
+
+export function updateDeck(host: DeckHost, nameOrId: string | number, patch: Partial<Pick<Deck, "presetId" | "config" | "description" | "instructions" | "archived" | "icon">> & { name?: string; skin?: string | null; skinBundle?: DeckSkinBundle | null }) {
   const r = host.deckRow(nameOrId);
   if (patch.config) {
     const e = sched.validateConfig(patch.config);
@@ -124,10 +153,10 @@ export function updateDeck(host: DeckHost, nameOrId: string | number, patch: Par
   if (patch.presetId) host.engine.preset(patch.presetId);
   const validatedIcon = patch.icon !== undefined ? deckIcon(patch.icon) : undefined;
   // Skin-only writes must not replace scheduling overrides (and vice versa).
-  const skin = patch.skin !== undefined ? patch.skin : patch.config?.skin;
-  if (skin != null && (typeof skin !== "string" || !/^(?:skin:[a-z0-9][a-z0-9-]{0,39}|media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp))$/.test(skin))) {
-    throw new EtudeError("deck skin must be skin:<id>, media:files/<image> or null");
-  }
+  const rawSkin = patch.skin !== undefined ? patch.skin : patch.config?.skin;
+  const rawBundle = patch.skinBundle !== undefined ? patch.skinBundle : patch.config?.skinBundle;
+  const skin = rawSkin === undefined ? undefined : rawSkin === null ? null : validateSkinRef(rawSkin);
+  const skinBundle = rawBundle === undefined ? undefined : validateSkinBundle(rawBundle);
   let targetId: number = r.id;
   host.tx(() => {
     if (patch.name !== undefined && (String(patch.name).includes("\u0000") || normDeck(patch.name) !== r.name)) {
@@ -136,12 +165,27 @@ export function updateDeck(host: DeckHost, nameOrId: string | number, patch: Par
     const target = targetId === r.id ? r : host.deckRow(targetId);
     const icon = validatedIcon !== undefined ? validatedIcon : target.icon ?? null;
     let config = target.config;
-    if (patch.config !== undefined || skin !== undefined) {
+    if (patch.config !== undefined || skin !== undefined || skinBundle !== undefined) {
       const current = parse<Deck["config"]>(target.config, {});
       const next = { ...(patch.config ?? current) };
-      const cover = skin === undefined ? current.skin : skin;
-      if (cover == null) delete next.skin;
-      else next.skin = cover;
+      let nextSkin = skin === undefined ? current.skin : skin;
+      let nextBundle = skinBundle === undefined ? current.skinBundle : skinBundle;
+      if (skinBundle !== undefined) {
+        if (skinBundle === null) {
+          nextBundle = undefined;
+          if (skin === undefined) nextSkin = undefined;
+        } else {
+          nextBundle = skinBundle;
+          if (skin === undefined) nextSkin = skinBundle.card ?? skinBundle.square ?? skinBundle.banner;
+        }
+      } else if (skin !== undefined) {
+        // Explicit single-skin write (built-in skin:<id>, single media:..., or null) supersedes any previous custom bundle.
+        nextBundle = undefined;
+      }
+      if (nextSkin == null) delete next.skin;
+      else next.skin = nextSkin;
+      if (nextBundle == null) delete next.skinBundle;
+      else next.skinBundle = nextBundle;
       config = json(next);
     }
     host.engine.db.run(

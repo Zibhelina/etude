@@ -20,7 +20,7 @@ import { pickImportFiles } from "@/components/anki-import-button";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { resolveSingleDeckCover, type DeckSkinBundle, type DeckSkinSlot } from "@/lib/deck-skins";
 
 /** The decks, courses and today's numbers, reloaded when the window comes back into focus (deduplicated). */
 export function useLibrary({ inlineError = false }: { inlineError?: boolean } = {}) {
@@ -171,11 +171,11 @@ export function DeckTally({ d, tracks, labels }: { d: DeckNode; tracks?: string;
   );
 }
 
-/** A deck's cover image: its own skin, or the editorial artwork its name always maps to. */
-export function DeckArt({ skin, name }: { skin?: string | null; name: string }) {
+/** A deck's cover image: its own skin bundle at the requested layout slot, or the editorial artwork its name maps to. */
+export function DeckArt({ skin, skinBundle, slot = "card", name }: { skin?: string | null; skinBundle?: DeckSkinBundle | null; slot?: DeckSkinSlot; name: string }) {
   const [failed, setFailed] = useState<string>();
-  const own = skinUrl(skin);
-  const src = own && own !== failed ? own : skinUrl(defaultEditorialSkin(name));
+  const own = resolveSingleDeckCover({ name, skin, skinBundle }, slot, false);
+  const src = own && own !== failed ? own : resolveSingleDeckCover({ name }, slot, true);
   if (!src) return null;
   const props = { src, alt: "", draggable: false, onError: () => setFailed(src) };
   // Uploaded covers go through the media bridge (the web edition has no server); bundled art doesn't need it.

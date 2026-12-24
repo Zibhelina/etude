@@ -7,7 +7,7 @@ import { ChartTip, fmtDay, type Part } from "@/components/stats-charts";
 import { api, type DeckNode, type Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { DeckIcon } from "@/components/deck-icon";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { editorialSkinUrl, resolveSingleDeckCover } from "@/lib/deck-skins";
 import { hasPicture } from "@/lib/deck-icons";
 import { useEtudeSrc } from "@/lib/local-url";
 import { cssZoom } from "@/lib/pane-zoom";
@@ -112,10 +112,14 @@ function namedDecks(decks: DeckNode[]): Map<string, DeckNode> {
 export function Cover({ deck, decks, size, ownOnly = false }: { deck: string; decks: DeckNode[]; size: number; ownOnly?: boolean }) {
   const own = namedDecks(decks).get(deck);
   const top = ownOnly ? undefined : namedDecks(decks).get(deck.split("::")[0]);
-  const skin = own?.config?.skin ?? top?.config?.skin;
+  const ownSkin = own?.config?.skin ?? top?.config?.skin;
+  const ownBundle = own?.config?.skinBundle ?? top?.config?.skinBundle;
   const icon = [own?.icon, top?.icon].find(hasPicture);
-  const fallback = ownOnly ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]));
-  const src = useEtudeSrc(skinUrl(skin) ?? (icon ? null : fallback));
+  const fallback = ownOnly ? null : editorialSkinUrl(deck.split("::")[0], "square");
+  const src = useEtudeSrc(
+    resolveSingleDeckCover({ name: deck, skin: ownSkin, skinBundle: ownBundle }, "square", false)
+      ?? (icon ? null : fallback),
+  );
   if (ownOnly && !src && !icon) return null;
   return (
     <span className="sd-cover" style={{ width: size, height: size }} aria-hidden>

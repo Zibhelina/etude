@@ -267,7 +267,7 @@ button.dk-chevron:hover { background: var(--dk-wash-hi); color: var(--foreground
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 44%;
+  object-position: center 30%;
 }
 .dk-poster-art::before,
 .dk-poster-art::after {

@@ -869,7 +869,7 @@ export class Etude {
     return decks.typeSchedulers(this.decksHost, nameOrId);
   }
   private deckFromRow(r: Row): Deck { return decks.deckFromRow(r); }
-  updateDeck(nameOrId: string | number, patch: Partial<Pick<Deck, "presetId" | "config" | "description" | "instructions" | "archived" | "icon">> & { name?: string; skin?: string | null }) {
+  updateDeck(nameOrId: string | number, patch: Partial<Pick<Deck, "presetId" | "config" | "description" | "instructions" | "archived" | "icon">> & { name?: string; skin?: string | null; skinBundle?: Deck["config"]["skinBundle"] }) {
     return decks.updateDeck(this.decksHost, nameOrId, patch);
   }
   renameDeck(from: string, to: string): number { return decks.renameDeck(this.decksHost, from, to); }

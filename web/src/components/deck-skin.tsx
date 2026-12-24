@@ -1,8 +1,21 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, ImagePlus, Pencil, Snowflake, Sparkles, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ImagePlus, Pencil, Plus, Snowflake, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { DECK_SKINS, getAnimatedSkinFx, getPhoneDeckHeaderStyle, isAnimatedSkin, setPhoneDeckHeaderStyle, skinUrl } from "@/lib/deck-skins";
+import {
+  DECK_SKINS,
+  catalogueSkinBundle,
+  catalogueSkinSlots,
+  classifyImageAspectRatio,
+  getAnimatedSkinFx,
+  getPhoneDeckHeaderStyle,
+  isAnimatedSkin,
+  setPhoneDeckHeaderStyle,
+  skinSlotUrl,
+  skinUrl,
+  type DeckSkinBundle,
+  type DeckSkinSlot,
+} from "@/lib/deck-skins";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { useEtudeSrc } from "@/lib/local-url";
@@ -46,13 +59,21 @@ export function SkinButton({ skin, onClick }: { skin?: string | null; onClick():
 
 const groups = ["editorial", "studio", "winter", "mythic", "engraved", "subjects", "collectibles"] as const;
 const formats = ".png,.jpg,.jpeg,.webp,.gif,.avif";
+const SLOT_ORDER: readonly DeckSkinSlot[] = ["banner", "card", "square"];
+const SLOT_LABELS: Record<DeckSkinSlot, string> = { banner: "Banner", card: "Card", square: "Square" };
+
+type CustomDraftSlots = Partial<Record<DeckSkinSlot, string | File>>;
+type SkinDraftPick =
+  | { kind: "builtin"; id: string }
+  | { kind: "custom"; slots: CustomDraftSlots };
 
 interface SkinDialogProps {
   deck: string;
   skin?: string | null;
+  skinBundle?: DeckSkinBundle | null;
   open: boolean;
   onOpenChange(open: boolean): void;
-  onSaved(skin: string | null): void;
+  onSaved(skin: string | null, skinBundle?: DeckSkinBundle | null): void;
 }
 
 export function SkinDialog(props: SkinDialogProps) {
@@ -65,7 +86,7 @@ export function SkinDialog(props: SkinDialogProps) {
   if (phone) return visit ? <PhoneSkinSheet key={visit} {...props} saving={saving} setSaving={setSaving} /> : null;
   return (
     <Dialog open={props.open} onOpenChange={(open) => { if (!saving) props.onOpenChange(open); }}>
-      <DialogContent className="max-w-[800px]">
+      <DialogContent className="max-w-[820px]">
         <SkinGallery {...props} saving={saving} setSaving={setSaving} />
       </DialogContent>
     </Dialog>
@@ -77,25 +98,93 @@ type SkinPickerProps = SkinDialogProps & { saving: boolean; setSaving(value: boo
 const groupLabel = (group: (typeof groups)[number]) =>
   group === "studio" || group === "mythic" || group === "editorial" ? `decks.skin.group.${group}` : `decks.skin.${group}`;
 
-/** The draft choice, an uploaded image included, and saving it. Shared by the dialog and the phone sheet. */
-function useSkinDraft({ deck, onOpenChange, onSaved, saving, setSaving }: SkinPickerProps, initial: string) {
-  const { t } = useI18n();
-  const [pick, setPick] = useState<string | File>(initial);
-  const [validating, setValidating] = useState(false);
-  const [local, setLocal] = useState<string>();
-  const selected = typeof pick === "string" ? pick : undefined;
-  const stored = useEtudeSrc(skinUrl(selected));
-  const preview = selected === undefined ? local : stored;
-  const busy = saving || validating;
+function initialDraft(skin?: string | null, skinBundle?: DeckSkinBundle | null, fallbackBuiltin?: string): SkinDraftPick {
+  if (skinBundle && Object.keys(skinBundle).length > 0) {
+    const slots: CustomDraftSlots = {};
+    for (const slot of SLOT_ORDER) {
+      if (skinBundle[slot]) slots[slot] = skinBundle[slot];
+    }
+    if (Object.keys(slots).length > 0) return { kind: "custom", slots };
+  }
+  if (skin?.startsWith("media:") && skinUrl(skin)) {
+    return { kind: "custom", slots: { card: skin } };
+  }
+  if (skin?.startsWith("skin:") && skinUrl(skin)) {
+    return { kind: "builtin", id: skin };
+  }
+  return { kind: "builtin", id: fallbackBuiltin ?? "" };
+}
 
+function sameDraft(a: SkinDraftPick, b: SkinDraftPick): boolean {
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "builtin" && b.kind === "builtin") return a.id === b.id;
+  if (a.kind === "custom" && b.kind === "custom") {
+    return SLOT_ORDER.every((s) => a.slots[s] === b.slots[s]);
+  }
+  return false;
+}
+
+/** Shared bundle-aware draft state for both desktop gallery and phone sheet. */
+function useSkinDraft(
+  { deck, skin, skinBundle, onOpenChange, onSaved, saving, setSaving }: SkinPickerProps,
+  fallbackBuiltin?: string,
+) {
+  const { t } = useI18n();
+  const initial = useMemo(() => initialDraft(skin, skinBundle, fallbackBuiltin), [skin, skinBundle, fallbackBuiltin]);
+  const [pick, setPick] = useState<SkinDraftPick>(initial);
+  const [validating, setValidating] = useState(false);
+  const [previewSlot, setPreviewSlot] = useState<DeckSkinSlot>(() => {
+    if (initial.kind === "custom") {
+      return initial.slots.card ? "card" : initial.slots.square ? "square" : "banner";
+    }
+    return "card";
+  });
+  const [objectUrls, setObjectUrls] = useState<Partial<Record<DeckSkinSlot, string>>>({});
+
+  // Create and revoke blob URLs for any local File entries in custom slots.
   useEffect(() => {
-    if (typeof pick === "string") return;
-    const url = URL.createObjectURL(pick);
-    setLocal(url);
-    return () => URL.revokeObjectURL(url);
+    if (pick.kind !== "custom") {
+      setObjectUrls({});
+      return;
+    }
+    const created: Partial<Record<DeckSkinSlot, string>> = {};
+    for (const slot of SLOT_ORDER) {
+      const val = pick.slots[slot];
+      if (val instanceof File) created[slot] = URL.createObjectURL(val);
+    }
+    setObjectUrls(created);
+    return () => {
+      for (const u of Object.values(created)) if (u) URL.revokeObjectURL(u);
+    };
   }, [pick]);
 
-  const chooseFile = async (file?: File) => {
+  const builtinId = pick.kind === "builtin" ? pick.id : undefined;
+  const builtinSlots = useMemo(() => (builtinId ? catalogueSkinBundle(builtinId) : {}), [builtinId]);
+
+  const availableSlots: DeckSkinSlot[] = useMemo(() => {
+    if (pick.kind === "builtin") {
+      return SLOT_ORDER.filter((s) => Boolean(builtinSlots[s]));
+    }
+    return SLOT_ORDER.filter((s) => Boolean(pick.slots[s]));
+  }, [pick, builtinSlots]);
+
+  const activeSlot: DeckSkinSlot = availableSlots.includes(previewSlot)
+    ? previewSlot
+    : (availableSlots.includes("card") ? "card" : (availableSlots[0] ?? "card"));
+
+  const activeRawRef = pick.kind === "builtin"
+    ? undefined
+    : typeof pick.slots[activeSlot] === "string"
+      ? (pick.slots[activeSlot] as string)
+      : undefined;
+  const storedCustom = useEtudeSrc(activeRawRef ? skinSlotUrl(activeRawRef, activeSlot) ?? skinUrl(activeRawRef) : undefined);
+  const preview = pick.kind === "builtin"
+    ? (builtinSlots[activeSlot] ?? builtinSlots.card ?? builtinSlots.square ?? builtinSlots.banner)
+    : (objectUrls[activeSlot] ?? storedCustom);
+
+  const busy = saving || validating;
+
+  const chooseFile = async (file?: File, targetSlot?: DeckSkinSlot) => {
     if (!file || busy) return;
     if (!/\.(png|jpe?g|webp|gif|avif)$/i.test(file.name) || !file.size || file.size > 8 * 1024 * 1024) {
       return void toast.error(t("decks.skin.invalid"));
@@ -106,7 +195,12 @@ function useSkinDraft({ deck, onOpenChange, onSaved, saving, setSaving }: SkinPi
       const img = new Image();
       img.src = url;
       await img.decode();
-      setPick(file);
+      const slot = targetSlot ?? classifyImageAspectRatio(img.naturalWidth, img.naturalHeight);
+      setPick((prev) => ({
+        kind: "custom",
+        slots: { ...(prev.kind === "custom" ? prev.slots : {}), [slot]: file },
+      }));
+      setPreviewSlot(slot);
     } catch {
       toast.error(t("decks.skin.invalid"));
     } finally {
@@ -115,17 +209,55 @@ function useSkinDraft({ deck, onOpenChange, onSaved, saving, setSaving }: SkinPi
     }
   };
 
-  const save = async (value: string | File | null) => {
+  const clearCustomSlot = (slot: DeckSkinSlot) => {
+    setPick((prev) => {
+      if (prev.kind !== "custom") return prev;
+      const next: CustomDraftSlots = { ...prev.slots };
+      delete next[slot];
+      if (!Object.keys(next).length) {
+        return { kind: "builtin", id: fallbackBuiltin ?? "" };
+      }
+      return { kind: "custom", slots: next };
+    });
+  };
+
+  const selectBuiltin = (id: string) => {
+    setPick({ kind: "builtin", id });
+    const nextSlots = catalogueSkinBundle(id);
+    if (!nextSlots[previewSlot]) {
+      setPreviewSlot(nextSlots.card ? "card" : nextSlots.square ? "square" : "banner");
+    }
+  };
+
+  const save = async (nextDraft: SkinDraftPick | null) => {
     setSaving(true);
     try {
-      let next: string | null;
-      if (value instanceof File) {
-        const media = await api.uploadMedia(value);
-        if (media.kind !== "image") throw new Error(t("decks.skin.invalid"));
-        next = `media:${media.file}`;
-      } else next = value;
-      const updated = await api.updateDeck(deck, { skin: next });
-      onSaved(updated.config.skin ?? null);
+      if (nextDraft === null) {
+        const updated = await api.updateDeck(deck, { skin: null });
+        onSaved(updated.config.skin ?? null, updated.config.skinBundle ?? null);
+        onOpenChange(false);
+        return;
+      }
+      if (nextDraft.kind === "builtin") {
+        const updated = await api.updateDeck(deck, { skin: nextDraft.id || null });
+        onSaved(updated.config.skin ?? null, updated.config.skinBundle ?? null);
+        onOpenChange(false);
+        return;
+      }
+      const resolvedBundle: DeckSkinBundle = {};
+      for (const slot of SLOT_ORDER) {
+        const entry = nextDraft.slots[slot];
+        if (!entry) continue;
+        if (entry instanceof File) {
+          const media = await api.uploadMedia(entry);
+          if (media.kind !== "image") throw new Error(t("decks.skin.invalid"));
+          resolvedBundle[slot] = `media:${media.file}`;
+        } else {
+          resolvedBundle[slot] = entry;
+        }
+      }
+      const updated = await api.updateDeck(deck, { skinBundle: resolvedBundle });
+      onSaved(updated.config.skin ?? null, updated.config.skinBundle ?? null);
       onOpenChange(false);
     } catch (e) {
       toast.error((e as Error).message);
@@ -134,22 +266,35 @@ function useSkinDraft({ deck, onOpenChange, onSaved, saving, setSaving }: SkinPi
     }
   };
 
-  return { pick, setPick, selected, preview, busy, chooseFile, save };
+  const changed = !sameDraft(pick, initial);
+  return {
+    pick,
+    builtinId,
+    availableSlots,
+    activeSlot,
+    setPreviewSlot,
+    preview,
+    busy,
+    changed,
+    chooseFile,
+    clearCustomSlot,
+    selectBuiltin,
+    save,
+  };
 }
 
 const skinGroup = (skin?: string | null) => groups.find((group) => DECK_SKINS[group].some((id) => skin === `skin:${id}`)) ?? groups[0];
 
 /** The phone's skin sheet: header style, groups, and a three-column gallery that starts with the user's own image. */
 function PhoneSkinSheet(props: SkinPickerProps) {
-  const { deck, skin, open, onOpenChange, saving } = props;
+  const { deck, skin, skinBundle, open, onOpenChange, saving } = props;
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
-  const current = skin && skinUrl(skin) ? skin : "";
-  const { pick, setPick, selected, preview, busy, chooseFile, save } = useSkinDraft(props, current);
+  const { pick, builtinId, preview, busy, changed, chooseFile, selectBuiltin, save } = useSkinDraft(props, "");
   const [group, setGroup] = useState(() => skinGroup(skin));
   const [header, setHeader] = useState(getPhoneDeckHeaderStyle);
-  const own = selected === undefined || selected.startsWith("media:");
-  const changed = pick !== current;
+  const own = pick.kind === "custom";
+  const hasExisting = Boolean(skin || (skinBundle && Object.keys(skinBundle).length > 0));
   return (
     <PhoneSheet
       open={open}
@@ -191,36 +336,57 @@ function PhoneSkinSheet(props: SkinPickerProps) {
         {DECK_SKINS[group].map((id) => {
           const value = `skin:${id}`;
           return (
-            <button key={id} type="button" disabled={busy} aria-pressed={pick === value} onClick={() => { haptic("selection"); setPick(value); }}>
+            <button key={id} type="button" disabled={busy} aria-pressed={builtinId === value} onClick={() => { haptic("selection"); selectBuiltin(value); }}>
               <span className="pdr-skin-art">
                 <img src={skinUrl(value)} alt="" loading="lazy" draggable={false} />
                 {isAnimatedSkin(id) && <WinterSkinFx skin={value} mode="thumb" />}
-                {pick === value && <i aria-hidden><Check className="size-3.5" strokeWidth={2.6} /></i>}
+                {builtinId === value && <i aria-hidden><Check className="size-3.5" strokeWidth={2.6} /></i>}
               </span>
               <span>{t(`decks.skin.art.${id}`)}</span>
             </button>
           );
         })}
       </div>
-      {current && <button type="button" className="pdr-skin-remove" disabled={busy} onClick={() => void save(null)}><Trash2 className="size-4" aria-hidden />{t("decks.skin.remove")}</button>}
+      {hasExisting && <button type="button" className="pdr-skin-remove" disabled={busy} onClick={() => void save(null)}><Trash2 className="size-4" aria-hidden />{t("decks.skin.remove")}</button>}
     </PhoneSheet>
   );
 }
 
 // Mounted with the dialog content: closing discards drafts without writing unused media.
 function SkinGallery(props: SkinPickerProps) {
-  const { deck, skin, onOpenChange, saving } = props;
+  const { deck, skin, skinBundle, onOpenChange, saving } = props;
   const { t } = useI18n();
   const fileInput = useRef<HTMLInputElement>(null);
-  const { pick, setPick, selected, preview, busy, chooseFile, save } = useSkinDraft(props, skin && skinUrl(skin) ? skin : `skin:${DECK_SKINS.winter[0]}`);
-  const edition = getAnimatedSkinFx(selected)?.edition;
+  const uploadTargetSlot = useRef<DeckSkinSlot | undefined>(undefined);
+  const fallback = `skin:${DECK_SKINS.studio[0]}`;
+  const {
+    pick,
+    builtinId,
+    availableSlots,
+    activeSlot,
+    setPreviewSlot,
+    preview,
+    busy,
+    changed,
+    chooseFile,
+    clearCustomSlot,
+    selectBuiltin,
+    save,
+  } = useSkinDraft(props, fallback);
+  const edition = getAnimatedSkinFx(builtinId)?.edition;
   const tilt = useSkinFoilTilt(!!edition);
-  const name = selected?.startsWith("skin:") ? t(`decks.skin.art.${selected.slice(5)}`) : t("decks.icon.tabImage");
+  const name = builtinId?.startsWith("skin:") ? t(`decks.skin.art.${builtinId.slice(5)}`) : t("decks.icon.tabImage");
+  const hasExisting = Boolean(skin || (skinBundle && Object.keys(skinBundle).length > 0));
+  const openUploadFor = (slot?: DeckSkinSlot) => {
+    uploadTargetSlot.current = slot;
+    fileInput.current?.click();
+  };
+  const slotSummary = availableSlots.map((s) => SLOT_LABELS[s]).join(" · ");
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t(skin ? "decks.skin.change" : "decks.skin.add")}</DialogTitle>
+        <DialogTitle>{t(hasExisting ? "decks.skin.change" : "decks.skin.add")}</DialogTitle>
         <DialogDescription className="truncate">{leafOf(deck)}</DialogDescription>
       </DialogHeader>
       <div className="skin-gallery" onDragOver={(e) => e.preventDefault()} onDrop={(e) => {
@@ -228,13 +394,61 @@ function SkinGallery(props: SkinPickerProps) {
         void chooseFile(e.dataTransfer.files[0]);
       }}>
         <div className="skin-preview" data-edition={edition}>
-          <div className="skin-preview-stage" ref={tilt}>
-            <div className="skin-face">
+          <div className="skin-preview-stage" data-slot={activeSlot} ref={tilt}>
+            <div className="skin-face" data-slot={activeSlot}>
               {preview && <img src={preview} alt={name} draggable={false} />}
-              {edition && <WinterSkinFx key={selected} skin={selected} mode="preview" />}
+              {edition && activeSlot === "card" && <WinterSkinFx key={builtinId} skin={builtinId} mode="preview" />}
             </div>
           </div>
-          <div className="flex min-w-0 flex-col items-center gap-3">
+
+          {pick.kind === "builtin" && availableSlots.length > 1 && (
+            <div className="skin-slot-seg" role="group" aria-label="Preview format">
+              {availableSlots.map((slot) => (
+                <button
+                  key={slot}
+                  type="button"
+                  aria-pressed={activeSlot === slot}
+                  onClick={() => setPreviewSlot(slot)}
+                >
+                  {SLOT_LABELS[slot]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {pick.kind === "custom" && (
+            <div className="skin-custom-slots" role="group" aria-label="Bundle images">
+              {SLOT_ORDER.map((slot) => {
+                const filled = Boolean(pick.slots[slot]);
+                return (
+                  <div key={slot} className={cn("skin-slot-chip", filled && "is-filled", activeSlot === slot && "is-active")}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => (filled ? setPreviewSlot(slot) : openUploadFor(slot))}
+                      title={filled ? `${SLOT_LABELS[slot]} (click to preview)` : `Add ${SLOT_LABELS[slot]} image`}
+                    >
+                      {filled ? <Check className="size-3" /> : <Plus className="size-3" />}
+                      <span>{SLOT_LABELS[slot]}</span>
+                    </button>
+                    {filled && (
+                      <button
+                        type="button"
+                        className="skin-slot-clear"
+                        aria-label={`Remove ${SLOT_LABELS[slot]}`}
+                        disabled={busy}
+                        onClick={() => clearCustomSlot(slot)}
+                      >
+                        <X className="size-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex min-w-0 flex-col items-center gap-2">
             <span className="text-center text-sm font-medium" aria-live="polite">
               {name}
               {edition && <span className="skin-edition">
@@ -242,11 +456,15 @@ function SkinGallery(props: SkinPickerProps) {
                 {edition === "mythic" ? t("decks.skin.mythicEvent") : t("decks.skin.winterEvent")}
               </span>}
             </span>
+            {slotSummary && (
+              <span className="skin-bundle-meta">{slotSummary}</span>
+            )}
             <input ref={fileInput} type="file" hidden accept={formats} onChange={(e) => {
-              void chooseFile(e.target.files?.[0]);
+              void chooseFile(e.target.files?.[0], uploadTargetSlot.current);
+              uploadTargetSlot.current = undefined;
               e.target.value = "";
             }} />
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => openUploadFor(pick.kind === "custom" ? activeSlot : undefined)}>
               <ImagePlus className="size-4" />{t("decks.skin.upload")}
             </Button>
           </div>
@@ -265,13 +483,20 @@ function SkinGallery(props: SkinPickerProps) {
             <TabsContent key={group} value={group} className="skin-grid">
               {DECK_SKINS[group].map((id) => {
                 const value = `skin:${id}`;
+                const slots = catalogueSkinSlots(value);
                 const label = t(`decks.skin.art.${id}`);
+                const title = slots.length > 1
+                  ? `${label} (${slots.map((s) => SLOT_LABELS[s]).join(" · ")})`
+                  : `${label} (Card)`;
                 return (
-                  <button type="button" className="skin-face" key={id} aria-label={label} title={label} aria-pressed={value === pick}
-                    aria-current={value === skin} disabled={busy} onClick={() => setPick(value)}>
+                  <button type="button" className="skin-face" key={id} aria-label={label} title={title} aria-pressed={builtinId === value}
+                    aria-current={value === skin && !skinBundle} disabled={busy} onClick={() => selectBuiltin(value)}>
                     <img src={skinUrl(value)} alt="" draggable={false} />
                     {isAnimatedSkin(id) && <WinterSkinFx skin={value} mode="thumb" />}
-                    {value === skin && <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-white text-black shadow-sm"><Check className="size-3.5" /></span>}
+                    {slots.length > 1 && (
+                      <span className="skin-bundle-badge" aria-hidden>{slots.length}×</span>
+                    )}
+                    {value === skin && !skinBundle && <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-white text-black shadow-sm"><Check className="size-3.5" /></span>}
                   </button>
                 );
               })}
@@ -280,9 +505,9 @@ function SkinGallery(props: SkinPickerProps) {
         </Tabs>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1 border-t pt-4">
-        {skin && <Button variant="ghost" className="mr-auto px-2 text-destructive" disabled={busy} onClick={() => save(null)}><Trash2 />{t("decks.skin.remove")}</Button>}
+        {hasExisting && <Button variant="ghost" className="mr-auto px-2 text-destructive" disabled={busy} onClick={() => save(null)}><Trash2 />{t("decks.skin.remove")}</Button>}
         <Button variant="ghost" className="max-[480px]:hidden" disabled={saving} onClick={() => onOpenChange(false)}>{t("decks.common.cancel")}</Button>
-        <Button disabled={busy || pick === skin} onClick={() => save(pick)}>{t("decks.common.save")}</Button>
+        <Button disabled={busy || !changed} onClick={() => save(pick)}>{t("decks.common.save")}</Button>
       </div>
     </>
   );

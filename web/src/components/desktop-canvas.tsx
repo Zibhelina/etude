@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, CircleCheck, FilePlus2, FileText, Pencil, Play, Plus, Search } from "lucide-react";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { resolveSingleDeckCover, type DeckSkinSlot } from "@/lib/deck-skins";
 import { useDeckCoverShape } from "@/lib/deck-cover-shape";
 import { layoutKey, readLayout, type Layout } from "@/lib/desktop-home-layout";
 import type { HomeDeckRow, HomeSummary } from "@/lib/home";
@@ -27,7 +27,8 @@ interface CanvasProps {
   onAdd(): void;
 }
 
-const art = (d: HomeDeckRow) => skinUrl(d.skin) ?? skinUrl(defaultEditorialSkin(d.name));
+const art = (d: HomeDeckRow, slot: DeckSkinSlot = "square") =>
+  resolveSingleDeckCover({ name: d.name, skin: d.skin, skinBundle: d.skinBundle }, slot, true);
 
 function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimary, onDeck, onAdd, onNote }: Pick<CanvasProps,
   "summary" | "decks" | "primary" | "onPrimary" | "onDeck" | "onAdd" | "onNote"> & {
@@ -59,9 +60,9 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
     return (
       <div className="dh-early-hero" data-shape={coverShape}>
         <button type="button" className="dh-early-cover" onClick={() => onDeck(selected)} aria-label={selected.name + " · " + due(selected.due)}>
-          <span className="dh-aura" aria-hidden="true"><EtudeImg src={art(selected)} alt="" /></span>
+          <span className="dh-aura" aria-hidden="true"><EtudeImg src={art(selected, coverShape)} alt="" /></span>
           <span className="dh-art">
-            <EtudeImg src={art(selected)} alt="" draggable={false} />
+            <EtudeImg src={art(selected, coverShape)} alt="" draggable={false} />
             <span className="dh-caption"><small>{cards(selected.cards)}</small><b>{selected.leaf}</b></span>
           </span>
         </button>
@@ -125,7 +126,7 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
   return <>
     {caughtUp && decks.length > 0 && <p className="dh-tomorrow">{t("home.caughtUp.tomorrowLabel")}</p>}
     {view === "covers" && decks.length > 0 && <div className="dh-covers" data-count={decks.length} data-shape={coverShape}>
-      {selected && <span className="dh-aura" aria-hidden="true" style={{ gridColumn: `1 / span ${decks.length}` }}><EtudeImg src={art(selected)} alt="" /></span>}
+      {selected && <span className="dh-aura" aria-hidden="true" style={{ gridColumn: `1 / span ${decks.length}` }}><EtudeImg src={art(selected, coverShape)} alt="" /></span>}
       {decks.map(d => {
         const isSelected = selected === d;
         return <div key={d.id} className="dh-cover" data-selected={isSelected || undefined}>
@@ -133,7 +134,7 @@ function DeckShelf({ summary, decks, selected, onSelect, view, primary, onPrimar
             aria-label={d.name + " · " + due(d.due)}
             onClick={() => onSelect(d.id)} onDoubleClick={() => onDeck(d)}>
             <span className="dh-art">
-              <EtudeImg src={art(d)} alt="" draggable={false} />
+              <EtudeImg src={art(d, coverShape)} alt="" draggable={false} />
               <span className="dh-caption">
                 <small>{cards(d.cards)}</small><b>{d.leaf}</b><strong>{due(d.due)}</strong>
               </span>

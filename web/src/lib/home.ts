@@ -14,6 +14,7 @@ export interface HomeDeckRow {
   leaf: string;
   icon: string | null;
   skin?: string | null;
+  skinBundle?: Partial<Record<"card" | "square" | "banner", string>> | null;
   due: number;
   new: number;
   learning: number;

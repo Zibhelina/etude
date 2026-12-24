@@ -5,7 +5,7 @@ import type { Db } from "./db.ts";
 import { EtudeError } from "./errors.ts";
 import { installedEntries } from "./market.ts";
 import { accountFor } from "./account.ts";
-import type { CardRow, PresetConfig } from "./model.ts";
+import type { CardRow, DeckSkinBundle, PresetConfig } from "./model.ts";
 import * as sched from "./scheduler.ts";
 import { parse } from "./util.ts";
 import { readHomeDecks, homeWarmup, untouchedDeck } from "./home-decks.ts";
@@ -61,6 +61,7 @@ export interface HomeDeckRow {
   leaf: string;
   icon: string | null;
   skin?: string | null;
+  skinBundle?: DeckSkinBundle | null;
   due: number;
   new: number;
   learning: number;

@@ -1,5 +1,5 @@
 import type { Etude } from "./engine.ts";
-import type { CardRow } from "./model.ts";
+import type { CardRow, DeckSkinBundle } from "./model.ts";
 import { withQueueSnapshot } from "./queue-source.ts";
 import { recallAt } from "./engine-stats.ts";
 import * as sched from "./scheduler.ts";
@@ -12,6 +12,7 @@ export type RootAgg = {
   leaf: string;
   icon: string | null;
   skin: string | null;
+  skinBundle: DeckSkinBundle | null;
   mode: "study" | "watch";
   cards: number;
   unseen: number;
@@ -157,12 +158,14 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
     const rootName = rootNameOf(d.name);
     if (!roots.has(rootName)) {
       const rootRow = deckByName.get(rootName) ?? d;
+      const rootCfg = parse<Pick<HomeDeckRow, "skin" | "skinBundle">>(rootRow.config, {});
       roots.set(rootName, {
         id: String(rootRow.id),
         name: rootName,
         leaf: deckParts(rootName).at(-1) ?? rootName,
         icon: rootRow.icon ?? null,
-        skin: parse<Pick<HomeDeckRow, "skin">>(rootRow.config, {}).skin ?? null,
+        skin: rootCfg.skin ?? null,
+        skinBundle: rootCfg.skinBundle ?? null,
         mode: deckMode.get(rootName) ?? "study",
         cards: 0,
         unseen: 0,
@@ -253,6 +256,7 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
         leaf: r.leaf,
         icon: r.icon,
         skin: r.skin,
+        ...(r.skinBundle ? { skinBundle: r.skinBundle } : {}),
         due: totalDue,
         new: newCap,
         learning: r.dueLearning,
@@ -268,6 +272,7 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
         leaf: r.leaf,
         icon: r.icon,
         skin: r.skin,
+        ...(r.skinBundle ? { skinBundle: r.skinBundle } : {}),
         due: r.tomorrowDue,
         new: 0,
         learning: 0,
@@ -350,6 +355,7 @@ export function homeWarmup(etude: Etude, t: Date, tomorrowIso: string, decks: Re
         leaf: r?.leaf ?? deckParts(rootName).at(-1) ?? rootName,
         icon: r?.icon ?? null,
         skin: r?.skin ?? null,
+        ...(r?.skinBundle ? { skinBundle: r.skinBundle } : {}),
         due: cnt,
         new: 0,
         learning: 0,

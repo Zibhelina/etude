@@ -142,13 +142,16 @@ export interface DeckHomeData {
   };
 }
 
+export type DeckSkinSlot = "card" | "square" | "banner";
+export type DeckSkinBundle = Partial<Record<DeckSkinSlot, string>>;
+
 export interface DeckNode {
   /** Contains bundled example cards. Never infer this from a translated deck name. */
   examples?: boolean;
   id: number;
   name: string;
   presetId: string | null;
-  config: Partial<PresetConfig> & { skin?: string | null };
+  config: Partial<PresetConfig> & { skin?: string | null; skinBundle?: DeckSkinBundle | null };
   description: string;
   instructions: string;
   position: number | null;

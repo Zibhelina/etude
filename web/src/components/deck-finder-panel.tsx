@@ -29,7 +29,7 @@ import { isPhone } from "@/lib/device";
 import { isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { resolveSingleDeckCover } from "@/lib/deck-skins";
 import { EtudeImg } from "@/lib/local-url";
 import { DeckBadge } from "@/components/deck-icon";
 import { AgentsIcon, HomeIcon, TypesIcon } from "@/components/nav-icons";
@@ -847,7 +847,7 @@ export function FinderPanel({ first, onClose }: { first: string; onClose(): void
           <span className="flex size-8 shrink-0 items-center justify-center">
             {!phone && !d.icon ? (
               <span className="relative size-8 overflow-hidden rounded-lg">
-                <EtudeImg src={skinUrl(d.config?.skin) ?? skinUrl(defaultEditorialSkin(d.name))} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+                <EtudeImg src={resolveSingleDeckCover({ name: d.name, skin: d.config?.skin, skinBundle: d.config?.skinBundle }, "square", true)} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
               </span>
             ) : d.icon === "none" ? <span className="size-2 rounded-full bg-muted-foreground/40" /> : <DeckBadge icon={d.icon} d={d} size={30} />}
           </span>

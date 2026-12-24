@@ -1,12 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { run as runCli } from "../src/cli/run.ts";
 import { Etude } from "../src/core/engine.ts";
 import { buildHomeSummary } from "../src/core/home.ts";
 import { checkEntry } from "../src/core/market.ts";
 import { APPROVED_LOCALES } from "../src/i18n/locales.ts";
 import { createApp } from "../src/server/app.ts";
-import { DECK_SKINS } from "../web/src/lib/deck-skins.ts";
+import {
+  DECK_SKINS,
+  classifyImageAspectRatio,
+  resolveSkinBundle,
+} from "../web/src/lib/deck-skins.ts";
 
 test("a deck's cover survives options resets, stays out of scheduling and follows the root onto Home", async (t) => {
   const e = await Etude.open(":memory:");
@@ -95,4 +102,140 @@ test("importPack and market check preserve deck config.skin for built-in studio 
   assert.equal(buildHomeSummary(e).today.topDecks.find((d) => d.name === "Night Sky")?.skin, "skin:night-sky");
   const exported = e.exportPack({ deck: "Night Sky" });
   assert.equal(exported.decks[0]?.config?.skin, "skin:night-sky");
+});
+
+test("studio and editorial bundles ship valid banner and square WebP assets", () => {
+  for (const id of [...DECK_SKINS.studio, ...DECK_SKINS.editorial]) {
+    for (const suffix of ["", "--square", "--banner"] as const) {
+      const file = readFileSync(new URL(`../web/src/assets/deck-skins/${id}${suffix}.webp`, import.meta.url));
+      assert.equal(file.toString("ascii", 0, 4), "RIFF", `${id}${suffix}`);
+      assert.equal(file.toString("ascii", 8, 12), "WEBP", `${id}${suffix}`);
+    }
+  }
+});
+
+test("custom skinBundle validates, persists across resets, protects media, and round-trips through packs", async (t) => {
+  const e = await Etude.open(":memory:");
+  t.after(() => e.close());
+  e.upsertItem({ id: "chord.1", deck: "Music", type: "basic", fields: { front: "Cmaj7", back: "C E G B" } });
+  const app = createApp(e);
+  const patch = (body: unknown) => app.request("/api/deck?name=Music", {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const cardFile = `files/${"1".repeat(64)}.webp`;
+  const bannerFile = `files/${"2".repeat(64)}.webp`;
+  const squareFile = `files/${"3".repeat(64)}.webp`;
+
+  // Reject empty objects, arrays, unknown slots, and invalid refs.
+  for (const bad of [{}, [], { wide: `media:${bannerFile}` }, { card: "https://example.org/a.webp" }]) {
+    assert.equal((await patch({ skinBundle: bad })).status, 400);
+  }
+
+  // Banner-only bundle auto-sets fallback skin and protects its media file.
+  assert.equal((await patch({ skinBundle: { banner: `media:${bannerFile}` } })).status, 200);
+  assert.deepEqual(e.deck("Music").config.skinBundle, { banner: `media:${bannerFile}` });
+  assert.equal(e.deck("Music").config.skin, `media:${bannerFile}`);
+  assert.ok(!("skinBundle" in e.deck("Music").resolved));
+
+  // Full 3-slot bundle survives scheduling config resets and protects all 3 media files.
+  const full = { card: `media:${cardFile}`, square: `media:${squareFile}`, banner: `media:${bannerFile}` };
+  assert.equal((await patch({ skinBundle: full })).status, 200);
+  e.updateDeck("Music", { config: { newPerDay: 12 } });
+  assert.deepEqual(e.deck("Music").config.skinBundle, full);
+  assert.equal(e.deck("Music").config.skin, `media:${cardFile}`);
+  const inUse = e.mediaInUse([cardFile, squareFile, bannerFile]);
+  assert.equal(inUse?.(cardFile), true);
+  assert.equal(inUse?.(squareFile), true);
+  assert.equal(inUse?.(bannerFile), true);
+  assert.deepEqual(buildHomeSummary(e).today.topDecks.find((d) => d.name === "Music")?.skinBundle, full);
+
+  // Round-trip via pack export/import.
+  const exported = e.exportPack({ deck: "Music" });
+  assert.deepEqual(exported.decks[0]?.config?.skinBundle, full);
+
+  // Picking a built-in skin supersedes custom skinBundle.
+  assert.equal((await patch({ skin: "skin:jazz-brass" })).status, 200);
+  assert.equal(e.deck("Music").config.skin, "skin:jazz-brass");
+  assert.equal(e.deck("Music").config.skinBundle, undefined);
+});
+
+test("resolveSkinBundle gates layouts and cover shapes strictly to what the bundle provides", () => {
+  const catalog = {
+    "../assets/deck-skins/jazz-brass.webp": "/assets/jazz-brass.webp",
+    "../assets/deck-skins/jazz-brass--square.webp": "/assets/jazz-brass--square.webp",
+    "../assets/deck-skins/jazz-brass--banner.webp": "/assets/jazz-brass--banner.webp",
+    "../assets/deck-skins/physics.webp": "/assets/physics.webp",
+  };
+
+  // 3-format bundle unlocks all 3 layouts and both shapes.
+  const full = resolveSkinBundle({ skin: "skin:jazz-brass" }, catalog);
+  assert.deepEqual(full.availableLayouts, ["poster", "card", "split"]);
+  assert.deepEqual(full.availableShapes, ["square", "card"]);
+  assert.equal(full.slots.banner, "/assets/jazz-brass--banner.webp");
+  assert.equal(full.slots.square, "/assets/jazz-brass--square.webp");
+  assert.equal(full.slots.card, "/assets/jazz-brass.webp");
+
+  // Card-only bundle hides Poster and hides the 1:1 | 3:4 shape switch.
+  const cardOnly = resolveSkinBundle({ skin: "skin:physics" }, catalog);
+  assert.deepEqual(cardOnly.availableLayouts, ["card", "split"]);
+  assert.deepEqual(cardOnly.availableShapes, ["card"]);
+  assert.equal(cardOnly.slots.banner, undefined);
+
+  // Banner-only custom upload shows ONLY Poster.
+  const bannerOnly = resolveSkinBundle({
+    skinBundle: { banner: `media:files/${"a".repeat(64)}.webp` },
+  }, catalog);
+  assert.deepEqual(bannerOnly.availableLayouts, ["poster"]);
+  assert.deepEqual(bannerOnly.availableShapes, []);
+
+  // Square-only custom upload hides Poster and locks shape to square.
+  const squareOnly = resolveSkinBundle({
+    skinBundle: { square: `media:files/${"b".repeat(64)}.webp` },
+  }, catalog);
+  assert.deepEqual(squareOnly.availableLayouts, ["card", "split"]);
+  assert.deepEqual(squareOnly.availableShapes, ["square"]);
+
+  // Aspect ratio classifier maps wide, square, and portrait uploads accurately.
+  assert.equal(classifyImageAspectRatio(1600, 640), "banner");
+  assert.equal(classifyImageAspectRatio(600, 600), "square");
+  assert.equal(classifyImageAspectRatio(420, 560), "card");
+});
+
+test("CLI deck skin reads and writes multi-slot bundles and deck unset --all preserves skinBundle", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "etude-deck-skin-cli-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const exec = async (args: string[]) => {
+    let out = "", err = "";
+    const code = await runCli(args, {
+      stdout: (s) => (out += s),
+      stderr: (s) => (err += s),
+      stdin: () => "",
+      isTTY: false,
+      env: { ETUDE_HOME: dir },
+    });
+    assert.equal(code, 0, err || out);
+    return JSON.parse(out);
+  };
+  await exec(["deck", "create", "Atlas"]);
+  const card = `media:files/${"a".repeat(64)}.webp`;
+  const banner = `media:files/${"b".repeat(64)}.webp`;
+  const setBundle = await exec(["deck", "skin", "Atlas", "--card", card, "--banner", banner]);
+  assert.equal(setBundle.changed, true);
+  assert.equal(setBundle.skin, card);
+  assert.deepEqual(setBundle.skinBundle, { card, banner });
+
+  const readBundle = await exec(["deck", "skin", "Atlas"]);
+  assert.deepEqual(readBundle.skinBundle, { card, banner });
+
+  await exec(["deck", "set", "Atlas", "newPerDay=15"]);
+  await exec(["deck", "unset", "Atlas", "--all"]);
+  const afterReset = await exec(["deck", "skin", "Atlas"]);
+  assert.deepEqual(afterReset.skinBundle, { card, banner });
+
+  const cleared = await exec(["deck", "skin", "Atlas", "default"]);
+  assert.equal(cleared.changed, true);
+  assert.equal(cleared.skin, null);
+  const afterClear = await exec(["deck", "skin", "Atlas"]);
+  assert.equal(afterClear.skin, null);
+  assert.equal(afterClear.skinBundle, undefined);
 });

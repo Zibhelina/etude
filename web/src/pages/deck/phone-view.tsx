@@ -7,7 +7,7 @@ import type { DeckFull } from "@/components/deck-options";
 import { api, type DeckNode } from "@/lib/api";
 import { SkinDialog } from "@/components/deck-skin";
 import { DeckEtudimOverlay, type CoverScrimMetrics } from "@/components/deck-etudim-overlay";
-import { editorialSkinUrl, getPhoneDeckHeaderStyle, resolveDeckCover, resolveDeckSkin, skinUrl, type PhoneDeckHeaderStyle } from "@/lib/deck-skins";
+import { editorialSkinUrl, getPhoneDeckHeaderStyle, pickBundleUrl, resolveDeckCover, resolveDeckSkin, resolveSkinBundle, type DeckSkinBundle, type PhoneDeckHeaderStyle } from "@/lib/deck-skins";
 import { useEtudeSrc } from "@/lib/local-url";
 import { useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
@@ -85,7 +85,7 @@ export function PhoneDeckView({
   tab: string;
   switchTab(t: string): void;
   reload(): void;
-  onSkinChange(skin: string | null): void;
+  onSkinChange(skin: string | null, skinBundle?: DeckSkinBundle | null): void;
   onAdd?(): void;
   firstCard: React.ReactNode;
   overviewText: React.ReactNode;
@@ -163,11 +163,12 @@ export function PhoneDeckView({
     }
   };
 
-  const customSkinSrc = useEtudeSrc(skinUrl(deck.config.skin));
-  const fallbackCover = useEtudeSrc(resolveDeckCover(deck.name, decks));
+  const phoneBundle = resolveSkinBundle({ skin: deck.config.skin, skinBundle: deck.config.skinBundle });
+  const customSkinSrc = useEtudeSrc(pickBundleUrl(phoneBundle.slots, "card"));
+  const fallbackCover = useEtudeSrc(resolveDeckCover(deck.name, decks, "card"));
   useEffect(() => {
     setFailedSkin(undefined);
-  }, [deck.config.skin, deck.name]);
+  }, [deck.config.skin, deck.config.skinBundle, deck.name]);
   const effectiveSkin =
     customSkinSrc && customSkinSrc !== failedSkin
       ? deck.config.skin
@@ -361,11 +362,12 @@ export function PhoneDeckView({
       <SkinDialog
         deck={deck.name}
         skin={deck.config.skin}
+        skinBundle={deck.config.skinBundle}
         open={skinOpen}
         onOpenChange={setSkinOpen}
-        onSaved={(value) => {
+        onSaved={(value, nextBundle) => {
           setFailedSkin(undefined);
-          onSkinChange(value);
+          onSkinChange(value, nextBundle);
         }}
       />
       <ChangeIconDialog deck={deck.name} icon={deck.icon ?? null} counts={node} open={iconOpen} onOpenChange={setIconOpen} onSaved={reload} />

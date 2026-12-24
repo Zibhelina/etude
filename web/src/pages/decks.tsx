@@ -504,7 +504,7 @@ function DesktopDecks({ archiveOpen }: { archiveOpen: boolean }) {
       {view === "covers" && shownTop.length > 0 && (
         <DeckContextMenu disabled={deckActions.busy} menuFor={contextMenu}>
           <section className="dk-covers" data-shape={coverShape} aria-label={t("decks.common.decks")} data-loaded-fade>
-            {shownTop.map((d) => <DeckCover key={d.id} d={d} subdecks={childCounts.get(d.name) ?? 0} stats={stats} />)}
+            {shownTop.map((d) => <DeckCover key={d.id} d={d} subdecks={childCounts.get(d.name) ?? 0} stats={stats} shape={coverShape} />)}
           </section>
         </DeckContextMenu>
       )}
@@ -646,7 +646,7 @@ function DeckThumb({ d }: { d: DeckNode & { displayDepth: number } }) {
   return <span className="dk-thumb"><DeckIcon icon={d.icon} size={28} /></span>;
 }
 
-function DeckCover({ d, subdecks, stats }: { d: DeckNode; subdecks: number; stats: LibraryStats | Stats | null }) {
+function DeckCover({ d, subdecks, stats, shape }: { d: DeckNode; subdecks: number; stats: LibraryStats | Stats | null; shape: "square" | "card" }) {
   const { t, fmtNumber: fn } = useI18n();
   const w = work(d);
   const watch = d.mode === "watch";
@@ -655,10 +655,10 @@ function DeckCover({ d, subdecks, stats }: { d: DeckNode; subdecks: number; stat
   const action = watch ? t("decks.common.watch") : w ? t("home.returning.studyDeck") : t("decks.common.practiceAhead");
   return (
     <article className="dk-cover" data-deck={d.name}>
-      <div className="dk-aura" aria-hidden><DeckArt skin={d.config?.skin} name={d.name} /></div>
+      <div className="dk-aura" aria-hidden><DeckArt skin={d.config?.skin} skinBundle={d.config?.skinBundle} slot={shape} name={d.name} /></div>
       <div className="dk-cover-card">
         <button type="button" className="dk-cover-open" onClick={() => navigate(`/deck?name=${enc(d.name)}`)}>
-          <DeckArt skin={d.config?.skin} name={d.name} />
+          <DeckArt skin={d.config?.skin} skinBundle={d.config?.skinBundle} slot={shape} name={d.name} />
           <span className="dk-scrim" aria-hidden />
           <span className="dk-cover-top">
             <span className="dk-glass">{t("decks.common.cardsCount", { count: d.cards, n: fn(d.cards) })}</span>

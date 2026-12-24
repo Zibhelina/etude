@@ -4,7 +4,7 @@ import type { ItemRowData } from "@/components/item-editor";
 import { daysWords } from "@/components/item-memory";
 import { relative, type DeckNode, type SearchRow } from "@/lib/api";
 import { DeckIcon } from "@/components/deck-icon";
-import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
+import { editorialSkinUrl, resolveSingleDeckCover } from "@/lib/deck-skins";
 import { hasPicture } from "@/lib/deck-icons";
 import { useEtudeSrc } from "@/lib/local-url";
 import { useLongPress } from "@/lib/phone";
@@ -155,7 +155,13 @@ type DeckMap = Map<string, DeckNode>;
 export function Cover({ deck, decks, size }: { deck: string; decks: DeckMap; size: number }) {
   const own = decks.get(deck), top = decks.get(deck.split("::")[0]);
   const icon = [own?.icon, top?.icon].find(hasPicture);
-  const src = useEtudeSrc(skinUrl(own?.config?.skin ?? top?.config?.skin) ?? (icon ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]))));
+  const src = useEtudeSrc(
+    resolveSingleDeckCover(
+      { name: deck, skin: own?.config?.skin ?? top?.config?.skin, skinBundle: own?.config?.skinBundle ?? top?.config?.skinBundle },
+      "square",
+      false,
+    ) ?? (icon ? null : editorialSkinUrl(deck.split("::")[0], "square")),
+  );
   return (
     <span className="bu-cover" style={{ width: size, height: size }} aria-hidden>
       {src ? <img src={src} alt="" draggable={false} /> : icon ? <DeckIcon icon={icon} size={size} /> : null}

@@ -1,4 +1,4 @@
-import type { PresetConfig, DeckDetail, DeckHomeData, DeckNode, ArchivedDeck, DeckFace, Preset, SchedulerSummary } from "./types/decks";
+import type { PresetConfig, DeckDetail, DeckHomeData, DeckNode, DeckSkinBundle, ArchivedDeck, DeckFace, Preset, SchedulerSummary } from "./types/decks";
 import { call, qs } from "./client";
 import { refreshQueueBadge } from "@/lib/home";
 
@@ -15,7 +15,7 @@ export const decksApi = {
   createDeck: (name: string, createOnly = false) => call<DeckDetail>("POST", "/api/decks", { name, createOnly }),
   reorderDecks: (parent: string, order: string[]) => call<{ order: string[] }>("POST", "/api/decks/order", { parent, order }),
   moveDeck: (name: string, parent: string, index?: number) => call<DeckNode>("POST", "/api/decks/move", { name, parent, index }),
-  updateDeck: (name: string, patch: Partial<{ name: string; presetId: string | null; config: DeckNode["config"]; description: string; instructions: string; archived: boolean; icon: string | null; skin: string | null }>) =>
+  updateDeck: (name: string, patch: Partial<{ name: string; presetId: string | null; config: DeckNode["config"]; description: string; instructions: string; archived: boolean; icon: string | null; skin: string | null; skinBundle: DeckSkinBundle | null }>) =>
     call<DeckNode & { resolved: PresetConfig }>("PATCH", `/api/deck${qs({ name })}`, patch),
   // Mutations must be JSON (the server refuses anything else), so body-less deletes send {}.
   deleteDeck: (name: string, items = false) => call("DELETE", `/api/deck${qs({ name })}`, { items }).then(refreshQueueBadge),

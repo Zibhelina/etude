@@ -4,7 +4,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeckOptions, type DeckFull } from "@/components/deck-options";
-import { api, type DeckNode, type Preset } from "@/lib/api";
+import { api, type DeckNode, type DeckSkinBundle, type Preset } from "@/lib/api";
 import { SYNC_RECEIVED_EVENT } from "@/lib/sync";
 import { useI18n } from "@/lib/i18n";
 import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
@@ -141,7 +141,14 @@ export function DeckPage({ name }: { name: string }) {
   const work = nodeCounts.total;
   const back = parts.length > 1 ? parts.slice(0, -1).join("::") : "";
   const breadcrumb = <Breadcrumb items={[{ label: deck.archived ? t("decks.common.archive") : t("decks.common.decks"), onClick: () => navigate(deck.archived ? "/?library=1&archive=1" : "/?library=1") }, ...parts.slice(0, -1).map((p, i) => ({ label: p, onClick: () => navigate(`/deck?name=${enc(parts.slice(0, i + 1).join("::"))}`) }))]} />;
-  const updateSkin = (skin: string | null) => setDeck((d) => d && { ...d, config: { ...d.config, skin } });
+  const updateSkin = (skin: string | null, skinBundle?: DeckSkinBundle | null) =>
+    setDeck((d) => {
+      if (!d) return d;
+      const nextConfig = { ...d.config, skin };
+      if (skinBundle) nextConfig.skinBundle = skinBundle;
+      else delete nextConfig.skinBundle;
+      return { ...d, config: nextConfig };
+    });
   const empty = node?.cards === 0;
   const firstCard = empty && !deck.archived && (phone ? (
     <section className="pdr-state">

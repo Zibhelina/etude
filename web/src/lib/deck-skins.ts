@@ -303,11 +303,150 @@ export function isWinterSkin(value?: string | null): boolean {
   return winterSkinId(value) !== undefined;
 }
 
+export type DeckSkinSlot = "card" | "square" | "banner";
+export type DeckSkinBundle = Partial<Record<DeckSkinSlot, string>>;
+export type DeckDetailLayoutKind = "poster" | "card" | "split";
+export type DeckCoverShapeKind = "square" | "card";
+
+export interface ResolvedSkinBundle {
+  /** Effective catalogue skin ref when backed by a built-in skin (used for animated FX / labels). */
+  skin: string | null;
+  /** Resolved image URLs for every layout slot this bundle actually provides. */
+  slots: Partial<Record<DeckSkinSlot, string>>;
+  /** Detail views unlocked by this bundle (empty layouts are hidden so art never stretches). */
+  availableLayouts: DeckDetailLayoutKind[];
+  /** Card/Split aspect shapes unlocked by this bundle. */
+  availableShapes: DeckCoverShapeKind[];
+  /** True when no artwork exists for this deck (e.g., plain subdeck). */
+  isPlain: boolean;
+}
+
+const MEDIA_SKIN_RE = /^media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp)$/;
+
+function catalogueFileUrl(id: string, slot: DeckSkinSlot = "card", catalogFiles: Record<string, string> = files): string | undefined {
+  const suffix = slot === "card" ? "" : `--${slot}`;
+  return catalogFiles[`../assets/deck-skins/${id}${suffix}.webp`];
+}
+
+/** Resolve a specific slot URL for a built-in skin ref or custom media ref. */
+export function skinSlotUrl(value?: string | null, slot: DeckSkinSlot = "card", catalogFiles: Record<string, string> = files): string | undefined {
+  if (!value || typeof value !== "string") return;
+  if (value.startsWith("skin:")) return catalogueFileUrl(value.slice(5), slot, catalogFiles);
+  if (MEDIA_SKIN_RE.test(value)) return `/media/${value.slice(6)}`;
+}
+
 /** Unknown catalogue entries from a newer client fall back to the automatic card. */
 export function skinUrl(value?: string | null): string | undefined {
-  if (!value || typeof value !== "string") return;
-  if (value.startsWith("skin:")) return files[`../assets/deck-skins/${value.slice(5)}.webp`];
-  if (/^media:files\/[0-9a-f]{64}\.(?:png|jpg|gif|webp|avif|svg|bmp)$/.test(value)) return `/media/${value.slice(6)}`;
+  return skinSlotUrl(value, "card");
+}
+
+/** Return every format URL shipped by a built-in catalogue skin bundle (`skin:<id>` or `<id>`). */
+export function catalogueSkinBundle(value?: string | null, catalogFiles: Record<string, string> = files): Partial<Record<DeckSkinSlot, string>> {
+  const id = catalogueId(value);
+  if (!id) return {};
+  const out: Partial<Record<DeckSkinSlot, string>> = {};
+  for (const slot of ["card", "square", "banner"] as const) {
+    const url = catalogueFileUrl(id, slot, catalogFiles);
+    if (url) out[slot] = url;
+  }
+  return out;
+}
+
+/** Return the list of slots (`card`, `square`, `banner`) a built-in skin bundle provides. */
+export function catalogueSkinSlots(value?: string | null, catalogFiles: Record<string, string> = files): DeckSkinSlot[] {
+  const bundle = catalogueSkinBundle(value, catalogFiles);
+  return (["card", "square", "banner"] as const).filter((slot) => Boolean(bundle[slot]));
+}
+
+/** Classify an uploaded image's natural dimensions into the layout slot it fits without ugly cropping. */
+export function classifyImageAspectRatio(width: number, height: number): DeckSkinSlot {
+  if (!width || !height) return "card";
+  const ratio = width / height;
+  if (ratio >= 1.5) return "banner";
+  if (ratio >= 0.85) return "square";
+  return "card";
+}
+
+/** Pick the best URL from a resolved bundle for a target frame shape (used in grids, rows, and mobile heroes). */
+export function pickBundleUrl(slots: Partial<Record<DeckSkinSlot, string>>, preferred: DeckSkinSlot = "card"): string | undefined {
+  if (preferred === "banner") return slots.banner ?? slots.card ?? slots.square;
+  if (preferred === "square") return slots.square ?? slots.card ?? slots.banner;
+  return slots.card ?? slots.square ?? slots.banner;
+}
+
+/** Resolve a deck's skin / custom skinBundle into concrete slot URLs and the exact layouts/shapes it unlocks. */
+export function resolveSkinBundle(
+  input: {
+    skin?: string | null;
+    skinBundle?: DeckSkinBundle | null;
+    /** Optional deck name seed for deterministic editorial fallback when no explicit skin is set. */
+    fallbackSeed?: string | null;
+    /** Natural-dimension slot inferred for a legacy single `media:` upload without `skinBundle`. */
+    inferredSingleSlot?: DeckSkinSlot | null;
+  },
+  catalogFiles: Record<string, string> = files,
+): ResolvedSkinBundle {
+  const slots: Partial<Record<DeckSkinSlot, string>> = {};
+  let effectiveSkin: string | null = null;
+
+  const customBundle = input.skinBundle && typeof input.skinBundle === "object" ? input.skinBundle : null;
+  if (customBundle) {
+    for (const slot of ["card", "square", "banner"] as const) {
+      const ref = customBundle[slot];
+      if (!ref) continue;
+      const url = skinSlotUrl(ref, slot, catalogFiles) ?? skinSlotUrl(ref, "card", catalogFiles);
+      if (url) slots[slot] = url;
+    }
+    if (input.skin?.startsWith("skin:") && Object.keys(slots).length) effectiveSkin = input.skin;
+  }
+
+  if (!Object.keys(slots).length && input.skin) {
+    if (input.skin.startsWith("skin:")) {
+      const builtIn = catalogueSkinBundle(input.skin, catalogFiles);
+      Object.assign(slots, builtIn);
+      if (Object.keys(builtIn).length) effectiveSkin = input.skin;
+    } else if (MEDIA_SKIN_RE.test(input.skin)) {
+      const url = `/media/${input.skin.slice(6)}`;
+      slots[input.inferredSingleSlot ?? "card"] = url;
+    }
+  }
+
+  if (!Object.keys(slots).length && input.fallbackSeed) {
+    const fallbackRef = defaultEditorialSkin(input.fallbackSeed);
+    const builtIn = catalogueSkinBundle(fallbackRef, catalogFiles);
+    Object.assign(slots, builtIn);
+  }
+
+  const hasBanner = Boolean(slots.banner);
+  const hasCard = Boolean(slots.card);
+  const hasSquare = Boolean(slots.square);
+  const isPlain = !hasBanner && !hasCard && !hasSquare;
+
+  if (isPlain) {
+    return {
+      skin: null,
+      slots,
+      availableLayouts: ["poster", "card", "split"],
+      availableShapes: [],
+      isPlain: true,
+    };
+  }
+
+  const availableLayouts: DeckDetailLayoutKind[] = [];
+  if (hasBanner) availableLayouts.push("poster");
+  if (hasCard || hasSquare) availableLayouts.push("card", "split");
+
+  const availableShapes: DeckCoverShapeKind[] = [];
+  if (hasSquare) availableShapes.push("square");
+  if (hasCard) availableShapes.push("card");
+
+  return {
+    skin: effectiveSkin,
+    slots,
+    availableLayouts,
+    availableShapes,
+    isPlain: false,
+  };
 }
 
 /** Deterministic curated editorial skin fallback for decks or pinned cards without a custom cover. */
@@ -321,13 +460,28 @@ export function defaultEditorialSkin(seed: string): string {
   return `skin:${list[Math.abs(hash) % list.length]}`;
 }
 
-export function editorialSkinUrl(seed: string): string | undefined {
-  return skinUrl(defaultEditorialSkin(seed));
+export function editorialSkinUrl(seed: string, slot: DeckSkinSlot = "card"): string | undefined {
+  const ref = defaultEditorialSkin(seed);
+  return skinSlotUrl(ref, slot) ?? skinSlotUrl(ref, "card");
 }
 
 export interface DeckCoverCandidate {
   name: string;
-  config?: { skin?: string | null } | null;
+  config?: { skin?: string | null; skinBundle?: DeckSkinBundle | null } | null;
+}
+
+/** Resolve the best cover URL for a single deck (or root fallback) at a preferred frame slot. */
+export function resolveSingleDeckCover(
+  input: { name: string; skin?: string | null; skinBundle?: DeckSkinBundle | null },
+  preferred: DeckSkinSlot = "card",
+  allowEditorialFallback = true,
+): string | undefined {
+  const resolved = resolveSkinBundle({
+    skin: input.skin,
+    skinBundle: input.skinBundle,
+    fallbackSeed: allowEditorialFallback ? input.name : null,
+  });
+  return pickBundleUrl(resolved.slots, preferred);
 }
 
 /** Resolve the effective skin reference by walking from `deckName` up through ancestor decks,
@@ -342,6 +496,11 @@ export function resolveDeckSkin(
     for (let i = parts.length; i >= 1; i--) {
       const candidate = parts.slice(0, i).join("::");
       const found = decks.find((d) => d.name === candidate);
+      const bundle = found?.config?.skinBundle;
+      if (bundle) {
+        const ref = bundle.card ?? bundle.square ?? bundle.banner;
+        if (ref && skinUrl(ref)) return ref;
+      }
       const raw = found?.config?.skin;
       if (raw && skinUrl(raw)) return raw;
     }
@@ -355,8 +514,26 @@ export function resolveDeckSkin(
 export function resolveDeckCover(
   deckName: string | null | undefined,
   decks?: readonly DeckCoverCandidate[],
+  preferred: DeckSkinSlot = "card",
 ): string | undefined {
-  return skinUrl(resolveDeckSkin(deckName, decks));
+  const clean = (deckName ?? "").trim();
+  if (clean && decks?.length) {
+    const parts = clean.split("::");
+    for (let i = parts.length; i >= 1; i--) {
+      const candidate = parts.slice(0, i).join("::");
+      const found = decks.find((d) => d.name === candidate);
+      if (found?.config?.skin || found?.config?.skinBundle) {
+        const url = resolveSingleDeckCover(
+          { name: candidate, skin: found.config.skin, skinBundle: found.config.skinBundle },
+          preferred,
+          false,
+        );
+        if (url) return url;
+      }
+    }
+  }
+  const root = clean.split("::")[0] || "deck";
+  return editorialSkinUrl(root, preferred);
 }
 
 export type PhoneDeckHeaderStyle = "full-bleed" | "aura-stack";

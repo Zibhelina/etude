@@ -238,7 +238,7 @@ These work on every command, before or after the command words.
   - [`deck unarchive`](#deck-unarchive) Bring an archived deck back.
   - [`deck archived`](#deck-archived) The archive: each archived deck with how much of it is still remembered.
   - [`deck icon`](#deck-icon) Get or set the picture a deck shows in the Library.
-  - [`deck skin`](#deck-skin) Get or set a deck’s cover on its page and Home, independently of its Library icon.
+  - [`deck skin`](#deck-skin) Get or set a deck’s cover bundle on its page and Home, independently of its Library icon.
   - [`deck delete`](#deck-delete) Delete a deck and its subdecks. Use --items to also delete their items, cards and review history.
   - [`deck description`](#deck-description) Get or set a deck's markdown description.
   - [`deck instructions`](#deck-instructions) Get or set a deck's AI grading instructions (they apply to its subdecks too).
@@ -1161,7 +1161,7 @@ etude deck icon "Geography" default
 
 <a id="deck-skin"></a>
 
-Get or set a deck’s cover on its page and Home, independently of its Library icon.
+Get or set a deck’s cover bundle on its page and Home, independently of its Library icon.
 
 ```
 etude deck skin <deck> [skin] [flags]
@@ -1176,12 +1176,16 @@ etude deck skin <deck> [skin] [flags]
 
 | Flag | Type | Description |
 | --- | --- | --- |
+| `--card <VALUE>` | string | Custom 3:4 portrait card cover (skin:<id> or media:files/<image>). |
+| `--square <VALUE>` | string | Custom 1:1 square cover (skin:<id> or media:files/<image>). |
+| `--banner <VALUE>` | string | Custom wide banner cover for Poster view (skin:<id> or media:files/<image>). |
 | `--dry-run` | boolean | Show what would change without writing anything. |
 
-Output: { deck, skin, changed? }
+Output: { deck, skin, skinBundle?, changed? }
 
 ```sh
 etude deck skin "Science" skin:physics
+etude deck skin "Science" --card media:files/<hash>.webp --banner media:files/<hash>.webp
 etude deck skin "Science" default
 ```
 

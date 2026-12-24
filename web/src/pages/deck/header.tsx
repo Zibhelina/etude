@@ -7,29 +7,61 @@ import type { DeckFull } from "@/components/deck-options";
 import { api, type DeckNode } from "@/lib/api";
 import { SkinCard, SkinDialog } from "@/components/deck-skin";
 import { WinterSkinFx } from "@/components/winter-skin-fx";
-import { defaultEditorialSkin, getAnimatedSkinFx, skinUrl } from "@/lib/deck-skins";
+import {
+  classifyImageAspectRatio,
+  getAnimatedSkinFx,
+  resolveSkinBundle,
+  skinUrl,
+  type DeckSkinBundle,
+  type DeckSkinSlot,
+} from "@/lib/deck-skins";
 import { useDeckCoverShape, useDeckDetailLayout } from "@/lib/deck-cover-shape";
 import { useEtudeSrc } from "@/lib/local-url";
 import { useI18n } from "@/lib/i18n";
 import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { DeckArt, DeckTally } from "@/pages/deck-helpers";
+import { DeckTally } from "@/pages/deck-helpers";
 import { ChangeIconDialog, DeckIcon } from "@/components/deck-icon";
 import { hasPicture } from "@/lib/deck-icons";
 import { DeckMenu, useDeckActions } from "@/components/deck-actions";
 import { AdaptiveSummary, Countdown, enc, relativeShort } from "./status";
 import { CustomStudy } from "./custom-study";
 
-export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onChanged, onAdd, compact, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null): void; onRenamed(to: string): void; onChanged(): void; onAdd?(): void; compact?: boolean; subdecks?: number }) {
+export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRenamed, onChanged, onAdd, compact, subdecks = 0 }: { deck: DeckFull; node?: DeckNode; work: number; tags: string[]; breadcrumb?: React.ReactNode; onSkinChange(skin: string | null, skinBundle?: DeckSkinBundle | null): void; onRenamed(to: string): void; onChanged(): void; onAdd?(): void; compact?: boolean; subdecks?: number }) {
   const { t, fmtNumber: fn } = useI18n();
   const [detailLayout, setDetailLayout] = useDeckDetailLayout();
   const [coverShape, setCoverShape] = useDeckCoverShape();
   const [iconOpen, setIconOpen] = useState(false);
   const [skinOpen, setSkinOpen] = useState(false);
   const [failed, setFailed] = useState<string>();
+  const [inferredSlot, setInferredSlot] = useState<DeckSkinSlot | null>(null);
   const { params } = useLocation();
   const skin = deck.config.skin;
-  const src = useEtudeSrc(skinUrl(skin));
+  const skinBundle = deck.config.skinBundle;
+  const legacySingleMediaSrc = useEtudeSrc(skin && !skinBundle && skin.startsWith("media:") ? skinUrl(skin) : undefined);
+  useEffect(() => {
+    setInferredSlot(null);
+    if (!legacySingleMediaSrc) return;
+    let alive = true;
+    const img = new Image();
+    img.onload = () => {
+      if (alive && img.naturalWidth && img.naturalHeight) {
+        setInferredSlot(classifyImageAspectRatio(img.naturalWidth, img.naturalHeight));
+      }
+    };
+    img.src = legacySingleMediaSrc;
+    return () => { alive = false; };
+  }, [legacySingleMediaSrc]);
+  const isSubdeck = deck.name.includes("::");
+  const resolvedBundle = resolveSkinBundle({
+    skin,
+    skinBundle,
+    fallbackSeed: isSubdeck ? null : deck.name,
+    inferredSingleSlot: inferredSlot,
+  });
+  const bannerSrc = useEtudeSrc(resolvedBundle.slots.banner);
+  const cardSrc = useEtudeSrc(resolvedBundle.slots.card);
+  const squareSrc = useEtudeSrc(resolvedBundle.slots.square);
   const replaceRoute = useReplaceRoute();
   const paramsRef = useRef(params);
   paramsRef.current = params;
@@ -63,9 +95,9 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
   const deadline = deck.resolved.deadline && new Date(deck.resolved.deadline) > new Date() ? deck.resolved.deadline : null;
   const dialogs = (
     <>
-      <SkinDialog deck={deck.name} skin={skin} open={skinOpen} onOpenChange={setSkinOpen} onSaved={(value) => {
+      <SkinDialog deck={deck.name} skin={skin} skinBundle={skinBundle} open={skinOpen} onOpenChange={setSkinOpen} onSaved={(value, nextBundle) => {
         setFailed(undefined);
-        onSkinChange(value);
+        onSkinChange(value, nextBundle);
       }} />
       <ChangeIconDialog deck={deck.name} icon={deck.icon ?? null} counts={node} open={iconOpen} onOpenChange={setIconOpen} onSaved={onChanged} />
     </>
@@ -102,19 +134,35 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
     </>
   );
 
-  const isSubdeck = deck.name.includes("::");
   const parentDeck = isSubdeck ? deck.name.split("::").slice(0, -1).join("::") : "";
-  const art = src && src !== failed
-    ? { src, skin }
-    : isSubdeck
-      ? { src: null, skin: null }
-      : { src: skinUrl(defaultEditorialSkin(deck.name)), skin: null };
+  const liveBanner = bannerSrc && bannerSrc !== failed ? bannerSrc : null;
+  const liveCard = cardSrc && cardSrc !== failed ? cardSrc : null;
+  const liveSquare = squareSrc && squareSrc !== failed ? squareSrc : null;
+  const livePlain = !liveBanner && !liveCard && !liveSquare;
+  const availableLayouts: ("poster" | "card" | "split")[] = livePlain
+    ? ["poster", "card", "split"]
+    : [
+        ...(liveBanner ? (["poster"] as const) : []),
+        ...(liveCard || liveSquare ? (["card", "split"] as const) : []),
+      ];
+  const availableShapes: ("square" | "card")[] = [
+    ...(liveSquare ? (["square"] as const) : []),
+    ...(liveCard ? (["card"] as const) : []),
+  ];
+  const effectiveLayout = availableLayouts.includes(detailLayout) ? detailLayout : (availableLayouts[0] ?? "card");
+  const effectiveShape = availableShapes.includes(coverShape) ? coverShape : (availableShapes[0] ?? "card");
+  const posterMode = effectiveLayout === "poster" && !compact;
+  const cardStackMode = effectiveLayout === "card" && !compact;
+  const activeArtSrc = posterMode
+    ? liveBanner
+    : effectiveShape === "square"
+      ? (liveSquare ?? liveCard)
+      : (liveCard ?? liveSquare);
+  const art = { src: activeArtSrc, skin: activeArtSrc ? resolvedBundle.skin : null };
   const topic = deck.description.split("\n").find((line) => line.trim())?.replace(/[*_`#>$]/g, "").trim();
   const tool = (label: string, icon: React.ReactNode, onClick: () => void) => (
     <button type="button" className="dk-tool" aria-label={label} title={label} onClick={onClick}>{icon}</button>
   );
-  const posterMode = detailLayout === "poster" && !compact;
-  const cardStackMode = detailLayout === "card" && !compact;
   const posterFx = posterMode && art.src ? getAnimatedSkinFx(art.skin) : null;
   const primaryAction = deck.resolved.mode === "watch" ? (
     <Button title={t("decks.detail.watchTitle")} onClick={() => navigate(`/watch?deck=${enc(deck.name)}`)}><Eye />{t("decks.common.watch")}</Button>
@@ -135,13 +183,13 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
       {deckActions.deleteDialog}
       {posterMode && art.src && (
         <div className="dk-poster-art" aria-hidden>
-          <img src={art.src} alt="" draggable={false} onError={() => setFailed(art.src)} />
+          <img src={art.src} alt="" draggable={false} onError={() => { if (art.src) setFailed(art.src); }} />
           {posterFx && <WinterSkinFx skin={art.skin} mode="card" />}
         </div>
       )}
       {cardStackMode && art.src && (
         <div className="dk-stack-backdrop" aria-hidden>
-          <DeckArt skin={skin} name={deck.name} />
+          <img src={art.src} alt="" draggable={false} />
         </div>
       )}
       <div className="dk-topbar">
@@ -160,15 +208,23 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
         <div className="dk-topbar-tools">
           {!compact && (
             <>
-              <div className="dk-seg dk-seg-sm" role="group" aria-label="Deck layout">
-                <button type="button" aria-pressed={detailLayout === "poster"} onClick={() => setDetailLayout("poster")}>Poster</button>
-                <button type="button" aria-pressed={detailLayout === "card"} onClick={() => setDetailLayout("card")}>Card</button>
-                <button type="button" aria-pressed={detailLayout === "split"} onClick={() => setDetailLayout("split")}>Split</button>
-              </div>
-              {!posterMode && (
+              {availableLayouts.length > 1 && (
+                <div className="dk-seg dk-seg-sm" role="group" aria-label="Deck layout">
+                  {availableLayouts.includes("poster") && (
+                    <button type="button" aria-pressed={effectiveLayout === "poster"} onClick={() => setDetailLayout("poster")}>Poster</button>
+                  )}
+                  {availableLayouts.includes("card") && (
+                    <button type="button" aria-pressed={effectiveLayout === "card"} onClick={() => setDetailLayout("card")}>Card</button>
+                  )}
+                  {availableLayouts.includes("split") && (
+                    <button type="button" aria-pressed={effectiveLayout === "split"} onClick={() => setDetailLayout("split")}>Split</button>
+                  )}
+                </div>
+              )}
+              {!posterMode && availableShapes.length > 1 && (
                 <div className="dk-seg dk-seg-sm" role="group" aria-label="Cover shape">
-                  <button type="button" aria-pressed={coverShape === "square"} onClick={() => setCoverShape("square")}>1:1</button>
-                  <button type="button" aria-pressed={coverShape === "card"} onClick={() => setCoverShape("card")}>3:4</button>
+                  <button type="button" aria-pressed={effectiveShape === "square"} onClick={() => setCoverShape("square")}>1:1</button>
+                  <button type="button" aria-pressed={effectiveShape === "card"} onClick={() => setCoverShape("card")}>3:4</button>
                 </div>
               )}
             </>
@@ -226,13 +282,13 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
           </div>
         </div>
       ) : cardStackMode ? (
-        <div className="dk-stack-hero" data-shape={coverShape}>
+        <div className="dk-stack-hero" data-shape={effectiveShape}>
           <div className="dk-stack-deck" role="button" tabIndex={0} onClick={() => setSkinOpen(true)}
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSkinOpen(true); } }}
             title={t(skin ? "decks.skin.change" : "decks.skin.add")}>
             <span className="dk-stack-back" aria-hidden />
             <div className={art.src ? "dk-stack-face" : "dk-stack-face is-plain"}>
-              {art.src && <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => setFailed(art.src)} />}
+              {art.src && <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => { if (art.src) setFailed(art.src); }} />}
               <div className="dk-stack-overlay" aria-hidden>
                 <span className="dk-stack-count">{t("decks.common.cardsCount", { count: node?.cards ?? 0, n: fn(node?.cards ?? 0) })}</span>
                 <div className="dk-stack-title">
@@ -280,11 +336,11 @@ export function Header({ deck, node, work, tags, breadcrumb, onSkinChange, onRen
           )}
         </div>
       ) : (
-        <div className={art.src ? "dk-hero" : "dk-hero is-text-only"} data-compact={compact || undefined} data-shape={coverShape}>
+        <div className={art.src ? "dk-hero" : "dk-hero is-text-only"} data-compact={compact || undefined} data-shape={effectiveShape}>
           {art.src && (
             <div className="dk-hero-art">
-              <div className="dk-aura" aria-hidden><DeckArt skin={skin} name={deck.name} /></div>
-              <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => setFailed(art.src)} />
+              <div className="dk-aura" aria-hidden><img src={art.src} alt="" draggable={false} /></div>
+              <SkinCard src={art.src} skin={art.skin} onClick={() => setSkinOpen(true)} onError={() => { if (art.src) setFailed(art.src); }} />
             </div>
           )}
           <div className="dk-hero-info">

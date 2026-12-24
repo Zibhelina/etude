@@ -14,7 +14,7 @@ command({
   examples: ["etude deck list", "etude deck list --format table"],
   output: "array of decks: { name, depth, presetId, cards, unseen, new, learning, review, doneToday, nextDue, deadline, archived }",
   run(ctx) {
-    return ctx.e.deckTree({ archived: !!ctx.flags.archived }).map(({ at, config, description, instructions, ...d }) => ({ ...d, overrides: Object.keys(config).filter((k) => k !== "skin") }));
+    return ctx.e.deckTree({ archived: !!ctx.flags.archived }).map(({ at, config, description, instructions, ...d }) => ({ ...d, overrides: Object.keys(config).filter((k) => k !== "skin" && k !== "skinBundle") }));
   },
 });
 
@@ -204,22 +204,51 @@ command({
 
 command({
   name: "deck skin",
-  summary: "Get or set a deck’s cover on its page and Home, independently of its Library icon.",
+  summary: "Get or set a deck’s cover bundle on its page and Home, independently of its Library icon.",
   args: [
     { name: "deck", description: "Deck name.", required: true },
     { name: "skin", description: "skin:<id>, media:files/<image> (from media add), or default to remove. Omit to read." },
   ],
+  flags: [
+    { name: "card", type: "string", description: "Custom 3:4 portrait card cover (skin:<id> or media:files/<image>)." },
+    { name: "square", type: "string", description: "Custom 1:1 square cover (skin:<id> or media:files/<image>)." },
+    { name: "banner", type: "string", description: "Custom wide banner cover for Poster view (skin:<id> or media:files/<image>)." },
+  ],
   writes: true,
   dryRun: true,
-  examples: ['etude deck skin "Science" skin:physics', 'etude deck skin "Science" default'],
-  output: "{ deck, skin, changed? }",
+  examples: ['etude deck skin "Science" skin:physics', 'etude deck skin "Science" --card media:files/<hash>.webp --banner media:files/<hash>.webp', 'etude deck skin "Science" default'],
+  output: "{ deck, skin, skinBundle?, changed? }",
   run(ctx) {
     const d = ctx.e.deck(ctx.args.deck);
-    const before = d.config.skin ?? null;
-    if (ctx.args.skin === undefined) return { deck: d.name, skin: before };
+    const beforeSkin = d.config.skin ?? null;
+    const beforeBundle = d.config.skinBundle ?? null;
+    const bundleFlags = {
+      ...(ctx.flags.card ? { card: String(ctx.flags.card) } : {}),
+      ...(ctx.flags.square ? { square: String(ctx.flags.square) } : {}),
+      ...(ctx.flags.banner ? { banner: String(ctx.flags.banner) } : {}),
+    };
+    const hasBundleFlags = Object.keys(bundleFlags).length > 0;
+    if (ctx.args.skin === undefined && !hasBundleFlags) {
+      return { deck: d.name, skin: beforeSkin, ...(beforeBundle ? { skinBundle: beforeBundle } : {}) };
+    }
+    if (hasBundleFlags) {
+      const updated = ctx.e.updateDeck(d.name, { skinBundle: bundleFlags });
+      const nextSkin = updated.config.skin ?? null;
+      const nextBundle = updated.config.skinBundle ?? null;
+      return {
+        deck: d.name,
+        skin: nextSkin,
+        skinBundle: nextBundle,
+        changed: nextSkin !== beforeSkin || JSON.stringify(nextBundle) !== JSON.stringify(beforeBundle),
+      };
+    }
     const skin = ctx.args.skin === "default" ? null : ctx.args.skin;
-    ctx.e.updateDeck(d.name, { skin });
-    return { deck: d.name, skin, changed: skin !== before };
+    const updated = ctx.e.updateDeck(d.name, { skin });
+    return {
+      deck: d.name,
+      skin: updated.config.skin ?? null,
+      changed: (updated.config.skin ?? null) !== beforeSkin || beforeBundle !== null,
+    };
   },
 });
 
@@ -362,7 +391,7 @@ command({
     const e = ctx.e;
     const d = e.deck(ctx.args.deck);
     const keys: string[] = ctx.flags.all
-      ? Object.keys(d.config).filter((k) => k !== "skin")
+      ? Object.keys(d.config).filter((k) => k !== "skin" && k !== "skinBundle")
       : [...ctx.args.keys, ...(ctx.flags.today ? ["todayLimits"] : [])];
     if (!keys.length && !ctx.flags.all) throw new CliError("name the settings to reset, --today, or --all");
     const { config, removed } = unsetConfigKeys(d.config, keys);

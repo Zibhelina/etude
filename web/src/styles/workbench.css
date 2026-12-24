@@ -1,0 +1,116 @@
+/* The command palette's "where does it open" map (place-picker.tsx). */
+.place-pane { background: color-mix(in oklab, var(--foreground) 4%, transparent); box-shadow: inset 0 0 0 1px var(--border); cursor: pointer; transition: box-shadow 0.1s, background-color 0.1s; }
+.place-pane.is-here { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--primary) 70%, transparent); }
+.place-tab { max-width: 9em; padding: 1px 6px; border-radius: 4px 4px 0 0; font-size: 10px; line-height: 14px; color: var(--muted-foreground); background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.place-tab.is-front { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 10%, transparent); }
+.place-tab.is-new { color: var(--primary-foreground, #000); background: var(--primary); animation: deck-finder-row 0.14s ease-out both; }
+.place-pane.is-here:has(.place-tab.is-new) > div:last-child { background: color-mix(in oklab, var(--primary) 9%, transparent); }
+.place-ghost { background: color-mix(in oklab, var(--primary) 22%, transparent); box-shadow: inset 0 0 0 1.5px var(--primary); border-radius: 6px; color: var(--foreground); animation: deck-finder-fade 0.12s ease-out both; }
+.place-ghost[data-closing],
+.place-ghost[data-state="closed"] {
+  animation: et-scrim-out var(--et-dur-tip-out) var(--et-exit-fade) forwards;
+  pointer-events: none;
+}
+.place-ghost.is-left { left: 3px; top: 3px; bottom: 3px; width: calc(50% - 4px); }
+.place-ghost.is-right { right: 3px; top: 3px; bottom: 3px; width: calc(50% - 4px); }
+.place-ghost.is-top { left: 3px; right: 3px; top: 3px; height: calc(50% - 4px); }
+.place-ghost.is-bottom { left: 3px; right: 3px; bottom: 3px; height: calc(50% - 4px); }
+.place-panel.is-here { background: color-mix(in oklab, var(--primary) 18%, transparent); }
+.place-rest.is-left { left: 0; top: 0; bottom: 0; width: 50%; }
+.place-rest.is-right { right: 0; top: 0; bottom: 0; width: 50%; }
+.place-rest.is-top { left: 0; right: 0; top: 0; height: 50%; }
+.place-rest.is-bottom { left: 0; right: 0; bottom: 0; height: 50%; }
+/* The palette's place step drawn on the real Notebook, like a dragged tab's drop zone. */
+.deck-finder[data-placing-live] { padding: 0; }
+.deck-finder[data-placing-live] .deck-finder-box, .deck-finder[data-placing-live] .deck-finder-veil { display: none; }
+.place-live { z-index: 1; cursor: default; }
+/* Where in the strip the tab lands, the same mark a dragged tab shows. */
+.place-live-tabline { z-index: 61; transition: left 90ms cubic-bezier(.32,.72,0,1); }
+@media (prefers-reduced-motion: reduce) { .place-live-tabline { transition: none; } }
+.place-live-zone { display: flex; align-items: center; justify-content: center; }
+.place-live-zone > span { max-width: 80%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 10px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--foreground); background: color-mix(in oklab, var(--popover) 88%, transparent); box-shadow: inset 0 0 0 1px var(--border); }
+.place-live-n { position: fixed; z-index: 61; pointer-events: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted-foreground); background: var(--popover); box-shadow: inset 0 0 0 1px var(--border); }
+.place-live-n.is-here { color: var(--primary-foreground, #000); background: var(--primary); box-shadow: none; }
+.place-live-bar { position: fixed; z-index: 62; left: 50%; bottom: 22px; translate: -50% 0; display: flex; align-items: center; gap: 18px; max-width: min(760px, calc(100vw - 32px)); padding: 10px 18px; border-radius: 999px; font-size: 12.5px; background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); color: var(--popover-foreground); box-shadow: var(--et-glass-shadow-lg); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); animation: et-bar-in var(--et-dur-pop-in) var(--et-liquid-spring) backwards; }
+.place-live-bar[data-closing],
+.place-live-bar[data-state="closed"] {
+  animation: et-bar-out 170ms var(--et-liquid-exit) forwards;
+  pointer-events: none;
+}
+.place-live-bar .text-muted-foreground { font-size: 11.5px; }
+
+/* Folders on this computer, open in the Notebook */
+.note-row.is-missing { opacity: 0.55; }
+/* A Markdown file: the live preview fills the pane like a page, the status line stays at the bottom. */
+.note-md-editor .cm-editor { height: 100%; }
+.note-md-editor .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; font-size: 12.5px; }
+/* A table and a to-do box in a Markdown file are a page's (.note-prose table, and its task list's box). */
+.note-md-editor .cm-md-table-view table { --tbl-line: color-mix(in oklab, var(--foreground) 10%, transparent); border-collapse: separate; border-spacing: 0; width: auto; max-width: 100%; border: 1px solid var(--tbl-line); border-radius: 12px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.note-md-editor .cm-md-table-view th, .note-md-editor .cm-md-table-view td { border: 0; border-right: 1px solid var(--tbl-line); border-top: 1px solid var(--tbl-line); padding: 8px 14px; line-height: 1.55; text-align: left; vertical-align: top; min-width: 48px; }
+.note-md-editor .cm-md-table-view tr > :last-child { border-right: 0; }
+.note-md-editor .cm-md-table-view tr:first-child > * { border-top: 0; }
+.note-md-editor .cm-md-table-view th { background: color-mix(in oklab, var(--foreground) 4%, transparent); font-weight: 600; font-size: 0.86em; color: var(--muted-foreground); white-space: nowrap; }
+.note-md-editor .cm-md-table-view td > p, .note-md-editor .cm-md-table-view th > p { margin: 0; }
+.note-md-editor input.cm-md-check { appearance: none; position: relative; display: inline-block; width: 1.12em; height: 1.12em; margin: 0 0.38em 0 0.15em; vertical-align: -0.22em; border: 1.6px solid color-mix(in oklab, var(--muted-foreground) 70%, transparent); border-radius: 50%; cursor: pointer; transition: border-color 150ms, transform 120ms; }
+.note-md-editor input.cm-md-check::before { content: ""; position: absolute; inset: -1.6px; border-radius: 50%; background: var(--primary); transform: scale(0); transition: transform 150ms; }
+.note-md-editor input.cm-md-check::after { content: ""; position: absolute; left: 50%; top: 50%; width: 0.52em; height: 0.28em; margin: -0.2em 0 0 -0.26em; box-sizing: border-box; border: 2px solid var(--primary-foreground); border-top: 0; border-right: 0; opacity: 0; transform: rotate(-45deg) scale(0); transition: opacity 120ms, transform 150ms; }
+.note-md-editor input.cm-md-check:hover { border-color: color-mix(in oklab, var(--foreground) 55%, transparent); }
+.note-md-editor input.cm-md-check:active { transform: scale(0.88); }
+.note-md-editor input.cm-md-check[data-partial=true] { border-color: var(--primary); }
+.note-md-editor input.cm-md-check[data-partial=true]::before { transform: none; clip-path: inset(0 50% 0 0); }
+.note-md-editor input.cm-md-check:checked { border-color: var(--primary); }
+.note-md-editor input.cm-md-check:checked::before { transform: none; clip-path: none; }
+.note-md-editor input.cm-md-check:checked::after { opacity: 1; transform: rotate(-45deg); }
+.local-file-page .local-media { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px; overflow: auto; }
+.local-media img, .local-media video { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+.local-media[data-type="image"] img { background: repeating-conic-gradient(color-mix(in oklab, var(--foreground) 6%, transparent) 0% 25%, transparent 0% 50%) 50% / 18px 18px; }
+.local-audio { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.local-audio audio { width: min(28rem, 80vw); }
+.local-other { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+.local-other-name { font-size: 1.15rem; font-weight: 650; overflow-wrap: anywhere; }
+.local-other-path { max-width: 100%; font-family: var(--font-mono); font-size: 12.5px; color: var(--muted-foreground); overflow-wrap: anywhere; text-align: inherit; border-radius: 6px; padding: 2px 6px; }
+.local-other-path:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 6%, transparent); }
+.note-folder-head .local-other-path { margin-top: 4px; padding-left: 0; }
+/* A portal without its card: the web file blends into the page; the toolbar floats in on hover. */
+.note-embed.note-portal.is-bare { border-color: transparent; background: transparent; overflow: visible; }
+.note-portal.is-bare > .note-embed-head { position: absolute; top: -30px; right: 0; z-index: 2; height: 30px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); opacity: 0; pointer-events: none; transition: opacity 120ms; }
+.note-portal.is-bare > .note-embed-head > button:first-child { max-width: 220px; }
+.note-portal.is-bare:hover > .note-embed-head, .ProseMirror-focused .note-portal.is-bare.is-on > .note-embed-head, .note-portal.is-bare:focus-within > .note-embed-head { opacity: 1; pointer-events: auto; }
+/* A widget's room in a page. Too narrow for it, the block shows the widget at the width it needs, scaled down, under a ▶ that opens it full screen; full screen (the browser's, or our own over the app where there's none) gives it the whole screen under its toolbar. */
+.note-widget-box { position: relative; }
+.note-widget-box.is-thumb { overflow: hidden; border-radius: 12px; }
+.note-portal.is-bare .note-widget-box.is-thumb { box-shadow: inset 0 0 0 1px var(--border); }
+.note-widget-thumb { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: color-mix(in oklab, var(--background) 52%, transparent); transition: background 160ms; }
+.note-widget-thumb:hover { background: color-mix(in oklab, var(--background) 38%, transparent); }
+.note-widget-play { display: grid; place-items: center; width: 54px; height: 54px; padding-left: 3px; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); box-shadow: 0 2px 6px rgb(0 0 0 / 0.34), 0 8px 16px -6px rgb(0 0 0 / 0.36); transition: transform 140ms ease; }
+.note-widget-play:hover { transform: scale(1.06); }
+.note-widget-play:active { transform: scale(0.96); }
+.note-widget-here { padding: 2px 10px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); background: color-mix(in oklab, var(--background) 70%, transparent); }
+.note-widget-here:hover { color: var(--foreground); }
+.note-embed.note-html:fullscreen, .note-embed.note-html.is-full { display: flex; flex-direction: column; width: auto !important; margin: 0; border: 0; border-radius: 0; background: var(--background); overflow: hidden; }
+.note-embed.note-html.is-full { position: fixed; inset: 0; z-index: 90; }
+.note-embed.note-html:fullscreen::backdrop { background: var(--background); }
+.note-embed.note-html:is(:fullscreen, .is-full) > .note-widget-box { flex: 1; min-height: 0; }
+.note-embed.note-html:is(:fullscreen, .is-full) > .note-rs { display: none; }
+.note-portal.is-bare:is(:fullscreen, .is-full) > .note-embed-head { position: static; height: 38px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; opacity: 1; pointer-events: auto; }
+.note-portal.is-bare:is(:fullscreen, .is-full) > .note-embed-head > button:first-child { max-width: none; }
+
+/* Persistent Workbench layer on desktop: stays mounted warm behind App Rooms without collapsing ResizeObservers
+   (never display: none) and without adding ghost scroll height to the active App Room. */
+.workbench-layer { position: relative; min-height: 100dvh; }
+.workbench-layer.is-backgrounded { position: fixed; top: 0; right: var(--agent-offset, 0px); bottom: 0; left: calc(var(--sb-offset, 0px) + var(--agent-left-offset, 0px)); visibility: hidden; pointer-events: none; z-index: -1; overflow: hidden; }
+
+/* Screens in tabs (desktops, opt-in split panes) AND full-viewport App Rooms (.is-room).
+   A study session scrolls inside a paint-contained shell so its fixed bottom bar stays pinned inside the room/pane
+   instead of scrolling with the content or pinning over the Sidebar / AgentPanel. */
+.screen-study { position: relative; height: calc(100dvh - 48px); overflow: hidden; contain: layout paint; }
+.screen-study.is-room { height: 100dvh; }
+.screen-study-scroll { height: 100%; overflow-y: auto; overflow-x: clip; overscroll-behavior: contain; }
+.screen-fill { position: relative; height: calc(100dvh - 48px); overflow: hidden; }
+.screen-fill.is-room { height: 100dvh; }
+.screen-study .min-h-dvh { min-height: 100%; }
+.notes-split.is-multi .note-pane:has(> :is(.screen-study, .screen-fill)) { height: 100%; }
+.notes-split.is-multi :is(.screen-study, .screen-fill) { height: calc(100% - 48px); }
+.note-pane[data-zoom] > :is(.screen-study, .screen-fill) { height: calc((100dvh - 48px) / var(--pane-zoom)); }
+.notes-split.is-multi .note-pane[data-zoom] > :is(.screen-study, .screen-fill) { height: calc(100% - 48px / var(--pane-zoom)); }
+.note-pane > .screen-body:not(.screen-study):not(.screen-fill) { min-height: calc(100dvh - 48px); }

@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
 import { beginShellMotion, isShellMoving, onShellMotion, pulseShellMotion } from "../web/src/lib/shell-motion.ts";
 import { createFocusWakeTracker } from "../web/src/lib/focus-wake.ts";
+import { readCss } from "./helpers/read-css.ts";
 
 const readWeb = (rel: string) => readFileSync(new URL(`../web/src/${rel}`, import.meta.url), "utf8");
 
@@ -71,7 +72,7 @@ test("winter and mythic deck skins drop SVG drop-shadow filters and pause thumb,
 });
 
 test("full-viewport scrims, studio rail flyout, and liquid-morph popovers avoid heavy backdrop/blur passes", () => {
-  const indexCss = readWeb("index.css");
+  const indexCss = readCss();
   const marketCss = readWeb("components/market-gallery.css");
   const dialog = readWeb("components/ui/dialog.tsx");
   const alertDialog = readWeb("components/ui/alert-dialog.tsx");
@@ -349,14 +350,14 @@ test("Wave 3B frontend hotspots: non-blocking main boot, memoized i18n/composer/
   const aiConsent = readWeb("components/ai-consent.tsx");
   const notesTsx = readWeb("pages/notes.tsx");
   const notePane = readWeb("pages/notes/note-pane.tsx");
-  const notesViews = readWeb("pages/notes/views.tsx");
+  const notesViews = readWeb("pages/notes/page-view.tsx");
   const screenTs = readWeb("lib/screen.ts");
   const timeGrid = readWeb("pages/calendar/time-grid.tsx");
-  const sidebar = readWeb("components/sidebar.tsx");
+  const sidebar = ["components/sidebar.tsx", ...readdirSync(new URL("../web/src/components/sidebar/", import.meta.url)).map((file) => `components/sidebar/${file}`)].map(readWeb).join("\n");
   const studyTsx = readWeb("pages/study.tsx");
   const studyHeader = readWeb("pages/study/study-header.tsx");
   const oruBrand = readWeb("components/etudex-oru-brand.tsx");
-  const indexCss = readWeb("index.css");
+  const indexCss = readCss();
 
   // Non-blocking boot (no top-level await in main.tsx).
   assert.doesNotMatch(mainTsx, /^\s*await\b/m);

@@ -3,9 +3,10 @@ process.env.TZ = "America/Los_Angeles";
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { expandRRule } from "../src/core/calendar.ts";
+import { readCss } from "./helpers/read-css.ts";
 const importWeb = (spec: string): Promise<any> => import(spec);
 const {
   dayKey,
@@ -366,7 +367,7 @@ describe("P2-29: HtmlWidget host-side userActivation + cooldown guard", () => {
       userActivationActive: boolean;
       frameFocused: boolean;
     }) => boolean
-  >("components/agent-rich.tsx", "canWidgetAutoSend");
+  >("components/agent-rich/widgets.tsx", "canWidgetAutoSend");
 
   it("blocks silent auto-send on load and stale idle timer sends", () => {
     // Immediate postMessage on load right after user clicked Send (userActivation still true, frame not focused).
@@ -435,7 +436,7 @@ describe("P2-29: HtmlWidget host-side userActivation + cooldown guard", () => {
   });
 
   it("disables send by default on raw FileWidget, keeps allowSend on ```widget file embeds, and uses transient userActivation.isActive in BRIDGE_SCRIPT", () => {
-    const rich = readWeb("components/agent-rich.tsx");
+    const rich = readWeb("components/agent-rich/widgets.tsx");
     assert.match(rich, /navigator\.userActivation\s*&&\s*!navigator\.userActivation\.isActive/);
     assert.match(rich, /function FileWidget\(\{ src, height, bare = false, allowSend = false \}/);
     assert.match(rich, /<HtmlWidget html=\{html\} height=\{height\} bare=\{bare\} allowSend=\{allowSend\} \/>/);
@@ -505,7 +506,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
   });
 
   it("P1-23 & P2-47: App handles phone /ask route and keys StatsPage by deck", () => {
-    const src = readWeb("App.tsx");
+    const src = readWeb("app/route-host.tsx");
     assert.match(
       src,
       /if \(phone && path === "\/ask"\) (?:return <LazyPhoneAskPage\b|[\s\S]*agent\.setOpen\(true,\s*"\/"\)[\s\S]*navigate\("\/", \{ replace: true \}\))/,
@@ -534,7 +535,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     assert.match(composer, /\bdata-voice-bar\b/);
     // P1-28
     const dictation = readWeb("lib/use-dictation.ts");
-    for (const source of [composer, readWeb("components/phone-ask.tsx")]) assert.match(source, /useDictation\(\{[\s\S]*?owner: chat\.dictationOwner/);
+    for (const source of [composer, readWeb("components/phone-ask/use-voice-input.ts")]) assert.match(source, /useDictation\(\{[\s\S]*?owner: chat\.dictationOwner/);
     assert.match(dictation, /if \(active\.current\) return;/);
     assert.match(dictation, /if \(active\.current !== run \|\| left\(run\)\) \{\s*rec\.cancel\(\);/);
     // P2-37
@@ -557,7 +558,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     const msgList = readWeb("components/agent/message-list.tsx");
     assert.match(msgList, /if \(e\.key === "Escape"\) \{\s*e\.preventDefault\(\);\s*setOpen\(false\);/);
     const readAloud = readWeb("components/agent/use-read-aloud.ts");
-    for (const source of [msgList, readWeb("components/phone-ask.tsx")]) assert.match(source, /useReadAloud\(plain,/);
+    for (const source of [msgList, readWeb("components/phone-ask/reply-actions.tsx")]) assert.match(source, /useReadAloud\(plain,/);
     assert.match(readAloud, /seqRef/);
     assert.match(readAloud, /abortRef/);
   });
@@ -571,7 +572,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     const src = readWeb("pages/types.tsx");
     assert.match(src, /<SearchField\s+containerClassName=\{cn\("types-search overflow-hidden", searching \|\| query \? "w-full sm:w-auto" : "w-11 sm:w-auto"/);
     assert.match(src, /onFocus=\{\(\) => setSearching\(true\)\}/);
-    assert.match(readWeb("index.css"), /\.types-search:not\(:focus-within\)\.w-11 \{[^}]*padding-inline-end: 0;/);
+    assert.match(readCss(), /\.types-search:not\(:focus-within\)\.w-11 \{[^}]*padding-inline-end: 0;/);
   });
 
   it("P2-37 & P2-45: live-reload, chat-sidebar, view-remote use appPath() and contentEditable guard", () => {
@@ -609,7 +610,7 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
   });
 
   it("P2-46 & P2-47 & P3-16: Calendar, MonthView, Browse, Stats, Deck, ScreenView invariants", () => {
-    const cal = readWeb("pages/calendar/index.tsx");
+    const cal = readWeb("pages/calendar/use-calendar-keys.ts");
     assert.match(cal, /shellRef\.current\?\.closest\("\.notes-split\.is-multi \.note-pane:not\(\.is-focus\)"\)/);
     assert.match(cal, /if \(popover\) \{\s*e\.preventDefault\(\);/);
 
@@ -621,14 +622,14 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     assert.match(browse, /if \(e\.defaultPrevented \|\| e\.isComposing\) return;/);
     assert.match(browse, /rootRef\.current\?\.closest\("\.notes-split\.is-multi \.note-pane:not\(\.is-focus\)"\)/);
 
-    const stats = readWeb("pages/stats.tsx");
+    const stats = ["pages/stats.tsx", ...readdirSync(new URL("../web/src/pages/stats/", import.meta.url)).map((f) => `pages/stats/${f}`)].map(readWeb).join("\n");
     // Stats and the deck picker share one request lifecycle; reject stale data for both together.
     assert.match(stats, /if \(alive\) setSnapshot\(\{ deck, stats, decks \}\)/);
     assert.match(stats, /if \(alive\) setMap\(m\)/);
     assert.match(stats, /if \(alive\) setSummary\(s\)/);
     assert.equal((stats.match(/alive = false;/g) ?? []).length, 3);
 
-    const deck = readWeb("pages/deck.tsx");
+    const deck = readWeb("pages/deck/cards.tsx");
     // A newer list request makes every older answer stale.
     assert.match(deck, /const pending = useRef<CardsRequest \| null>\(null\);/);
     assert.ok((deck.match(/if \(pending\.current !== request\) return;/g) ?? []).length >= 4);

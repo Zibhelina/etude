@@ -350,32 +350,38 @@ export function chartTicks(lo: number, hi: number, want = 4): number[] {
   return out;
 }
 
+type Json = Record<string, unknown>;
+const record = (v: unknown): Json | null => (v && typeof v === "object" ? v as Json : null);
+const CHART_TYPES = ["line", "bar", "hbar", "area", "pie", "donut", "scatter"] as const;
+
 /** The forms a chart can be written in, as one. Null when there's nothing to draw. */
 export function chartSpec(body: string): ChartSpec | null {
-  let j: any;
+  let j: Json | null;
   try {
-    j = JSON.parse(body);
+    j = record(JSON.parse(body));
   } catch {
     return null;
   }
-  if (!j || typeof j !== "object") return null;
-  const type = ["line", "bar", "hbar", "area", "pie", "donut", "scatter"].includes(j.type) ? j.type : "bar";
+  if (!j) return null;
+  const type = CHART_TYPES.find((name) => name === j.type) ?? "bar";
   const labels = j.x ?? j.labels ?? j.categories ?? [];
   if (!Array.isArray(labels)) return null;
   let x: string[] = labels.map(String);
   let series: Series[] = [];
   const points: NonNullable<ChartSpec["points"]> = [];
   const raw = Array.isArray(j.series) ? j.series : j.data !== undefined ? [{ name: j.name ?? "", data: j.data, color: j.color }] : j.y !== undefined ? [{ name: j.name ?? "", data: j.y, color: j.color }] : j.values !== undefined ? [{ name: j.name ?? "", data: j.values, color: j.color }] : [];
-  for (const s of raw) {
+  for (const item of raw as unknown[]) {
+    const s = record(item);
     const name = String(s?.name ?? "");
     const color = chartColor(s?.color);
     const sType = s?.type === "bar" || s?.type === "line" || s?.type === "area" ? s.type : undefined;
-    let d = s?.data ?? s?.values ?? s;
-    if (d && !Array.isArray(d) && typeof d === "object") {
+    let d: unknown = s?.data ?? s?.values ?? item;
+    const named = Array.isArray(d) ? null : record(d);
+    if (named) {
       // {"A": 1, "B": 2}
       const keys = new Set(x);
-      for (const key of Object.keys(d)) if (!keys.has(key)) x.push(key);
-      d = x.map((key) => Object.hasOwn(d, key) ? d[key] : NaN);
+      for (const key of Object.keys(named)) if (!keys.has(key)) x.push(key);
+      d = x.map((key) => Object.hasOwn(named, key) ? named[key] : NaN);
     }
     if (!Array.isArray(d)) continue;
     const mk = (vals: number[]): Series => ({ name, data: vals, ...(color ? { color } : {}), ...(sType ? { type: sType } : {}) });
@@ -387,10 +393,10 @@ export function chartSpec(body: string): ChartSpec | null {
       }
     } else if (d.length && d.every((p: unknown) => p && typeof p === "object" && !Array.isArray(p))) {
       // [{label, value}] or [{x, y}]
-      if (type === "scatter") points.push({ name, ...(color ? { color } : {}), data: d.map((p: any) => [num(p.x), num(p.y)] as [number, number]).filter((p: number[]) => !Number.isNaN(p[0]) && !Number.isNaN(p[1])) });
+      if (type === "scatter") points.push({ name, ...(color ? { color } : {}), data: d.map((p: Json) => [num(p.x), num(p.y)] as [number, number]).filter((p: number[]) => !Number.isNaN(p[0]) && !Number.isNaN(p[1])) });
       else {
-        if (!x.length) x = d.map((p: any) => String(p.label ?? p.name ?? p.x ?? ""));
-        series.push(mk(d.map((p: any) => num(p.value ?? p.y))));
+        if (!x.length) x = d.map((p: Json) => String(p.label ?? p.name ?? p.x ?? ""));
+        series.push(mk(d.map((p: Json) => num(p.value ?? p.y))));
       }
     } else series.push(mk(d.map(num)));
   }
@@ -400,12 +406,14 @@ export function chartSpec(body: string): ChartSpec | null {
   if (x.length < n) x = [...x, ...Array.from({ length: n - x.length }, (_, i) => String(x.length + i + 1))];
   const frame = j.frame === "card" || j.frame === "none" ? j.frame : undefined;
   const rawAnn = Array.isArray(j.annotations) ? j.annotations : [];
-  const annotations: ChartAnnotation[] = rawAnn
-    .filter((a: any) => a && typeof a === "object" && (typeof a.x === "number" || typeof a.x === "string") && typeof a.label === "string" && a.label.trim())
-    .map((a: any) => ({ x: a.x, label: a.label.trim(), ...(typeof a.series === "number" ? { series: a.series } : {}) }));
+  const annotations: ChartAnnotation[] = (rawAnn as unknown[])
+    .map(record)
+    .filter((a): a is Json & { x: number | string; label: string } => !!a && (typeof a.x === "number" || typeof a.x === "string") && typeof a.label === "string" && !!a.label.trim())
+    .map((a) => ({ x: a.x, label: a.label.trim(), ...(typeof a.series === "number" ? { series: a.series } : {}) }));
   const rawTarget = j.target ?? j.reference;
-  const tv = typeof rawTarget === "number" ? rawTarget : rawTarget && typeof rawTarget === "object" ? num(rawTarget.value) : NaN;
-  const target: ChartTarget | undefined = Number.isFinite(tv) ? { value: tv, ...(typeof rawTarget?.label === "string" && rawTarget.label.trim() ? { label: rawTarget.label.trim() } : {}) } : undefined;
+  const targetSpec = record(rawTarget);
+  const tv = typeof rawTarget === "number" ? rawTarget : targetSpec ? num(targetSpec.value) : NaN;
+  const target: ChartTarget | undefined = Number.isFinite(tv) ? { value: tv, ...(typeof targetSpec?.label === "string" && targetSpec.label.trim() ? { label: targetSpec.label.trim() } : {}) } : undefined;
   return {
     frame,
     type,

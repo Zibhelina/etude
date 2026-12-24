@@ -1,3 +1,4 @@
+import { audioContextClass } from "./audio-ctx";
 import { t } from "@/lib/i18n";
 // Real mobile & web voice dictation backed by OpenRouter Speech-to-Text (/api/v1/audio/transcriptions).
 // Records via MediaRecorder, encodes to compact 16 kHz mono WAV for universal model compatibility,
@@ -270,7 +271,7 @@ export async function transcribeSavedAudio(src: string, model: string, signal: A
 export async function blobToAudioPayload(blob: Blob): Promise<{ data: string; format: string }> {
   const rawBuf = await blob.arrayBuffer();
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx = audioContextClass();
     if (AudioCtx) {
       const ctx = new AudioCtx();
       try {
@@ -329,7 +330,7 @@ export async function startVoiceRecording(onLevel?: (level: number) => void): Pr
   let audioCtx: AudioContext | null = null;
   if (onLevel) {
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx = audioContextClass();
       if (AudioCtx) {
         audioCtx = new AudioCtx();
         const src = audioCtx.createMediaStreamSource(stream);

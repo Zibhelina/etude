@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { rolldown } from "rolldown";
@@ -33,7 +34,9 @@ test("settings form, wire types and engine agree on every field and effort", () 
   assert.deepEqual(draft.ai, DEFAULT_SETTINGS.ai);
   assert.notEqual(draft.ai, DEFAULT_SETTINGS.ai);
   assert.doesNotMatch(read("web/src/components/settings-model.ts"), /interface (?:AiSettings|SettingsDraft|SettingsResponse|\w+Provider)\b/);
-  assert.doesNotMatch(read("web/src/lib/api.ts"), /\b(?:call|jsonFetch)<any>/);
+  const apiFiles = readdirSync(new URL("../web/src/lib/api/", import.meta.url), { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+  assert.ok(apiFiles.length > 0);
+  for (const file of ["web/src/lib/api.ts", ...apiFiles.map((file) => `web/src/lib/api/${file}`)]) assert.doesNotMatch(read(file), /\b(?:call|jsonFetch)<any>/, file);
   const contract = parseSync("settings-contract.ts", read("src/core/settings-contract.ts"));
   assert.deepEqual(contract.errors, []);
   for (const dep of contract.module.staticImports) assert.ok(dep.entries.length && dep.entries.every((entry) => entry.isType));
@@ -90,7 +93,7 @@ interface SettingsClient {
 async function client(respond: (method: string, path: string, body: unknown) => unknown, now = Date.now) {
   const bundle = await rolldown({
     input: fileURLToPath(new URL("../web/src/lib/api.ts", import.meta.url)),
-    external: (id, importer) => !!importer && !id.replaceAll("\\", "/").includes("api/settings"),
+    external: (id, importer) => !!importer && !/\/lib\/api\//.test(path.resolve(path.dirname(importer), id).replaceAll("\\", "/")),
   });
   const events: string[] = [];
   const deps = {

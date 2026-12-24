@@ -254,7 +254,7 @@ const clocks = [
   ["pages/calendar/time-grid", "const [now,", "// Auto-scroll", 30000],
   ["pages/calendar/month-view", "const [nowMs,", "const weeks =", 60000],
   ["pages/calendar/agenda-view", "const [nowMs,", "const weekEnd =", 60000],
-  ["pages/deck", "const [now, setNow]", "const ms = new Date(deadline)", 30000],
+  ["pages/deck/status", "const [now, setNow]", "const ms = new Date(deadline)", 30000],
   ["pages/study/study-header", "const [elapsedSec,", "return (\n    <span", 500],
   ["components/note-share", "const [now, setNow] = useState(Date.now)", "return now;", 30000],
   ["components/profile-header", "const [now, setNow]", "// A small pop", 30000],

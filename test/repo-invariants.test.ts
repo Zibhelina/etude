@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { COMMANDS } from "../src/cli/registry.ts";
 import "../src/cli/commands/index.ts";
+import { cssParts } from "./helpers/read-css.ts";
 
 const root = join(import.meta.dirname, "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
@@ -37,8 +38,11 @@ test("the card host keeps every template iframe opaque, including srcDoc preview
 });
 
 test("Notebook quotes and callouts use hairlines, not left accent bars", () => {
-  for (const file of ["web/src/index.css", "web/src/components/note-start.css"]) {
-    const css = read(file).replace(/\/\*[\s\S]*?\*\//g, (s) => s.replace(/[^\n]/g, " "));
+  const sheets = [...cssParts(), ...cssParts(join(root, "web/src/components/note-start.css"))];
+  assert.ok(sheets.length > 2, "web/src/index.css:1 the app stylesheet's parts were not found");
+  for (const sheet of sheets) {
+    const file = relative(root, sheet.file).replaceAll("\\", "/");
+    const css = sheet.css.replace(/\/\*[\s\S]*?\*\//g, (s) => s.replace(/[^\n]/g, " "));
     for (const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       if (!rule[1].split(",").some((s) => /(?:\bblockquote|\.(?:ns|note)-callout)(?:\[[^\]]+\])*\s*$/.test(s))) continue;
       for (const decl of rule[2].matchAll(/\bborder-(?:left|inline-start)(?:-width)?\s*:[^;}]+/gi)) {

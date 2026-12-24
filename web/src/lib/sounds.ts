@@ -2,6 +2,7 @@
 // done. On by default. The setting lives with the collection (it syncs); a localStorage copy avoids waiting on load.
 // Clips are decoded once into Web Audio buffers so a burst of ticks (a parent ticking its sub-items) plays on time,
 // each a little higher than the one before.
+import { audioContextClass } from "./audio-ctx";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import tickUrl from "@/assets/sounds/todo-tick.mp3?no-inline";
@@ -28,7 +29,7 @@ function loadOnce() {
   loaded = true;
   api
     .settings()
-    .then((s: any) => typeof s?.sounds === "boolean" && s.sounds !== on && setSounds(s.sounds, { save: false }))
+    .then((s) => typeof s?.sounds === "boolean" && s.sounds !== on && setSounds(s.sounds, { save: false }))
     .catch(() => {});
 }
 
@@ -50,9 +51,9 @@ const buffers = new Map<SoundName, Promise<AudioBuffer | null>>();
 
 function audio(): AudioContext | null {
   if (ctx) return ctx;
-  const C = window.AudioContext ?? (window as any).webkitAudioContext;
+  const C = audioContextClass();
   if (!C) return null;
-  ctx = new C() as AudioContext;
+  ctx = new C();
   return ctx;
 }
 

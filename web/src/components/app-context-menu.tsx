@@ -28,7 +28,7 @@ import {
   SquareArrowOutUpRight,
   TextSelect,
 } from "lucide-react";
-import type { RadialIconComponent, RadialMenuItem } from "@/components/radial-menu";
+import type { RadialIconComponent, RadialMenuItem } from "@/components/context-menu-types";
 import { RectContextMenu } from "@/components/rect-context-menu";
 import { IGNORED_CONTEXT_SELECTOR, type ContextPress } from "@/components/app-context-menu-host";
 import { runNotesAction } from "@/lib/sidebar-slot";

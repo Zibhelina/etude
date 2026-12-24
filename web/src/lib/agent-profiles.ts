@@ -5,10 +5,11 @@ import { onWindowWake } from "@/lib/focus-wake";
 import { api, ApiError } from "./api";
 import { agentApi } from "./agent";
 import type { LocalAgentDiscovery } from "../../../src/core/acp-agents.ts";
+import { failureOf } from "./api/failure";
 import { jsonFetch, safeJsonParse } from "./http";
 import { isRemoteAgentConnected, noteRemoteAgentCount, REMOTE_AGENT_EVENT, remoteAgentNow } from "./remote-agent";
 import { t } from "./i18n";
-import { HARNESS_PRESETS, MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
+import { MINIMI_PROFILE, MINIMI_PROFILE_ID, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
 export { HARNESS_PRESETS, MINIMI_PROFILE_ID, type AgentBrain, type AgentProfile, type BrainPick, type ExternalVia, type HarnessPresetId } from "../../../src/core/agent-profiles.ts";
 
@@ -47,11 +48,10 @@ function set(next: ProfilesState) {
 }
 
 async function call(method: string, path: string, body?: unknown): Promise<ProfilesState & { created?: string }> {
-  const { res, data } = await jsonFetch<any>(method, path, body);
+  const { res, data } = await jsonFetch<ProfilesState & { created?: string }>(method, path, body);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || `Request failed (${res.status})`);
-    const rawCode = data?.code ?? data?.error?.code;
-    throw new ApiError(message, res.status, typeof rawCode === "string" ? rawCode : undefined);
+    const { message, code } = failureOf(data);
+    throw new ApiError(message ?? (res.statusText || `Request failed (${res.status})`), res.status, code);
   }
   if (!data || !Array.isArray(data.profiles)) throw new ApiError(t("agent.error.invalidProfilesResponse"), res.status);
   if (isRemoteAgentConnected()) noteRemoteAgentCount(data.profiles.length);

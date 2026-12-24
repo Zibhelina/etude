@@ -59,7 +59,7 @@ function loadOnce() {
   loaded = true;
   api
     .settings()
-    .then((s: any) => {
+    .then((s) => {
       if (isValid(s?.reduceMotion) && s.reduceMotion !== pref) {
         setReduceMotion(s.reduceMotion, { save: false });
       }

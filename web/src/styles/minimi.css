@@ -1,0 +1,141 @@
+/* ---------------------------------------------------------------- Minimi in the corner (Fun mode) */
+.minimi::after { content: ""; position: absolute; left: calc(14px * var(--minimi-s, 1)); right: calc(10px * var(--minimi-s, 1)); bottom: calc(4px * var(--minimi-s, 1)); height: calc(10px * var(--minimi-s, 1)); border-radius: 50%; background: radial-gradient(closest-side, rgb(40 30 10 / 0.32) 0%, rgb(40 30 10 / 0.22) 32%, rgb(40 30 10 / 0.09) 62%, rgb(40 30 10 / 0.02) 84%, transparent 100%); z-index: -1; transition: opacity 0.12s; }
+.dark .minimi::after { background: radial-gradient(closest-side, rgb(0 0 0 / 0.52) 0%, rgb(0 0 0 / 0.36) 32%, rgb(0 0 0 / 0.15) 62%, rgb(0 0 0 / 0.03) 84%, transparent 100%); }
+.minimi-fr { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; opacity: 0; pointer-events: none; filter: drop-shadow(0 3px 4px rgb(40 30 10 / 0.18)); }
+.dark .minimi-fr { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
+.minimi-fr.on { opacity: 1; }
+/* Another agent profile's body: one picture, always shown (no reading frames to swap). */
+.minimi .minimi-btn .minimi-fr.minimi-body { opacity: 1; }
+/* With clips, the picture only shows until their first frame (and stays where they can't play). */
+.minimi .minimi-btn .minimi-fr.minimi-body.is-under { opacity: 0; }
+/* Settings → AI → Agents: a body shown at its real size on a faint checkerboard, so transparency reads. */
+.agent-body-well { background: repeating-conic-gradient(color-mix(in oklab, var(--foreground) 7%, transparent) 0 25%, transparent 0 50%) 0 0 / 12px 12px; box-shadow: inset 0 0 0 1px var(--border); }
+/* His holiday clips (minimi-clips.tsx): only the clip that's playing shows; the swap waits for its first frame. */
+.minimi-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; visibility: hidden; pointer-events: none; filter: drop-shadow(0 3px 4px rgb(40 30 10 / 0.18)); }
+.dark .minimi-clip { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
+.minimi-clip.on { visibility: visible; }
+.minimi:hover .minimi-fr, .minimi.is-drag .minimi-fr { opacity: 0; }
+.minimi:hover .minimi-look, .minimi.is-drag .minimi-look { opacity: 1; }
+.minimi:hover .minimi-btn { animation: minimi-hop 0.28s steps(2); }
+.minimi-tip {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0) scale(0.97);
+  pointer-events: none;
+  transition:
+    opacity var(--et-dur-tip-out) var(--et-exit-fade),
+    transform var(--et-dur-tip-out) var(--et-liquid-exit);
+}
+.minimi:hover .minimi-tip {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity var(--et-dur-tip-in) ease,
+    transform var(--et-dur-tip-in) var(--et-liquid-spring);
+}
+.minimi:is(.is-drag, .is-talk, .is-menu, .is-resize, .is-pop) .minimi-tip {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0) scale(0.97);
+  pointer-events: none;
+}
+.minimi.is-drag .minimi-btn { transform: translateY(-10px) rotate(-8deg) scale(1.06); filter: drop-shadow(0 14px 12px rgb(0 0 0 / 0.22)); transition: transform 0.12s; animation: none; }
+.minimi.is-drag::after { opacity: 0.35; }
+.minimi.is-near .minimi-btn { transform: translateY(-3px); }
+.minimi.is-land .minimi-btn { animation: minimi-land 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+body.minimi-dragging, body.minimi-dragging * { cursor: grabbing !important; user-select: none; }
+@keyframes minimi-hop { 50% { transform: translateY(-3px); } }
+@keyframes minimi-land { 0% { transform: translateY(-8px) rotate(-5deg); } 55% { transform: scale(1.05, 0.92); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .minimi:hover .minimi-btn, .minimi.is-land .minimi-btn { animation: none; }
+}
+/* While his mini chat is open he looks up at you, and the hover tip stays out of the way. */
+/* and he sits above the chat's frosted veil, so its blur never smudges him. */
+.minimi.is-talk { z-index: 41; }
+.minimi.is-talk .minimi-fr { opacity: 0; }
+.minimi.is-talk .minimi-look { opacity: 1; }
+/* Right-click → Hide: he shrinks away. Called back with Show Minimi: he pops in where you clicked.
+   The scaling sits on the button, so the iPad's smaller Minimi (a transform on .minimi) keeps its size. */
+.minimi.is-menu .minimi-fr { opacity: 0; }
+.minimi.is-menu .minimi-look { opacity: 1; }
+/* Resize (right-click → Resize): a dashed frame, a round handle on his top-left corner and his size above him. */
+.minimi.is-resize { cursor: default; }
+.minimi.is-resize .minimi-btn { animation: none; cursor: default; }
+.minimi-frame { outline: 1.5px dashed color-mix(in oklab, var(--primary) 70%, transparent); outline-offset: 3px; animation: minimi-frame-in 0.16s ease-out; }
+.minimi-frame[data-closing], .minimi-frame[data-state="closed"] { animation: et-scrim-out var(--et-dur-tip-out) var(--et-exit-fade) forwards; pointer-events: none; }
+.minimi-grip { left: -9px; top: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--background); box-shadow: 0 0 0 2px var(--primary), 0 2px 6px rgb(0 0 0 / 0.2); cursor: nwse-resize; touch-action: none; transition: transform 0.12s; animation: minimi-grip-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.minimi-grip:hover, .minimi.is-grip .minimi-grip { transform: scale(1.2); }
+.minimi-grip[data-closing], .minimi-grip[data-state="closed"] { animation: minimi-grip-out var(--et-dur-tip-out) var(--et-liquid-exit) forwards; pointer-events: none; }
+.minimi-size { bottom: calc(100% + 12px); translate: -50% 0; animation: et-pop-in var(--et-dur-tip-in) var(--et-liquid-spring) backwards; }
+.minimi-size[data-closing], .minimi-size[data-state="closed"] { animation: et-pop-out var(--et-dur-tip-out) var(--et-liquid-exit) forwards; pointer-events: none; }
+body.minimi-resizing, body.minimi-resizing * { cursor: nwse-resize !important; user-select: none; }
+@keyframes minimi-frame-in { from { opacity: 0; } }
+@keyframes minimi-grip-in { from { transform: scale(0); } }
+@keyframes minimi-grip-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .minimi-frame, .minimi-grip, .minimi-size { animation: none; } }
+.minimi.is-leave { opacity: 0; pointer-events: none; transition: opacity 0.2s ease-in; }
+.minimi.is-leave .minimi-btn { transform: translateY(14px) scale(0.55); transition: transform 0.2s ease-in; animation: none; }
+.minimi.is-pop .minimi-btn { animation: minimi-pop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25); transform-origin: 50% 90%; }
+.minimi.is-pop::after { animation: minimi-pop-shadow 0.42s ease-out; }
+@keyframes minimi-pop { 0% { opacity: 0; transform: translateY(10px) scale(0.35); } 55% { opacity: 1; transform: translateY(-4px) scale(1.07, 0.95); } 100% { transform: none; } }
+@keyframes minimi-pop-shadow { 0% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .minimi.is-pop .minimi-btn, .minimi.is-pop::after { animation: none; }
+  .minimi.is-leave, .minimi.is-leave .minimi-btn { transition: none; }
+}
+
+/* ---------------------------------------------------------------- Minimi's mini chat (components/minimi-chat.tsx)
+   No panel: each message is its own balloon over the page, his on the left, yours on the right, no tails. */
+.mchat { --mchat-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 16px rgb(0 0 0 / 0.07); animation: mchat-pop 320ms var(--et-liquid-spring) backwards; transform-origin: bottom left; }
+.mchat[data-closing],
+.mchat[data-state="closed"] {
+  animation: mchat-out 215ms var(--et-liquid-exit) forwards;
+  pointer-events: none;
+}
+.mchat.is-flip { transform-origin: bottom right; }
+.dark .mchat { --mchat-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 20px rgb(0 0 0 / 0.45); }
+/* The scroller keeps room for the balloons' shadows, and fades its top edge once you scroll. */
+.mchat-log { margin: -20px -22px -22px; padding: 20px 22px 22px; scrollbar-width: none; }
+.mchat-log::-webkit-scrollbar { display: none; }
+/* A frosted patch behind the chat, feathered at the edges, so the page under it stops competing. */
+.mchat-veil {
+  position: absolute;
+  inset: -124px -84px -56px;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 40px;
+  background: color-mix(in oklab, var(--background) 45%, transparent);
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.1) 18px, rgb(0 0 0 / 0.36) 36px, rgb(0 0 0 / 0.72) 54px, rgb(0 0 0 / 0.94) 68px, #000 80px, #000 calc(100% - 80px), rgb(0 0 0 / 0.94) calc(100% - 68px), rgb(0 0 0 / 0.72) calc(100% - 54px), rgb(0 0 0 / 0.36) calc(100% - 36px), rgb(0 0 0 / 0.1) calc(100% - 18px), transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.1) 16px, rgb(0 0 0 / 0.38) 32px, rgb(0 0 0 / 0.74) 48px, rgb(0 0 0 / 0.94) 60px, #000 72px, #000 calc(100% - 64px), rgb(0 0 0 / 0.92) calc(100% - 50px), rgb(0 0 0 / 0.66) calc(100% - 36px), rgb(0 0 0 / 0.28) calc(100% - 20px), rgb(0 0 0 / 0.07) calc(100% - 10px), transparent 100%);
+  mask-composite: intersect;
+  -webkit-mask-composite: source-in;
+}
+.dark .mchat-veil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--et-dither);
+  background-size: 32px 32px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.mchat-log.is-scrolled { mask-image: linear-gradient(to bottom, transparent 14px, rgb(0 0 0 / 0.16) 22px, rgb(0 0 0 / 0.54) 32px, rgb(0 0 0 / 0.88) 41px, #000 48px); }
+.mchat-b { position: relative; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); border-radius: 20px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 10px -2px rgb(0 0 0 / 0.08); }
+.dark .mchat-b { box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.36), 0 2px 4px rgb(0 0 0 / 0.32), 0 6px 14px -4px rgb(0 0 0 / 0.28); }
+.mchat-b .agent-prose { font-size: 14.5px; line-height: 1.5; }
+.mchat-you { background: var(--et-user-bg); color: var(--et-user-ink); border: 0; border-radius: 22px; box-shadow: none; }
+.mchat-chip { font-size: 13px; font-weight: 550; padding: 7px 13px; border-radius: 999px; background: var(--et-glass-bg); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); color: var(--foreground); transition: background-color 0.14s, transform 0.2s var(--et-spring); }
+.mchat-chip:hover { background: color-mix(in oklab, var(--foreground) 8%, var(--et-glass-bg)); }
+.mchat-chip:active { transform: scale(0.96); }
+.mchat-pill { background: var(--card); box-shadow: inset 0 0 0 1px var(--border), var(--mchat-shadow); padding-left: 4px; transition: box-shadow 180ms ease; }
+.mchat-pill:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 28%, transparent), var(--mchat-shadow); }
+.mchat-round { background: var(--et-glass-bg); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); transition: transform 240ms var(--et-spring), background-color 140ms ease; }
+.mchat-round:hover { background: color-mix(in oklab, var(--foreground) 9%, var(--et-glass-bg)); }
+.mchat-round:active { transform: scale(0.94); }
+/* The round buttons show while you're over the chat or in it; always on touch. */
+.mchat-ctl { opacity: 0; transition: opacity 0.15s; }
+.mchat:hover .mchat-ctl, .mchat:focus-within .mchat-ctl { opacity: 1; }
+@media (pointer: coarse) { .mchat-ctl { opacity: 1; } }
+/* The side panel in the same balloons (agent-panel.tsx), on the page's own background with no divider, so it reads as one surface. */
+.achat { --achat-bg: var(--background); --mchat-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 10px -2px rgb(0 0 0 / 0.08); background: var(--achat-bg); }
+.dark .achat { --mchat-shadow: 0 0 transparent; }
+.dark .achat .mchat-you { filter: none; }

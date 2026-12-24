@@ -1,0 +1,228 @@
+/* Phone cards, controls and dialogs */
+[data-device="phone"] .m-phone-dialog {
+  background: var(--m-glass-bg-strong);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: 0 20px 54px rgb(0 0 0 / 0.45), inset 0 0.5px 0 var(--m-glass-shine);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  animation: m-glass-sheet-rise 300ms var(--m-spring) backwards;
+}
+html[data-device="phone"][data-keyboard-lift] .m-phone-dialog {
+  transform: translate3d(0, calc(-1 * var(--keyboard-lift, 0px)), 0);
+  transition: transform 220ms var(--m-spring);
+}
+html[data-device="phone"][data-keyboard="open"] .m-phone-dialog {
+  top: max(1rem, env(safe-area-inset-top));
+  bottom: auto;
+  transform: none;
+}
+
+[data-device="phone"] .lib-panel,
+[data-device="phone"] .browse-paper,
+[data-device="phone"] .mk-panel,
+[data-device="phone"] section > div.rounded-xl.border {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .lib-primary {
+  border-radius: var(--et-r-md);
+  box-shadow: none;
+  transition: transform 200ms var(--m-bounce), opacity 140ms ease;
+}
+[data-device="phone"] .lib-primary:active:not(:disabled) {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+[data-device="phone"] .lib-raised,
+[data-device="phone"] .types-raised {
+  border-radius: var(--et-r-control);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .lib-raised:active,
+[data-device="phone"] .types-raised:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+[data-device="phone"] .mk-search input {
+  background: var(--m-glass-bg);
+  box-shadow: inset 0 0 0 1px var(--m-glass-border);
+  font-size: 16px;
+}
+[data-device="phone"] .mk-chips button {
+  background: var(--m-tile-bg);
+  box-shadow: inset 0 0 0 1px var(--m-tile-border);
+}
+[data-device="phone"] .mk-chips button[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--background);
+  box-shadow: none;
+}
+[data-device="phone"] .mk-cover {
+  border-radius: var(--et-r-lg);
+  border: 1px solid var(--m-tile-border);
+  box-shadow: none;
+}
+[data-device="phone"] .mk-big,
+[data-device="phone"] .mk-votes {
+  border-radius: var(--et-r-control);
+}
+[data-device="phone"] .mk-serif {
+  font-family: var(--font-sans);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+}
+[data-device="phone"] .browse-chip {
+  background: var(--m-tile-bg);
+  box-shadow: inset 0 0 0 1px var(--m-tile-border);
+}
+[data-device="phone"] [data-slot="button"] {
+  box-shadow: none;
+  transition: transform 180ms var(--m-bounce), background-color 140ms ease, opacity 140ms ease;
+}
+[data-device="phone"] [data-slot="button"]:active:not(:disabled) {
+  transform: scale(0.95);
+}
+[data-device="phone"] [data-slot="input"] {
+  min-height: 44px;
+  border-radius: var(--et-r-control);
+  font-size: 16px;
+  background: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  border-color: var(--m-glass-border);
+}
+[data-device="phone"] [data-slot="toggle-group"] {
+  border-radius: var(--et-r-control);
+  padding: 3px;
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+}
+[data-device="phone"] [data-slot="toggle-group-item"] {
+  border: 0 !important;
+  border-radius: var(--et-r-sm) !important;
+  height: 34px;
+  padding-inline: 14px;
+}
+[data-device="phone"] [data-slot="toggle-group-item"][data-state="on"] {
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  color: var(--foreground);
+}
+[data-device="phone"] .browse-search,
+[data-device="phone"] [data-settings-mode="phone"] input[type="search"] {
+  border-radius: var(--et-r-control);
+  background: var(--m-glass-bg);
+  box-shadow: inset 0 0 0 1px var(--m-glass-border);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+[data-device="phone"] .score-sheet {
+  border-radius: var(--et-r-sheet) var(--et-r-sheet) 0 0;
+  background: var(--background);
+  border-color: var(--et-hairline);
+  box-shadow: 0 -10px 36px rgb(0 0 0 / 0.32);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="phone"] .score-fold {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: 0;
+  isolation: isolate;
+}
+[data-device="phone"] .score-fold::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -42px 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0,
+    var(--background) calc(100% - 38px),
+    color-mix(in oklab, var(--background) 86%, transparent) calc(100% - 24px),
+    color-mix(in oklab, var(--background) 38%, transparent) calc(100% - 10px),
+    transparent 100%
+  );
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 32px), transparent 100%);
+}
+[data-device="phone"] .score-fold[data-folded="true"]::before {
+  opacity: 1;
+}
+[data-device="phone"] .score-fold::after {
+  display: none;
+}
+/* Unified modern Inter display titles across all phone screens */
+[data-device="phone"] .score-serif,
+[data-device="phone"] .lib-title,
+[data-device="phone"] .lib-phone-title h1,
+[data-device="phone"] .browse-serif {
+  font-family: var(--font-sans);
+  font-weight: 620;
+  letter-spacing: -0.028em;
+  -webkit-text-stroke: 0;
+}
+
+/* Mobile Market App Store Detail top chrome: translucent over hero banner, smooth feathered dark scrim once folded */
+[data-device="phone"] .m-market-bar {
+  isolation: isolate;
+}
+[data-device="phone"] .m-market-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -40px 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--background) 94%, transparent) 0%,
+    color-mix(in oklab, var(--background) 84%, transparent) calc(100% - 48px),
+    color-mix(in oklab, var(--background) 42%, transparent) calc(100% - 22px),
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  transition: opacity 260ms var(--m-liquid-snappy);
+}
+[data-device="phone"] .m-market-bar.is-folded::before {
+  opacity: 1;
+}
+[data-device="phone"] .m-market-detail .mk-gal {
+  margin: 0 -1rem;
+}
+[data-device="phone"] .m-market-detail .mk-gal-row {
+  padding: 2px 1rem 6px;
+  scroll-padding-inline: 1rem;
+  gap: 12px;
+}
+[data-device="phone"] .m-market-detail .mk-gal-card {
+  border-radius: var(--et-r-xl);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+}
+[data-device="phone"] .m-market-detail .mk-votes {
+  height: 36px;
+  border-radius: 999px;
+}
+[data-device="phone"] .m-market-detail .mk-votes button {
+  padding: 0 13px;
+  font-size: 13.5px;
+}
+[data-device="phone"] .m-market-detail .mk-comments {
+  margin-top: 14px;
+}
+[data-device="phone"] .m-market-detail .mk-comments h3 {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+}

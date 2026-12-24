@@ -1,4 +1,6 @@
 // Client for /api/account/*: the Etude account, Sync plan, purchased decks and selling.
+import type { MarketInstallReport } from "./api";
+import { failureOf } from "./api/failure";
 import { jsonFetch } from "./http";
 import { desktopApp, isNativeApp } from "./platform";
 import { fmtCurrency, fmtNumber, localizedStoreSafeMessage, t, translateApiError } from "./i18n";
@@ -18,12 +20,10 @@ export class AccountApiError extends Error {
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const { res, data } = await jsonFetch<any>(method, path, body);
+  const { res, data } = await jsonFetch<T>(method, path, body);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("sync.error.requestFailed"));
-    const code = data?.code ?? data?.error?.code;
-    const codeStr = typeof code === "string" ? code : undefined;
-    throw new AccountApiError(translateApiError(localizedStoreSafeMessage(message, codeStr), codeStr), res.status, codeStr);
+    const { message, code } = failureOf(data);
+    throw new AccountApiError(translateApiError(localizedStoreSafeMessage(message ?? (res.statusText || t("sync.error.requestFailed")), code), code), res.status, code);
   }
   return data as T;
 }
@@ -145,6 +145,10 @@ export interface Vault { plan?: "free" | SyncTier; quotaBytes: number; usedBytes
 export interface AccountStatus { server: string; offering: Offering | null; offline: string | null; signedIn: boolean; email: string | null; me: Me | null; billing: Billing | null; vault: Vault | null; ai?: AiStatus | null }
 export interface Device { id: string; name: string; via: string; created: string; lastSeen: string; current: boolean }
 export interface Passkey { id: string; name: string; credentialId: string; deviceType: string; backedUp: boolean; created: string; lastUsed: string | null }
+/** What the server counted in a paid deck. */
+export interface PaidSummary { decks?: string[]; items?: number; cards?: number }
+/** A sample card shown before buying. */
+export interface PaidSample { type?: string; fields?: Record<string, unknown> }
 export interface PaidEntry {
   id: string;
   kind: "deck";
@@ -156,11 +160,11 @@ export interface PaidEntry {
   updated: string;
   bytes: number;
   cover?: string;
-  summary: any;
+  summary: PaidSummary | null;
   price: number;
   currency: string;
   listing: string;
-  preview: any[];
+  preview: PaidSample[];
   /** "etude" for decks Etude sells itself through Polar (every country); absent for creators' decks on Stripe. */
   soldBy?: "etude";
   /** null = every country (decks sold by Etude); creators' decks follow the server's marketRules. */
@@ -278,9 +282,9 @@ export const account = {
   revokeDevice: (id: string) => call<{ ok: boolean }>("DELETE", `/api/account/devices/${encodeURIComponent(id)}`),
   passkeys: () => call<{ passkeys: Passkey[] }>("GET", "/api/account/passkeys"),
   removePasskey: (id: string) => call<{ ok: boolean }>("DELETE", `/api/account/passkeys/${encodeURIComponent(id)}`),
-  passkeyRegisterOptions: () => call<{ challengeId: string; options: any }>("POST", "/api/account/passkeys/register/options"),
+  passkeyRegisterOptions: () => call<{ challengeId: string; options: PublicKeyCredentialCreationOptionsJSON }>("POST", "/api/account/passkeys/register/options"),
   passkeyRegisterVerify: (b: { challengeId: string; response: unknown; name?: string }) => call<{ id: string }>("POST", "/api/account/passkeys/register/verify", b),
-  passkeyLoginOptions: () => call<{ challengeId: string; options: any }>("POST", "/api/account/passkeys/login/options"),
+  passkeyLoginOptions: () => call<{ challengeId: string; options: PublicKeyCredentialRequestOptionsJSON }>("POST", "/api/account/passkeys/login/options"),
   passkeyLoginVerify: (b: { challengeId: string; response: unknown }) => call<{ reauth: boolean; email: string }>("POST", "/api/account/passkeys/login/verify", b),
   emailPending: () => call<{ pending: { email: string; created: string; expires: string } | null }>("GET", "/api/account/email"),
   emailStart: (email: string) => call<{ ok: boolean }>("POST", "/api/account/email/start", { email }),
@@ -312,7 +316,7 @@ export const account = {
   market: () => call<{ entries: PaidEntry[]; server: string }>("GET", "/api/account/market"),
   buy: (listing: string) => call<{ url: string; price: number; fee: number }>("POST", "/api/account/market/checkout", { listing }),
   library: () => call<{ library: LibraryItem[]; revoked?: RevokedItem[]; changes?: { removed: string[]; unlocked: string[] } }>("GET", "/api/account/library"),
-  install: (listing: string, immediateAccess = false) => call<{ result: string; ids: string[]; report: any }>("POST", "/api/account/library/install", { listing, ...(immediateAccess ? { immediateAccess: true } : {}) }),
+  install: (listing: string, immediateAccess = false) => call<{ result: string; ids: string[]; report: MarketInstallReport }>("POST", "/api/account/library/install", { listing, ...(immediateAccess ? { immediateAccess: true } : {}) }),
   creator: () => call<{ creator: Creator | null }>("GET", "/api/account/creator"),
   becomeCreator: (country: string, displayName?: string) => call<Creator>("POST", "/api/account/creator", { country, displayName }),
   onboarding: () => call<{ url: string }>("POST", "/api/account/creator/onboarding"),
@@ -397,13 +401,13 @@ export function passkeysHere(rpId: string | undefined): boolean {
   return h === rpId || h.endsWith("." + rpId);
 }
 
-export async function createPasskey(options: any) {
-  const publicKey: PublicKeyCredentialCreationOptions = {
+export async function createPasskey(options: PublicKeyCredentialCreationOptionsJSON) {
+  const publicKey = {
     ...options,
     challenge: b64uToBuf(options.challenge),
     user: { ...options.user, id: b64uToBuf(options.user.id) },
-    excludeCredentials: (options.excludeCredentials ?? []).map((c: any) => ({ ...c, id: b64uToBuf(c.id) })),
-  };
+    excludeCredentials: (options.excludeCredentials ?? []).map((c) => ({ ...c, id: b64uToBuf(c.id) }) as PublicKeyCredentialDescriptor),
+  } as PublicKeyCredentialCreationOptions;
   const cred = (await navigator.credentials.create({ publicKey })) as PublicKeyCredential | null;
   if (!cred) throw new Error(t("sync.account.passkeys.noneCreated"));
   const r = cred.response as AuthenticatorAttestationResponse;
@@ -416,12 +420,12 @@ export async function createPasskey(options: any) {
   };
 }
 
-export async function getPasskey(options: any) {
-  const publicKey: PublicKeyCredentialRequestOptions = {
+export async function getPasskey(options: PublicKeyCredentialRequestOptionsJSON) {
+  const publicKey = {
     ...options,
     challenge: b64uToBuf(options.challenge),
-    allowCredentials: (options.allowCredentials ?? []).map((c: any) => ({ ...c, id: b64uToBuf(c.id) })),
-  };
+    allowCredentials: (options.allowCredentials ?? []).map((c) => ({ ...c, id: b64uToBuf(c.id) }) as PublicKeyCredentialDescriptor),
+  } as PublicKeyCredentialRequestOptions;
   const cred = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential | null;
   if (!cred) throw new Error(t("sync.account.passkeys.noneChosen"));
   const r = cred.response as AuthenticatorAssertionResponse;

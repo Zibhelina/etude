@@ -1,0 +1,239 @@
+@custom-variant dark (&:is(.dark *));
+/* The device, not the window's width (lib/device.ts): the phone shell and phone screens use phone:, the
+   desktop shell uses desktop:. Content that only needs room keeps the width breakpoints (sm:, md:, max-md:). */
+@custom-variant phone (&:is([data-device="phone"] *));
+@custom-variant desktop (&:is([data-device="desktop"] *));
+
+@property --sbA { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+/* Prevent desktop horizontal layout jump when switching between Flashcards outer-scroll rooms (Decks/Stats/Types) and fill room (Browse). */
+html:not([data-device="phone"]):has(.dk-page, .bu-page, .sd-page) { scrollbar-gutter: stable; }
+
+/* Unified desktop Flashcards subnav shared verbatim across Decks, Browse, Stats, and Card types (0px tab shift). */
+.fc-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  min-height: 32px;
+}
+.fc-subnav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  border-radius: 4px;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 560;
+  letter-spacing: -0.012em;
+  white-space: nowrap;
+  transition: color 140ms ease-out;
+}
+.fc-subnav button:hover,
+.fc-subnav button[aria-current="page"] {
+  color: var(--foreground);
+}
+.fc-subnav button[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--foreground);
+}
+.fc-subnav button:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+/* Default theme: Midnight with neutral ink until the saved theme loads. Other themes
+   (src/core/themes.ts) override these from a <style id="etude-theme"> with html:root, which wins over :root. */
+:root {
+  --radius: 0.75rem;
+  --background: #141414;
+  --foreground: #e4e4e4;
+  --card: #1c1c1c;
+  --card-foreground: #e4e4e4;
+  --popover: #222222;
+  --popover-foreground: #e4e4e4;
+  --primary: #e4e4e4;
+  --primary-foreground: #171717;
+  --primary-edge: color-mix(in oklab, var(--primary) 72%, black);
+  --secondary: #262626;
+  --secondary-foreground: #e4e4e4;
+  --muted: #262626;
+  --muted-foreground: #b5b5b5;
+  --accent: #2c2c2c;
+  --accent-foreground: #e4e4e4;
+  --destructive: oklch(0.68 0.19 22);
+  --border: rgba(255, 255, 255, 0.11);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #666666;
+  --chart-1: #e4e4e4;
+  --chart-2: oklch(0.72 0.12 250);
+  --chart-3: oklch(0.8 0.14 85);
+  --chart-4: oklch(0.75 0.15 150);
+  --chart-5: oklch(0.6 0 0);
+  --sidebar: #181818;
+  --sidebar-foreground: #e4e4e4;
+  --sidebar-primary: #e4e4e4;
+  --sidebar-primary-foreground: #171717;
+  --sidebar-accent: #262626;
+  --sidebar-accent-foreground: #e4e4e4;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #666666;
+  --highlight: #e4e4e4;
+  --success: oklch(0.78 0.16 150);
+  --warning: oklch(0.84 0.15 85);
+  --danger: oklch(0.7 0.18 22);
+  --again: oklch(0.7 0.18 22);
+  --hard: oklch(0.82 0.13 70);
+  --good: oklch(0.78 0.15 150);
+  --easy: oklch(0.74 0.12 240);
+  --new: oklch(0.74 0.12 240);
+  --learn: oklch(0.72 0.17 30);
+  --review: oklch(0.78 0.15 150);
+  --card-highlight: oklch(0.75 0.15 350);
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --et-r-none: 0px;
+  --et-r-micro: 4px;
+  --et-r-xs: 6px;
+  --et-r-sm: 8px;
+  --et-r-control: 8px;
+  --et-r-md: 12px;
+  --et-r-lg: 16px;
+  --et-r-xl: 20px;
+  --et-r-sheet: 24px;
+  --et-r-pill: 9999px;
+}
+@media (pointer: coarse) {
+  :root { --et-r-control: 10px; }
+}
+:root[data-device="phone"] { --et-r-control: 10px; }
+
+/* Unified Matte + Calm Liquid Glass design tokens (shared language across desktop, tablet, and phone).
+   Every token derives from the active Etude theme's CSS variables — zero hardcoded theme colors. */
+html {
+  /* 64x64 zero-mean high-freq RGBA dither tile calibrated for dark themes: breaks 8-bit banding on gradients & blur veils. */
+  --et-dither: url("data:image/png;base64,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");
+  --et-glass-bg: color-mix(in oklab, var(--card) 82%, transparent);
+  --et-glass-bg-strong: color-mix(in oklab, var(--card) 94%, var(--background));
+  --et-glass-border: color-mix(in oklab, var(--foreground) 11%, transparent);
+  --et-glass-shine: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --et-glass-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.06),
+    0 1px 2px rgb(0 0 0 / 0.06),
+    0 4px 10px -2px rgb(0 0 0 / 0.07),
+    inset 0 0.5px 0 var(--et-glass-shine);
+  --et-glass-shadow-lg:
+    0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 2px 5px rgb(0 0 0 / 0.08),
+    0 10px 22px -6px rgb(0 0 0 / 0.14),
+    inset 0 0.5px 0 var(--et-glass-shine);
+  --et-tile-bg: var(--card);
+  --et-tile-elevated: color-mix(in oklab, var(--foreground) 3%, var(--card));
+  --et-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --et-hairline: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --et-matte: color-mix(in oklab, var(--foreground) 4.2%, var(--background));
+  --et-matte-hi: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  --et-r-pill: 9999px;
+  --home-cover-mix: 19%;
+  --et-input-bg: color-mix(in oklab, var(--foreground) 4.5%, var(--background));
+  --et-user-bg: var(--secondary);
+  --et-user-ink: var(--foreground);
+  --et-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --et-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --et-liquid-spring: linear(0, 0.0609, 0.2008, 0.3706, 0.5385, 0.6867, 0.807, 0.8978, 0.9615, 1.0024, 1.0257, 1.0363, 1.0383, 1.0352, 1.0295, 1.0229, 1.0166, 1.0111, 1.0067, 1.0034, 1);
+  --et-liquid-snappy: linear(0, 0.0874, 0.2795, 0.4977, 0.6955, 0.8509, 0.9587, 1.0236, 1.055, 1.0633, 1.0577, 1.0456, 1.0318, 1.0192, 1.0094, 1.0026, 0.9985, 0.9965, 1);
+  --et-liquid-jelly: linear(0, 0.0872, 0.2869, 0.5225, 0.7419, 0.9163, 1.0353, 1.1017, 1.1255, 1.1197, 1.097, 1.0676, 1.0389, 1.0153, 0.9985, 0.9886, 0.9845, 0.9844, 0.9869, 0.9905, 0.9942, 0.9974, 1);
+  --et-liquid-quick: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --et-liquid-exit: cubic-bezier(0.38, 0, 0.2, 1);
+  --et-genie-fade: cubic-bezier(0.32, 0, 0.78, 1);
+  --et-exit-drawer: cubic-bezier(0.36, 0, 0.24, 1);
+  --et-exit-fade: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --et-dur-tip-in: 195ms;
+  --et-dur-tip-out: 145ms;
+  --et-dur-pop-in: 240ms;
+  --et-dur-pop-out: 185ms;
+  --et-dur-morph-in: 340ms;
+  --et-dur-morph-out: 220ms;
+  --et-dur-dialog-in: 310ms;
+  --et-dur-dialog-out: 205ms;
+  --et-dur-drawer-in: 320ms;
+  --et-dur-drawer-out: 215ms;
+  --et-dur-fold-in: 300ms;
+  --et-dur-fold-out: 210ms;
+  --et-dur-scrim-in: 220ms;
+  --et-dur-scrim-out: 190ms;
+}
+html.dark {
+  --et-glass-bg: color-mix(in oklab, var(--card) 76%, transparent);
+  --et-glass-bg-strong: color-mix(in oklab, var(--card) 91%, var(--background));
+  --et-glass-border: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --et-glass-shine: color-mix(in oklab, var(--foreground) 13%, transparent);
+  --home-cover-mix: 15%;
+  --et-glass-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.36),
+    0 1px 2px rgb(0 0 0 / 0.34),
+    0 4px 10px -2px rgb(0 0 0 / 0.30),
+    0 8px 16px -6px rgb(0 0 0 / 0.22),
+    inset 0 0.5px 0 var(--et-glass-shine);
+  --et-glass-shadow-lg:
+    0 0 0 0.5px rgb(0 0 0 / 0.42),
+    0 2px 4px rgb(0 0 0 / 0.38),
+    0 8px 16px -4px rgb(0 0 0 / 0.36),
+    0 14px 26px -10px rgb(0 0 0 / 0.28),
+    inset 0 0.5px 0 var(--et-glass-shine);
+  --et-tile-bg: var(--card);
+  --et-tile-elevated: color-mix(in oklab, var(--foreground) 6.5%, var(--background));
+  --et-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --et-hairline: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --et-matte: var(--card);
+  --et-matte-hi: color-mix(in oklab, var(--foreground) 6%, var(--card));
+  --et-input-bg: color-mix(in oklab, var(--foreground) 5.5%, var(--background));
+  --et-user-bg: color-mix(in oklab, var(--card) 78%, var(--foreground) 8%);
+  --et-user-ink: var(--foreground);
+}
+
+/* Shared Calm Liquid Glass overlays & specular shimmer */
+.et-glass-dialog {
+  background: var(--et-glass-bg-strong);
+  border: 1px solid var(--et-glass-border);
+  box-shadow: var(--et-glass-shadow-lg);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+.et-glass-popover {
+  background: var(--et-glass-bg-strong);
+  border: 1px solid var(--et-glass-border);
+  box-shadow: var(--et-glass-shadow);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+.et-glass-pill {
+  background: var(--et-glass-bg);
+  border: 1px solid var(--et-glass-border);
+  box-shadow: var(--et-glass-shadow);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+}
+.et-cover-glass {
+  background-color: rgb(16 18 24 / 0.30);
+  background-image: linear-gradient(170deg, rgb(255 255 255 / 0.14) 0%, rgb(255 255 255 / 0.04) 45%, rgb(255 255 255 / 0.01) 72%, rgb(255 255 255 / 0.06) 100%);
+  border: 1px solid rgb(255 255 255 / 0.22);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.22), inset 0 1px 0.5px rgb(255 255 255 / 0.28), inset 0 -0.75px 0.5px rgb(255 255 255 / 0.08);
+  backdrop-filter: blur(16px) saturate(140%) brightness(0.96);
+  -webkit-backdrop-filter: blur(16px) saturate(140%) brightness(0.96);
+  color: rgb(255 255 255 / 0.96);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.20);
+}
+.et-cover-glass:hover {
+  background-color: rgb(255 255 255 / 0.16);
+  border-color: rgb(255 255 255 / 0.32);
+}

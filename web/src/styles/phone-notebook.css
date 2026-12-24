@@ -1,0 +1,348 @@
+/* Liquid Glass Phone Notebook home & back button */
+[data-device="phone"] .pn {
+  padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+}
+[data-device="phone"] .pn-search {
+  position: relative;
+  display: flex;
+  height: 48px;
+  align-items: center;
+  border-radius: var(--et-r-pill);
+}
+[data-device="phone"] .pn-search-ic {
+  position: absolute;
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+[data-device="phone"] .pn-search input {
+  width: 100%;
+  height: 100%;
+  padding: 0 42px 0 44px;
+  background: transparent;
+  font-size: 16px;
+  color: var(--foreground);
+  outline: none;
+}
+[data-device="phone"] .pn-search input::placeholder {
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-search-x {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-sec {
+  margin-top: 1.4rem;
+}
+[data-device="phone"] .pn-row {
+  position: relative;
+  display: flex;
+  min-height: 60px;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 16px;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease;
+}
+[data-device="phone"] .pn-row + .pn-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: 65px;
+  height: 1px;
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+[data-device="phone"] .pn-row:active {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+[data-device="phone"] .pn-ic {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+[data-device="phone"] .pn-ic.is-folder {
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  color: var(--primary);
+}
+[data-device="phone"] .pn-txt {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+[data-device="phone"] .pn-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 560;
+  line-height: 1.3;
+  color: var(--foreground);
+}
+[data-device="phone"] .pn-s {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+}
+[data-device="phone"] .pn-chev {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+/* Unified mobile Notebook page, folder & keyboard bar styling */
+[data-device="phone"] .note-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  height: calc(58px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 14px 0;
+  gap: 10px;
+  border-bottom: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+}
+[data-device="phone"] .note-topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -40px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0,
+    var(--background) calc(100% - 36px),
+    color-mix(in oklab, var(--background) 86%, transparent) calc(100% - 22px),
+    color-mix(in oklab, var(--background) 38%, transparent) calc(100% - 10px),
+    transparent 100%
+  );
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 30px), transparent 100%);
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-cover {
+  height: calc(192px + env(safe-area-inset-top));
+  margin-top: calc(-58px - env(safe-area-inset-top));
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"])::before {
+  inset: 0 0 -18px 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0.30) 0%,
+    rgb(0 0 0 / 0.12) 55%,
+    transparent 100%
+  );
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar .note-save {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-size: 12px;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar > * {
+  opacity: 1;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 0;
+  height: auto;
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar > .note-back,
+[data-device="phone"] .note-back {
+  height: 40px;
+  padding: 0 8px 0 0;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--foreground);
+  font-size: 15.5px;
+  font-weight: 560;
+}
+/* Whisper-quiet frameless white chrome floating directly over a Notebook cover banner */
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-back,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-mode-btn,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-row-act.is-visible,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .share-btn,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-share-btn,
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) .note-save {
+  background: transparent;
+  background-image: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: rgb(255 255 255 / 0.96);
+  text-shadow: 0 1px 6px rgb(10 16 24 / 0.42);
+}
+[data-device="phone"] .note-page:has(.note-cover) .note-topbar:not([data-cover-scrolled="true"]) :is(.note-back, .note-mode-btn, .note-row-act.is-visible, .share-btn, .note-share-btn):active {
+  transform: scale(0.95);
+  background: rgb(255 255 255 / 0.14);
+}
+[data-device="phone"] .note-back:active { transform: scale(0.95); }
+[data-device="phone"] .note-topbar .note-row-act.is-visible {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+}
+[data-device="phone"] .note-topbar .note-row-act.is-visible:active {
+  transform: scale(0.94);
+  background: var(--phone-wash);
+  color: var(--foreground);
+}
+[data-device="phone"] .note-topbar .note-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+  font-size: 14.5px;
+  font-weight: 560;
+  transition: transform 140ms ease-out, background-color 150ms ease, color 150ms ease;
+}
+[data-device="phone"] .note-topbar .note-mode-btn.is-editing {
+  background: transparent;
+  border: 0;
+  color: var(--foreground);
+  font-weight: 620;
+}
+[data-device="phone"] .note-topbar .note-mode-btn:active {
+  transform: scale(0.95);
+  background: var(--phone-wash);
+}
+[data-device="phone"] .note-topbar .note-share-btn,
+[data-device="phone"] .note-topbar .share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 38px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--phone-sub, var(--muted-foreground));
+  font-size: 14px;
+  font-weight: 540;
+}
+[data-device="phone"] .note-sheet {
+  padding-bottom: 42vh;
+}
+[data-device="phone"] .note-addons {
+  gap: 6px;
+  margin-left: 0;
+  margin-bottom: 10px;
+}
+[data-device="phone"] .note-addon {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  font-size: 13px;
+  font-weight: 550;
+}
+[data-device="phone"] .note-folder {
+  padding-top: 20px;
+}
+[data-device="phone"] .note-folder-list {
+  border: 1px solid var(--m-tile-border);
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  overflow: hidden;
+}
+[data-device="phone"] .note-folder-item {
+  min-height: 54px;
+  padding: 0 16px;
+  border-bottom-color: color-mix(in oklab, var(--foreground) 8%, transparent);
+  font-size: 15.5px;
+  font-weight: 520;
+}
+[data-device="phone"] .note-folder-item:last-child { border-bottom: 0; }
+[data-device="phone"] .note-subpages,
+[data-device="phone"] .note-backlinks {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+  padding: 12px 14px;
+}
+.m-note-kbd-bar .m-glass-pill {
+  background: var(--m-glass-bg-strong);
+}
+.m-kbd-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+.m-kbd-tool:active { transform: scale(0.9); }
+.m-kbd-tool.is-on {
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  color: var(--foreground);
+}

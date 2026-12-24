@@ -6,6 +6,7 @@ import { summarize, type MarketFile } from "../src/core/market-entry.ts";
 import { cleanIcon } from "../src/core/notes.ts";
 import { compile } from "../src/core/query.ts";
 import { isValidEmojiIcon, sanitizeBareNoteIcon } from "../web/src/lib/note-icon-sanitize.ts";
+import { readCss } from "./helpers/read-css.ts";
 import {
   calendarClockKey,
   dateFromCalendarClockKey,
@@ -112,7 +113,7 @@ describe("note icon sanitization & overflow containment", () => {
     const iconTsx = readFileSync("web/src/editor/note-icon.tsx", "utf8");
     assert.match(iconTsx, /overflow-hidden/);
     assert.match(iconTsx, /shrink-0/);
-    const css = readFileSync("web/src/index.css", "utf8");
+    const css = readCss();
     assert.match(css, /\.note-page-icon\s*\{[^}]*overflow:\s*hidden/s);
     assert.match(css, /\.note-tab-icon\s*\{[^}]*overflow:\s*hidden/s);
   });

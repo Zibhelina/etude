@@ -1,4 +1,5 @@
 // Plugin runtime registry shared across the app (PluginHost, Ctrl/⌘K DeckFinder, right-click menu, Study).
+import { audioContextClass } from "./audio-ctx";
 import { useEffect, useState } from "react";
 
 export const PLUGINS_EVENT = "etude:plugins-changed";
@@ -66,7 +67,7 @@ export function emitPluginReview(review: { cardId: number; rating: number; deck?
 /** Gentle two-note chime for plugin notifications (Pomodoro phase done, etc.). */
 export function playPluginChime() {
   try {
-    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    const Ctx = audioContextClass();
     if (!Ctx) return;
     const ctx = new Ctx();
     const now = ctx.currentTime;

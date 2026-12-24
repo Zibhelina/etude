@@ -2,6 +2,7 @@
 // Keys: `<kind>/<id>` for free catalog entries, `paid/<listing>` for paid decks.
 // Reading is public; voting, commenting, reporting and blocking need a signed-in account.
 import { useCallback, useEffect, useState } from "react";
+import { failureOf } from "./api/failure";
 import { jsonFetch } from "./http";
 import { currentLocale, fmtDate, fmtNumber, t, translateApiError } from "./i18n";
 
@@ -10,30 +11,30 @@ export interface EntryStats extends EntryCounts { myVote: -1 | 0 | 1 }
 export interface MarketComment { id: string; author: string; authorId: string; body: string; mine: boolean; created: string; edited: string | null }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const { res, data } = await jsonFetch<any>(method, path, body);
+  const { res, data } = await jsonFetch<T>(method, path, body);
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("market.error.requestFailed"));
-    const rawCode = data?.code ?? data?.error?.code;
-    const code = typeof rawCode === "string" ? rawCode : undefined;
-    throw Object.assign(new Error(translateApiError(message, code)), { status: res.status }, code ? { code } : {});
+    const { message, code } = failureOf(data);
+    throw Object.assign(new Error(translateApiError(message ?? (res.statusText || t("market.error.requestFailed")), code)), { status: res.status }, code ? { code } : {});
   }
   return data as T;
 }
 
 const q = (key: string) => `key=${encodeURIComponent(key)}`;
 // The cloud nests the author ({ id, name }) and wraps single comments in { comment }; the UI wants them flat.
-const flat = (c: any): MarketComment => ({ id: c.id, body: c.body, mine: !!c.mine, created: c.created, edited: c.edited ?? null, author: typeof c.author === "object" ? c.author?.name ?? "" : c.author ?? "", authorId: typeof c.author === "object" ? c.author?.id ?? "" : c.authorId ?? "" });
-const one = (r: any) => flat(r?.comment ?? r);
-const stats = (r: any): EntryStats => ({ likes: r?.likes ?? 0, dislikes: r?.dislikes ?? 0, downloads: r?.downloads ?? 0, comments: r?.comments ?? 0, myVote: (r?.myVote ?? 0) as -1 | 0 | 1 });
+interface CloudComment { id: string; body: string; mine?: boolean; created: string; edited?: string | null; author?: string | { id?: string; name?: string } | null; authorId?: string }
+type CloudStats = Partial<EntryStats> | null;
+const flat = (c: CloudComment): MarketComment => ({ id: c.id, body: c.body, mine: !!c.mine, created: c.created, edited: c.edited ?? null, author: typeof c.author === "object" ? c.author?.name ?? "" : c.author ?? "", authorId: typeof c.author === "object" ? c.author?.id ?? "" : c.authorId ?? "" });
+const one = (r: CloudComment | { comment: CloudComment }) => flat("comment" in r ? r.comment : r);
+const stats = (r: CloudStats): EntryStats => ({ likes: r?.likes ?? 0, dislikes: r?.dislikes ?? 0, downloads: r?.downloads ?? 0, comments: r?.comments ?? 0, myVote: r?.myVote ?? 0 });
 export const social = {
   stats: () => call<{ entries: Record<string, EntryCounts> }>("GET", "/api/account/market/stats"),
-  entry: (key: string) => call<any>("GET", `/api/account/market/entry-stats?${q(key)}`).then(stats),
-  vote: (key: string, value: -1 | 0 | 1) => call<any>("PUT", "/api/account/market/votes", { key, value }).then(stats),
+  entry: (key: string) => call<CloudStats>("GET", `/api/account/market/entry-stats?${q(key)}`).then(stats),
+  vote: (key: string, value: -1 | 0 | 1) => call<CloudStats>("PUT", "/api/account/market/votes", { key, value }).then(stats),
   /** Newest first; `before` is the cursor the previous page returned. */
   comments: (key: string, before?: string) =>
-    call<any>("GET", `/api/account/market/comments?${q(key)}${before ? `&before=${encodeURIComponent(before)}` : ""}`).then((r) => ({ comments: (r.comments ?? []).map(flat), next: (r.next ?? null) as string | null })),
-  comment: (key: string, body: string) => call<any>("POST", "/api/account/market/comments", { key, body }).then(one),
-  edit: (id: string, body: string) => call<any>("PATCH", `/api/account/market/comments/${encodeURIComponent(id)}`, { body }).then(one),
+    call<{ comments?: CloudComment[]; next?: string | null }>("GET", `/api/account/market/comments?${q(key)}${before ? `&before=${encodeURIComponent(before)}` : ""}`).then((r) => ({ comments: (r.comments ?? []).map(flat), next: r.next ?? null })),
+  comment: (key: string, body: string) => call<CloudComment | { comment: CloudComment }>("POST", "/api/account/market/comments", { key, body }).then(one),
+  edit: (id: string, body: string) => call<CloudComment | { comment: CloudComment }>("PATCH", `/api/account/market/comments/${encodeURIComponent(id)}`, { body }).then(one),
   remove: (id: string) => call<{ ok: boolean }>("DELETE", `/api/account/market/comments/${encodeURIComponent(id)}`),
   report: (id: string, reason: string) => call<{ ok: boolean }>("POST", `/api/account/market/comments/${encodeURIComponent(id)}/report`, { reason }),
   block: (authorId: string) => call<{ ok: boolean }>("POST", `/api/account/market/blocks/${encodeURIComponent(authorId)}`),

@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { ChevronRight } from "lucide-react";
-import type { RadialMenuItem } from "@/components/radial-menu";
+import type { RadialMenuItem } from "@/components/context-menu-types";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 
 interface Props {

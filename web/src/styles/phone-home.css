@@ -1,0 +1,537 @@
+/* PhoneHome v2 isolated tokens & rules (scoped strictly under .home-phone-root so desktop Home stays independent). */
+.home-phone-root {
+  --home-cover-mix: 19%;
+  --home-ribbon-bg: var(--card);
+  --home-ribbon-shadow: 0 1px 2px rgb(40 30 20 / 0.05);
+}
+html.dark .home-phone-root {
+  --home-cover-mix: 15%;
+  --home-ribbon-bg: var(--card);
+  --home-ribbon-shadow: none;
+}
+.home-phone-root .home-label {
+  min-height: auto;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-label h2 {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+
+.home-phone-root .home-label {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin-bottom: 14px;
+}
+.home-phone-root .home-label h2 {
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  margin: 0;
+  line-height: inherit;
+}
+.home-phone-root .home-lnk {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-lnk:hover {
+  color: var(--foreground);
+}
+
+.home-phone-root .home-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-breakdown b {
+  color: var(--foreground);
+  font-weight: 600;
+  margin: 0 4px 0 7px;
+  font-variant-numeric: tabular-nums;
+}
+.home-phone-root .home-bk {
+  display: inline-flex;
+  align-items: center;
+}
+.home-phone-root .home-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 28px;
+}
+.home-phone-root .home-acts-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 16px 0 0 -10px;
+}
+.home-phone-root .home-acts-col .home-tact {
+  height: 40px;
+}
+.home-phone-root .home-cta {
+  height: 46px;
+  padding: 0 18px 0 20px;
+  border-radius: var(--et-r-md);
+  margin-right: 10px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 14.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  transition: transform 110ms var(--et-liquid-quick), filter 140ms ease;
+}
+.home-phone-root .home-cta:hover { filter: brightness(1.06); }
+.home-phone-root .home-cta:active { transform: scale(0.98); }
+.home-phone-root .home-cta:disabled { opacity: 0.6; pointer-events: none; }
+.home-phone-root .home-tact {
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.home-phone-root .home-tact:hover,
+.home-phone-root .home-tact:active,
+.home-phone-root .home-tact:focus-visible {
+  color: var(--foreground);
+  background: transparent;
+  border-color: transparent;
+  outline: none;
+}
+.home-phone-root .home-hero-h {
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.032em;
+  line-height: 1.12;
+}
+.home-phone-root .home-hero-body {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  margin-top: 14px;
+  max-width: 34em;
+}
+.home-phone-root .home-emblem {
+  width: 48px;
+  height: 48px;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in oklab, var(--foreground) 18%, transparent);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+/* Ask whisper quote */
+.home-phone-root .home-whisper {
+  display: block;
+  text-align: left;
+  width: 100%;
+}
+.home-phone-root .home-whisper-k {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.home-phone-root .home-whisper-q {
+  display: block;
+  font-size: 16px;
+  font-style: italic;
+  line-height: 1.5;
+  color: color-mix(in oklab, var(--foreground) 84%, var(--background));
+  margin-top: 10px;
+  letter-spacing: -0.005em;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-whisper-m {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 8px;
+}
+.home-phone-root .home-whisper:hover .home-whisper-q {
+  color: var(--foreground);
+}
+
+/* Settings-style open hairline pathway / pillar rows */
+.home-phone-root .home-paths {
+  list-style: none;
+  border-top: 1px solid var(--et-hairline);
+  border-bottom: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-path {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 10px 2px;
+  width: 100%;
+  text-align: left;
+}
+.home-phone-root .home-paths > li + li .home-path {
+  border-top: 1px solid var(--et-hairline);
+}
+.home-phone-root .home-path-ic {
+  color: var(--muted-foreground);
+  display: grid;
+  place-items: center;
+  transition: color 140ms ease;
+}
+.home-phone-root .home-path-t {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.home-phone-root .home-path-d {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.home-phone-root .home-path-ch {
+  color: var(--muted-foreground);
+  transition: transform 160ms var(--et-liquid-quick), color 140ms ease;
+}
+.home-phone-root .home-path:hover .home-path-ch {
+  transform: translateX(3px);
+  color: var(--foreground);
+}
+.home-phone-root .home-path:hover .home-path-ic {
+  color: var(--foreground);
+}
+
+/* Day-0 Showcase ribbon (the ONE tactile filled surface on Day 0) */
+.home-phone-root .home-ribbon {
+  display: flex;
+  align-items: stretch;
+  background: var(--home-ribbon-bg);
+  border-radius: 20px;
+  box-shadow: var(--home-ribbon-shadow);
+  padding: 6px;
+}
+.home-phone-root .home-rb-cell {
+  flex: 1;
+  min-width: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 4px 13px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.home-phone-root .home-rb-cell:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.home-phone-root .home-rb-more b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--foreground);
+  letter-spacing: -0.02em;
+  margin-bottom: 2px;
+}
+
+/* Free Market borderless cover shelf */
+.home-phone-root .home-shelf {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+}
+.home-phone-root .home-shelf-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.home-phone-root .home-cover-item {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  min-width: 0;
+}
+.home-phone-root .home-cover-item .home-cover {
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background: color-mix(in oklab, var(--tint) var(--home-cover-mix), var(--background));
+  display: grid;
+  place-items: center;
+  transition: transform 200ms var(--et-liquid-spring);
+}
+.home-phone-root .home-cover-item .home-cover img {
+  width: 42%;
+  height: auto;
+  max-height: 72%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.22));
+}
+.home-phone-root .home-cover-item .home-cover.is-market-art {
+  overflow: hidden;
+  background: #0c0d0f;
+  border: 1px solid var(--et-hairline);
+}
+.home-cover-item .home-cover.is-market-art img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: 66% center;
+  filter: none;
+  display: block;
+}
+.home-cover-item:hover .home-cover {
+  transform: translateY(-2px);
+}
+.home-phone-root .home-cover-t {
+  font-size: 14px;
+  font-weight: 500;
+  margin-top: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-cover-s {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-phone-root .home-cover-s b {
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+@container pane (max-width: 860px) {
+
+  .home-phone-root .home-scroll {
+    padding: 32px 28px 64px;
+  }
+  .home-phone-root .home-shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .home-phone-root .home-ribbon {
+    flex-wrap: wrap;
+  }
+
+}
+@container pane (max-width: 520px) {
+
+  .home-phone-root .home-scroll {
+    padding: 24px 16px 56px;
+  }
+  .home-phone-root .home-shelf-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+@media (prefers-reduced-motion: reduce) {
+
+  .home-phone-root * { transition: none !important; }
+  .home-phone-root .home-fan .home-face { transform: none !important; }
+
+}
+
+/* ─────────── Glass buttons without transparency ─────────── */
+
+@media (prefers-reduced-transparency: reduce) {
+
+  .home-phone-root .m-glass-btn {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--popover) !important;
+    border-color: color-mix(in oklab, var(--foreground) 18%, transparent) !important;
+  }
+
+}
+
+/* ─────────── Mobile Home v2 Open Canvas ─────────── */
+.home-phone-root {
+  container-type: normal;
+}
+.home-p-pad {
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.home-p-h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-top: 3px;
+}
+.home-p-blank-head {
+  margin-top: 8px;
+}
+.home-p-blank-h {
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-p-hero {
+  margin-top: 28px;
+}
+.home-p-hero .home-breakdown {
+  font-size: 13.5px;
+  gap: 6px 14px;
+  margin-top: 14px;
+}
+.home-p-hero .home-breakdown b {
+  margin: 0 3px 0 6px;
+}
+:where([data-device="phone"]) .home-p-cta {
+  margin-top: 22px;
+  width: 100%;
+  height: 50px;
+  border-radius: var(--et-r-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 15.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: transform 110ms var(--et-liquid-quick), filter 140ms ease;
+}
+.home-p-cta:active {
+  transform: scale(0.985);
+}
+.home-p-cta:disabled {
+  opacity: 0.6;
+}
+.home-p-sec {
+  margin-top: 34px;
+}
+.home-p-label {
+  padding-left: 20px;
+  padding-right: 20px;
+  margin-bottom: 12px;
+}
+.home-p-label .home-lnk {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: flex-end;
+  margin: -14px 0;
+}
+.home-p-paths {
+  padding: 0 20px;
+}
+.home-p-paths .home-path {
+  min-height: 52px;
+}
+.home-p-paths .home-path:has(.home-path-d) {
+  min-height: 70px;
+}
+.home-p-shelf {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  padding: 0 20px 4px;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  scroll-padding: 0 20px;
+}
+.home-p-shelf::-webkit-scrollbar {
+  display: none;
+}
+.home-p-shelf .home-cover-item {
+  width: 152px;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+}
+.home-p-shelf .home-cover-t {
+  white-space: normal;
+  line-height: 1.3;
+}
+.home-p-hero-h {
+  font-size: 25px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.home-p-hero-b {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  margin-top: 10px;
+}
+.home-p-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  width: 100%;
+}
+
+@media (max-width: 380px) {
+  .home-p-h1 {
+    font-size: 25px;
+  }
+  .home-p-hero {
+    margin-top: 22px;
+  }
+  .home-p-cta {
+    margin-top: 18px;
+    height: 48px;
+  }
+  .home-p-sec {
+    margin-top: 28px;
+  }
+  .home-p-hero-h {
+    font-size: 23px;
+  }
+  .home-p-shelf .home-cover-item {
+    width: 146px;
+  }
+}

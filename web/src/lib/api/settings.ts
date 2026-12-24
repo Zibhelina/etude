@@ -1,4 +1,5 @@
-import type { Onboarding, SettingsResponse, TestResult } from "../../../../src/core/settings-contract.ts";
+import type { ConnectLocalAgent, Onboarding, Settings, SettingsPatch, SettingsResponse, TestResult } from "../../../../src/core/settings-contract.ts";
+import type { ProfilesState } from "../agent-profiles";
 
 export interface AiConsentStatus {
   required: boolean;
@@ -54,7 +55,18 @@ export function settingsApi({ call, read, invalidate }: Transport) {
     return result;
   }
 
+  function saveSettings(patch: ConnectLocalAgent): Promise<ProfilesState>;
+  function saveSettings(patch: SettingsPatch): Promise<Settings>;
+  async function saveSettings(patch: SettingsPatch | ConnectLocalAgent) {
+    const next = await call<Settings | ProfilesState>("PATCH", "/api/settings", patch);
+    invalidate("settings", "telemetry");
+    window.dispatchEvent(new Event("etude:ai-settings-changed"));
+    return next;
+  }
+
   return {
+    settings: (opts?: { fresh?: boolean }): SettingsRequest => read("settings", 2500, "/api/settings", opts?.fresh),
+    saveSettings,
     telemetry: () => read("telemetry", 2000, "/api/telemetry"),
     testAi: () => call<TestResult>("POST", "/api/ai/test", {}),
     detectLocalAi: (url?: string) =>

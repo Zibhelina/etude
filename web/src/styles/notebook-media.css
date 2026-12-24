@@ -1,0 +1,358 @@
+/* Notes: canvases (Excalidraw). A canvas note fills the screen under its top bar; in a page it's a block. */
+.note-canvas-page { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
+/* With page tabs over it the canvas is that much shorter, so the window doesn't scroll and hide its toolbar. */
+.notes-main:has(> .note-tabs) .note-canvas-page { height: calc(100dvh - 40px); }
+.note-canvas-page .note-topbar, .notes-main:has(> .note-tabs) .note-canvas-page .note-topbar { position: relative; top: 0; }
+.note-canvas-page .note-topbar { flex-shrink: 0; }
+/* A chat open as a tab fills its pane the same way; its messages keep a readable width in a wide one. */
+.note-chat-page.is-hidden { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; pointer-events: none; z-index: -1; overflow: hidden; }
+.note-chat-host { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+/* Beside the pages the side panel has a hairline on its inner edge, like the one between two panes. */
+.achat[data-agent-panel]:not(.fixed) { box-shadow: inset 1px 0 0 var(--border); }
+.achat[data-agent-panel][data-agent-side="left"]:not(.fixed) { box-shadow: inset -1px 0 0 var(--border); }
+.achat-docked { display: flex; min-height: 0; flex: 1; flex-direction: column; }
+.achat-docked [data-agent-scroll] > *, .achat-docked .achat-composer-below, .achat-docked [data-agent-composer] { width: 100%; max-width: 46rem; margin-left: auto; margin-right: auto; }
+.achat-docked [data-agent-composer-wrap] { max-width: none; }
+.note-chat-slot { display: flex; align-items: center; flex-shrink: 0; margin-inline-start: auto; }
+/* A web tab (desktop app): a bar with back, forward, reload and the address, then the page. The page is a <webview>
+   in .web-layer, set over .note-web-box every frame (lib/web-tabs.tsx). */
+.note-web-bar { display: flex; flex-shrink: 0; align-items: center; gap: 2px; height: 38px; padding: 0 8px; border-bottom: 1px solid var(--border); }
+.note-web-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 9999px; color: var(--muted-foreground); transition: background-color 120ms, color 120ms; }
+.note-web-btn:hover:not(:disabled) { background: var(--accent); color: var(--foreground); }
+.note-web-btn:disabled { opacity: 0.35; }
+.note-web-address { flex: 1; min-width: 0; height: 28px; margin: 0 4px; padding: 0 14px; border-radius: 9999px; font-size: 13px; color: var(--foreground); background: color-mix(in oklab, var(--muted) 70%, transparent); border: 1px solid transparent; outline: none; text-overflow: ellipsis; }
+.note-web-address:focus { border-color: var(--border); background: var(--background); }
+.note-web-address::placeholder { color: var(--muted-foreground); }
+.note-web-box { position: relative; flex: 1; min-height: 0; }
+.note-web-box.is-blank { display: flex; align-items: center; justify-content: center; }
+.note-web-hint { font-size: 13px; color: var(--muted-foreground); }
+.web-layer { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+.web-layer > webview { position: fixed; pointer-events: auto; background: var(--background); }
+.web-layer.is-passing > webview { pointer-events: none; }
+.web-tab-favicon { width: 15px; height: 15px; border-radius: 3px; object-fit: contain; }
+.note-canvas-board { position: relative; width: 100%; height: 100%; min-height: 0; }
+.note-canvas-full { flex: 1; }
+.note-canvas-loading, .note-canvas-empty { display: flex; height: 100%; min-height: 120px; align-items: center; justify-content: center; font-size: 13.5px; color: var(--muted-foreground); }
+.note-canvas-rest { display: block; width: 100%; cursor: pointer; padding: 0; overflow: hidden; background: transparent; }
+.note-canvas-rest:hover { background: color-mix(in oklab, var(--foreground) 3%, transparent); }
+/* In a narrow pane the messages and the box get more room from the edges; a wide pane centres them anyway. */
+.achat-docked { container-type: inline-size; }
+@container (min-width: 440px) { .achat-docked [data-agent-scroll], .achat-docked [data-agent-composer-wrap] { padding-left: 2.25rem; padding-right: 2.25rem; } }
+.note-canvas-svg { display: flex; height: 100%; width: 100%; align-items: center; justify-content: center; padding: 10px; }
+.note-canvas-svg svg { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+.note-canvas.is-editing { outline: 2px solid color-mix(in oklab, var(--highlight) 55%, transparent); outline-offset: 2px; }
+.note-canvas-live { font-weight: 500; font-size: 12px; color: var(--muted-foreground); }
+.note-canvas-pick { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+.note-canvas-pick-row { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 14px; text-align: left; color: var(--foreground); }
+.note-canvas-pick-row:hover { background: var(--accent); }
+.note-canvas-pick-row.is-new { font-weight: 600; }
+/* Excalidraw dressed as Etude: the theme's surfaces, borders and font, raised islands like Etude's buttons,
+   the current tool on the accent (not Excalidraw's purple) and the board on the page's own background.
+   The doubled classes beat Excalidraw's own .excalidraw / .theme--dark rules, which load after ours. */
+.note-canvas-board .excalidraw.excalidraw, .note-canvas-board .excalidraw.theme--dark.theme--dark {
+  --ui-font: var(--font-sans, Inter, system-ui, sans-serif);
+  --color-primary: var(--primary); --color-primary-darker: color-mix(in oklab, var(--primary) 86%, black); --color-primary-darkest: color-mix(in oklab, var(--primary) 72%, black); --color-primary-hover: color-mix(in oklab, var(--primary) 90%, black);
+  --color-primary-light: var(--accent); --color-primary-light-darker: color-mix(in oklab, var(--foreground) 14%, var(--accent));
+  --color-brand-hover: var(--primary); --color-brand-active: var(--primary);
+  --color-surface-lowest: var(--background); --color-surface-low: var(--card); --color-surface-mid: var(--muted); --color-surface-high: var(--accent);
+  --color-surface-primary-container: var(--accent); --color-on-primary-container: var(--foreground); --color-on-surface: var(--foreground); --text-primary-color: var(--foreground);
+  --island-bg-color: var(--card); --popup-bg-color: var(--popover, var(--card)); --sidebar-bg-color: var(--card); --sidebar-border-color: var(--border); --default-border-color: var(--border);
+  --input-bg-color: var(--background); --input-border-color: var(--border); --input-hover-bg-color: var(--accent);
+  --button-hover-bg: var(--accent); --button-active-bg: var(--accent); --button-active-border: var(--border);
+  --color-selection: var(--highlight); --icon-fill-color: var(--foreground);
+  --shadow-island: var(--et-glass-shadow); --border-radius-md: 12px; --border-radius-lg: 18px;
+  --default-bg-color: var(--background);
+  font-family: var(--font-sans, Inter, system-ui, sans-serif);
+}
+.note-canvas-board .excalidraw .Island { border: 1px solid var(--et-glass-border); background: var(--et-glass-bg-strong); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(14px) saturate(145%); -webkit-backdrop-filter: blur(14px) saturate(145%); border-radius: 18px; }
+.note-canvas-board .excalidraw .ToolIcon__icon { border-radius: 8px; color: var(--muted-foreground); }
+.note-canvas-board .excalidraw .ToolIcon__icon svg { color: inherit; }
+.note-canvas-board .excalidraw .ToolIcon:hover .ToolIcon__icon { color: var(--foreground); }
+.note-canvas-board .excalidraw .ToolIcon_type_radio:checked + .ToolIcon__icon, .note-canvas-board .excalidraw .ToolIcon_type_checkbox:checked + .ToolIcon__icon { background: var(--accent); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--border); }
+.note-canvas-board .excalidraw .ToolIcon__keybinding { color: var(--muted-foreground); font-family: var(--font-sans, Inter, sans-serif); }
+.note-canvas-board .excalidraw .HintViewer { color: var(--muted-foreground); font-size: 12px; }
+.note-canvas-board .excalidraw .dropdown-menu-container, .note-canvas-board .excalidraw .popover, .note-canvas-board .excalidraw .picker { border: 1px solid var(--border); box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.35); border-radius: 12px; }
+.note-canvas-board .excalidraw .dropdown-menu-item { border-radius: 8px; color: var(--foreground); }
+.note-canvas-board .excalidraw .dropdown-menu-item:hover { background: var(--accent); }
+.note-canvas-board .excalidraw .welcome-screen-decor, .note-canvas-board .excalidraw .welcome-screen-center__logo { display: none; }
+/* The board sits on the page: its own background is see-through (new canvases have none) and the page shows. */
+.note-canvas-board, .note-canvas-board .excalidraw-container { background: var(--background); }
+.note-canvas.is-embedded .note-canvas-board, .note-cards.note-canvas .note-canvas-board, .note-cards.note-canvas .note-canvas-board .excalidraw-container { background: var(--card); }
+.note-canvas.is-embedded .excalidraw .App-menu_top { padding-top: 6px; }
+/* Excalidraw's style panel (stroke, background, width, layers…) waits behind a small swatch button beside the ☰
+   menu instead of covering the drawing: it opens on a click or S/G and folds away when you touch the canvas.
+   The button only exists while Excalidraw has a panel to show (something selected or a drawing tool on). */
+.note-canvas-board:not(.exc-styles-open):not(.exc-styles-closing) .excalidraw .App-menu__left { display: none !important; }
+.note-canvas-board.exc-styles-open .excalidraw .App-menu__left { animation: exc-styles-in var(--et-dur-pop-in) var(--et-liquid-spring) backwards; }
+.note-canvas-board.exc-styles-closing .excalidraw .App-menu__left { animation: exc-styles-out var(--et-dur-pop-out) var(--et-liquid-exit) forwards; pointer-events: none; }
+@keyframes exc-styles-in { from { opacity: 0; transform: translate3d(0, -6px, 0) scale3d(0.97, 0.97, 1); } to { opacity: 1; transform: none; } }
+@keyframes exc-styles-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0) scale3d(1, 1, 1); }
+  30% { opacity: 0.94; animation-timing-function: var(--et-exit-fade); }
+  100% { opacity: 0; transform: translate3d(0, -6px, 0) scale3d(0.97, 0.97, 1); }
+}
+.note-canvas-board.exc-style-below .excalidraw .App-menu__left { margin-top: 28px; max-height: calc(var(--exc-board-h, 600px) - 194px) !important; }
+.exc-style-btn { position: absolute; z-index: 5; display: none; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 999px; background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(14px) saturate(145%); -webkit-backdrop-filter: blur(14px) saturate(145%); cursor: pointer; transition: background 140ms, transform 200ms var(--et-spring); }
+.note-canvas-board:has(.App-menu__left) > .exc-style-btn { display: flex; }
+.note-canvas-board.exc-style-below:has(.dropdown-menu) > .exc-style-btn { display: none; }
+.exc-style-btn:hover, .exc-style-btn.is-open { background: var(--accent); }
+.exc-style-btn:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.exc-style-swatch { position: relative; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 25%, transparent); }
+.exc-style-swatch.is-clear { background: repeating-conic-gradient(color-mix(in oklab, var(--foreground) 20%, transparent) 0 25%, transparent 0 50%) 50% / 6px 6px; }
+.exc-style-swatch > i { position: absolute; inset: 0; border-radius: 50%; border: 3.5px solid; }
+@media (prefers-reduced-motion: reduce) { .note-canvas-board.exc-styles-open .excalidraw .App-menu__left, .note-canvas-board.exc-styles-closing .excalidraw .App-menu__left { animation: none; } }
+/* While you draw in a page the board takes the side edges (Excalidraw's tools sit there); height still resizes. */
+.note-canvas.is-editing > .note-rs-l, .note-canvas.is-editing > .note-rs-r { display: none; }
+.note-canvas { margin-top: 1.1em; }
+/* Phone: the board ends above the tab bar, so Excalidraw's bottom bar (menu, undo) stays reachable. */
+/* (2.75rem: the "‹ Notes" back button above it.) */
+[data-device="phone"] .note-canvas-page { height: calc(100dvh - var(--tabbar-h, 0px) - 2.75rem - 0.75rem); }
+.ng-range { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; }
+.ng-range::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, var(--primary) var(--ng-fill, 0%), color-mix(in oklab, var(--foreground) 14%, transparent) var(--ng-fill, 0%)); }
+.ng-range::-moz-range-track { height: 4px; border-radius: 99px; background: color-mix(in oklab, var(--foreground) 14%, transparent); }
+.ng-range::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--primary); }
+.ng-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 99px; background: var(--primary); box-shadow: 0 0 0 3px var(--background); }
+.ng-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 99px; background: var(--primary); box-shadow: 0 0 0 3px var(--background); }
+.ng-range:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 99px; }
+.ng-panel { animation: ng-panel-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.ng-panel[data-closing],
+.ng-panel[data-state="closed"] {
+  animation: ng-panel-out var(--et-dur-pop-out) var(--et-liquid-exit) forwards;
+  pointer-events: none;
+}
+@keyframes ng-panel-in { from { opacity: 0; transform: translateX(10px); } }
+@keyframes ng-panel-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  32% { opacity: 0.94; animation-timing-function: var(--et-exit-fade); }
+  100% { opacity: 0; transform: translate3d(12px, 0, 0); }
+}
+@media (pointer: coarse) { .ng-range { height: 28px; } .ng-range::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8px; } .ng-range::-moz-range-thumb { width: 20px; height: 20px; } }
+@media (max-width: 639px) {
+  .ng-panel { animation-name: ng-sheet-in; }
+  .ng-panel[data-closing],
+  .ng-panel[data-state="closed"] {
+    animation-name: ng-sheet-out;
+    animation-duration: var(--et-dur-drawer-out);
+    animation-timing-function: var(--et-exit-drawer);
+  }
+}
+@keyframes ng-sheet-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes ng-sheet-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  45% { opacity: 0.96; animation-timing-function: var(--et-exit-fade); }
+  100% { opacity: 0; transform: translate3d(0, 16px, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .ng-panel { animation: none; } }
+
+/* An embedded canvas while drawing: the board owns every pointer (no page text selection, no block drag), and Full screen lifts it over the app. */
+.note-canvas.is-editing .note-cards-frame { user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: contain; }
+.note-cards.note-canvas.is-full { position: fixed; inset: 12px; z-index: 80; width: auto !important; margin: 0; display: flex; flex-direction: column; box-shadow: var(--et-glass-shadow-lg); }
+.note-cards.note-canvas.is-full > .note-cards-frame { flex: 1; height: auto; }
+.note-canvas.is-full > .note-rs { display: none; }
+
+/* No Library and no ? help: Etude has neither, and they crowded the board. */
+.note-canvas-board .excalidraw .default-sidebar-trigger, .note-canvas-board .excalidraw .sidebar-trigger, .note-canvas-board .excalidraw .help-icon, .note-canvas-board .excalidraw .layer-ui__wrapper__footer-right .help-icon { display: none !important; }
+/* The compact (narrow board) bottom bar: a full-width strip becomes a small raised pill in the bottom-left
+   corner holding the menu, undo and redo, the same shape as the zoom pill on the wide board. */
+.note-canvas-board .excalidraw .App-bottom-bar { left: 10px; right: auto; bottom: 10px; width: auto; padding: 0; }
+.note-canvas-board .excalidraw .App-bottom-bar > .Island { width: auto; padding: 4px; border-radius: 999px; background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); }
+.note-canvas-board .excalidraw .App-bottom-bar .App-toolbar { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.note-canvas-board .excalidraw .App-bottom-bar .App-toolbar-content { gap: 2px; padding: 0; justify-content: flex-start; }
+.note-canvas-board .excalidraw .App-bottom-bar .App-toolbar-content > * { margin: 0; }
+.note-canvas-board .excalidraw .App-bottom-bar .ToolIcon__icon, .note-canvas-board .excalidraw .App-bottom-bar button { width: 32px; height: 32px; min-width: 32px; border-radius: 9px; background: transparent; box-shadow: none; border: 0; }
+.note-canvas-board .excalidraw .App-bottom-bar .ToolIcon__icon:hover, .note-canvas-board .excalidraw .App-bottom-bar button:hover { background: var(--accent); }
+.note-canvas-board .excalidraw .App-bottom-bar .undo-redo-buttons { gap: 2px; padding-left: 2px; margin-left: 2px; border-left: 1px solid var(--border); }
+.note-canvas-board .excalidraw .App-bottom-bar svg { width: 16px; height: 16px; }
+
+/* An embedded canvas is just the board, like any other block: no header. Two small buttons float in its corner
+   on hover (full screen, open); it moves with the ⋮⋮ grip and goes away with the block menu or Backspace. */
+.note-cards.note-canvas { position: relative; }
+.note-canvas-acts { position: absolute; top: 8px; right: 8px; z-index: 6; display: flex; gap: 4px; opacity: 0; transition: opacity 120ms; pointer-events: none; }
+.note-canvas:hover > .note-canvas-acts, .note-canvas.is-full > .note-canvas-acts, .note-canvas-acts:focus-within { opacity: 1; pointer-events: auto; }
+.note-canvas-act { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: var(--et-glass-bg-strong); color: var(--muted-foreground); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); }
+.note-canvas:hover > .note-canvas-acts .note-canvas-act, .note-canvas.is-full > .note-canvas-acts .note-canvas-act, .note-canvas-acts:focus-within .note-canvas-act { backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); }
+@media (hover: none) { .note-canvas-acts { opacity: 1; pointer-events: auto; } .note-canvas-act { backdrop-filter: blur(12px) saturate(140%); -webkit-backdrop-filter: blur(12px) saturate(140%); } }
+.note-canvas-act:hover { color: var(--foreground); background: var(--accent); }
+/* While drawing, Excalidraw's own top-right corner is empty (Library is gone), so the buttons sit there. */
+.note-canvas.is-editing > .note-canvas-acts { top: 10px; right: 10px; }
+.note-canvas > .note-cards-frame { border-radius: inherit; overflow: hidden; }
+
+/* With two or more tabs the top bar is a solid band and the cover starts under it, so the tabs never sit on the picture. */
+.note-page.has-tabs:has(.note-cover) .note-topbar { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.note-page.has-tabs:has(.note-cover) .note-topbar > * { background: none; background-image: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; backdrop-filter: none; -webkit-backdrop-filter: none; color: inherit; text-shadow: none; }
+.note-page.has-tabs:has(.note-cover) .note-topbar > * button, .note-page.has-tabs:has(.note-cover) .note-topbar > * svg, .note-page.has-tabs:has(.note-cover) .note-topbar > nav span { color: inherit; }
+.note-page.has-tabs:has(.note-cover) .note-topbar > .note-tab-plus,
+.note-page.has-tabs:has(.note-cover) .note-topbar > .note-drawer-btn,
+.note-page.has-tabs:has(.note-cover) .note-topbar .note-nav-btn { border-radius: 9999px; color: var(--muted-foreground); opacity: 0.78; }
+.note-page.has-tabs:has(.note-cover) .note-topbar:hover :is(.note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled),
+.note-page.has-tabs:has(.note-cover) .note-topbar :is(.note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled):is(:hover, :focus-visible) { opacity: 1; }
+.note-page.has-tabs:has(.note-cover) .note-topbar :is(.note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled):hover { background: var(--sidebar-accent); color: var(--foreground); }
+.note-page.has-tabs:has(.note-cover) .note-topbar .note-nav-btn:disabled { opacity: 0.32; }
+.note-page.has-tabs:has(.note-cover) .note-topbar .note-save { opacity: 0.6; color: var(--muted-foreground); }
+.note-page.has-tabs .note-cover { margin-top: 0; }
+
+/* A canvas looks like the page it's on: no line under the top bar, no card fill or frame around an embedded
+   board, the page's own background behind the drawing. A thin outline shows only on hover and while drawing. */
+.note-canvas-board, .note-canvas-board .excalidraw-container, .note-cards.note-canvas .note-canvas-board, .note-cards.note-canvas .note-canvas-board .excalidraw-container { background: var(--background) !important; }
+.note-cards.note-canvas { background: var(--background); border-color: transparent; transition: border-color 120ms; }
+.note-cards.note-canvas:hover, .note-cards.note-canvas.is-editing { border-color: var(--border); }
+.note-cards.note-canvas.is-on, .note-canvas.is-editing { outline: none; }
+.note-canvas-rest, .note-canvas-rest:hover { background: transparent; }
+.note-canvas-page .note-topbar { border-bottom: 0; box-shadow: none; }
+/* Notes: runnable code blocks */
+.note-code-run { position: absolute; top: 6px; right: 8px; z-index: 5; }
+.note-run-btn { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 7px; font: 600 12px var(--font-sans); color: var(--muted-foreground); background: color-mix(in oklab, var(--foreground) 6%, transparent); transition: background 120ms, color 120ms; }
+.note-run-btn:hover:not(:disabled) { background: var(--primary); color: var(--primary-foreground); }
+.note-run-btn:disabled { opacity: .45; }
+.note-run-btn.is-stop { color: var(--danger); }
+.note-run-btn.is-stop:hover { background: color-mix(in oklab, var(--danger) 16%, transparent); color: var(--danger); }
+.note-code.is-runnable pre { border-bottom-left-radius: 10px; border-bottom-right-radius: 10px; }
+.note-run-out { margin-top: 6px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--card); animation: note-run-in 160ms ease-out; }
+.note-run-out[data-closing],
+.note-run-out[data-state="closed"] {
+  animation: note-run-out var(--et-dur-pop-out) var(--et-liquid-exit) forwards;
+  pointer-events: none;
+}
+.note-run-out.is-error { border-color: color-mix(in oklab, var(--danger) 40%, var(--border)); }
+@keyframes note-run-in { from { opacity: 0; transform: translateY(-3px); } }
+@keyframes note-run-out {
+  0% { opacity: 1; transform: translate3d(0, 0, 0); }
+  30% { opacity: 0.92; animation-timing-function: var(--et-exit-fade); }
+  100% { opacity: 0; transform: translate3d(0, -4px, 0); }
+}
+.note-run-head { display: flex; align-items: center; justify-content: space-between; height: 30px; padding: 0 6px 0 12px; font: 500 12px var(--font-sans); color: var(--muted-foreground); border-bottom: 1px solid var(--border); }
+.note-run-out:not(:has(.note-run-body)):not(:has(.note-run-none)) .note-run-head { border-bottom: 0; }
+.note-run-clear { height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+.note-run-clear:hover { background: var(--accent); color: var(--foreground); }
+.note-run-body { max-height: 420px; overflow: auto; padding: 8px 12px 10px; }
+.note-run-text { margin: 0; font-family: var(--font-mono); font-size: 0.82em; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: var(--foreground); }
+.note-run-text.is-err { color: var(--danger); white-space: pre; overflow-x: auto; }
+.note-run-text.is-result { color: var(--muted-foreground); }
+.note-run-text.is-result::before { content: "→ "; opacity: .7; }
+.note-run-text + .note-run-text { margin-top: 4px; }
+.note-run-img { display: block; max-width: 100%; margin: 6px 0; border-radius: 8px; background: #fff; }
+.note-run-none { padding: 6px 12px 8px; font-size: 12px; color: var(--muted-foreground); font-style: italic; }
+@media (prefers-reduced-motion: reduce) { .note-run-out { animation: none; } }
+/* Notes: embeds (HTML / mini-game, video, PDF) */
+.note-embed { position: relative; margin: 0.9em auto; border: 1px solid var(--et-tile-border); border-radius: 18px; overflow: hidden; background: var(--et-tile-bg); }
+.ProseMirror-focused .note-embed.is-on { outline: 2px solid color-mix(in oklab, var(--highlight) 60%, transparent); outline-offset: 2px; }
+.note-embed:hover > .note-rs, .note-embed.is-resizing > .note-rs { opacity: 1; }
+.note-embed.is-resizing iframe, .note-embed.is-resizing video { pointer-events: none; }
+.note-embed-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 38px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.note-embed-frame { display: block; width: 100%; border: 0; background: transparent; }
+.note-embed-code { border-bottom: 1px solid var(--border); }
+.note-embed-code .cm-editor { max-height: 360px; }
+.note-embed-code .cm-scroller { font-size: 13px; }
+.note-video { display: block; width: 100%; max-height: 70vh; background: #000; }
+.note-yt { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+.note-yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.note-embed-empty { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.note-embed-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 120px; border: 1.5px dashed var(--border); border-radius: 10px; color: var(--muted-foreground); font-size: 13px; cursor: pointer; transition: border-color 120ms, background 120ms; }
+.note-embed-drop:hover, .note-embed-drop.is-over { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 6%, transparent); color: var(--foreground); }
+.note-pdf { position: relative; overflow: auto; background: color-mix(in oklab, var(--foreground) 5%, var(--background)); }
+.note-pdf-page { position: relative; margin: 12px auto; box-shadow: 0 1px 3px rgb(0 0 0 / .18); background: #fff; }
+.note-pdf-page canvas { display: block; }
+.note-pdf-bar { display: flex; align-items: center; gap: 4px; font-weight: 500; }
+.note-pdf .textLayer { position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; transform-origin: 0 0; z-index: 1; }
+.note-pdf .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.note-pdf .textLayer { --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.note-pdf .textLayer > :not(.markedContent), .note-pdf .textLayer .markedContent span:not(.markedContent) { z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.note-pdf .textLayer .markedContent { display: contents; }
+.note-pdf .textLayer ::selection { background: color-mix(in oklab, #3b82f6 35%, transparent); }
+.note-pdf .textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+
+/* A PDF note: the document fills the page. Page count and zoom sit in the top bar; ☰ opens a panel on the
+   left with the PDF's chapters and sections (its bookmarks) or its pages as pictures. */
+.note-pdf-doc { position: relative; display: flex; min-height: 0; }
+.note-pdf-full { flex: 1; min-width: 0; min-height: 0; outline: none; padding: 12px 0 48px; }
+.note-pdf-full .note-pdf-page { margin: 16px auto; border-radius: 2px; }
+.note-pdf-ctl { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted-foreground); }
+.note-pdf-ctl .note-cards-btn.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.note-pdf-ctl-n { padding: 0 6px 0 4px; white-space: nowrap; }
+.note-pdf-pill-sep { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
+.note-pdf-pill { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); padding: 5px 8px; border-radius: 999px; background: var(--et-glass-bg-strong); border: 1px solid var(--et-glass-border); box-shadow: var(--et-glass-shadow); backdrop-filter: blur(16px) saturate(145%); -webkit-backdrop-filter: blur(16px) saturate(145%); z-index: 2; }
+.note-pdf-note .note-topbar { border-bottom: 0; box-shadow: none; }
+.note-pdf-side { width: 0; flex-shrink: 0; overflow: hidden auto; border-right: 1px solid transparent; transition: none; scrollbar-width: none; }
+.note-pdf-doc.has-panel .note-pdf-side { width: 264px; border-right-color: var(--border); }
+.note-pdf-side > * { width: 264px; opacity: 0; transform: translate3d(-12px, 0, 0); transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease; }
+.note-pdf-doc.has-panel .note-pdf-side > * { opacity: 1; transform: none; }
+.note-pdf-side-tabs { position: sticky; top: 0; z-index: 1; display: flex; gap: 2px; padding: 8px 10px; background: var(--background); }
+.note-pdf-side-tabs button { flex: 1; height: 28px; border-radius: 8px; font-size: 12.5px; font-weight: 550; color: var(--muted-foreground); }
+.note-pdf-side-tabs button:hover { color: var(--foreground); }
+.note-pdf-side-tabs button.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 8%, transparent); }
+.note-pdf-toc { padding: 2px 8px 24px; }
+.note-pdf-toc-row { display: flex; align-items: flex-start; min-height: 30px; border-radius: 8px; }
+.note-pdf-toc-row .note-pdf-toc-fold { margin-top: 4px; }
+.note-pdf-toc-t > .truncate { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.note-pdf-toc-row:hover { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.note-pdf-toc-fold { display: grid; place-items: center; width: 18px; height: 22px; flex-shrink: 0; color: var(--muted-foreground); }
+.note-pdf-toc-t { display: flex; align-items: baseline; gap: 12px; flex: 1; min-width: 0; padding: 5px 6px 5px 2px; text-align: left; font-size: 13px; color: var(--muted-foreground); line-height: 1.3; }
+.note-pdf-toc-t:hover, .note-pdf-toc-row.is-on .note-pdf-toc-t { color: var(--foreground); }
+.note-pdf-toc-row.is-on .note-pdf-toc-t { font-weight: 600; }
+.note-pdf-toc-p { margin-left: auto; flex-shrink: 0; font-size: 11.5px; opacity: .7; }
+.note-pdf-thumbs { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0 24px; }
+.note-pdf-thumb { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; }
+.note-pdf-thumb:hover { background: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.note-pdf-thumb-img { display: block; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .2); border-radius: 2px; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .15s; }
+.note-pdf-thumb-img canvas { display: block; width: 100%; height: 100%; }
+.note-pdf-thumb.is-on .note-pdf-thumb-img { outline-color: var(--primary); }
+.note-pdf-thumb-n { font-size: 12px; color: var(--muted-foreground); }
+.note-pdf-thumb.is-on .note-pdf-thumb-n { color: var(--foreground); font-weight: 600; }
+@media (max-width: 767px) {
+  .note-pdf-side { position: absolute; inset: 0 auto 0 0; z-index: 3; width: min(272px, 82vw); background: var(--background); box-shadow: 1px 0 0 var(--et-hairline), 4px 0 12px -2px rgb(0 0 0 / 0.16), 10px 0 20px -8px rgb(0 0 0 / 0.14); transform: translate3d(-100%, 0, 0); pointer-events: none; transition: transform .32s cubic-bezier(.32,.72,0,1), opacity .2s; }
+  .note-pdf-doc.has-panel .note-pdf-side { width: min(272px, 82vw); transform: translate3d(0, 0, 0); pointer-events: auto; }
+  .note-pdf-side > * { width: min(272px, 82vw); }
+  .note-pdf-toc, .note-pdf-thumbs { padding-bottom: calc(var(--tabbar-h, 0px) + 96px); }
+  .note-pdf-doc::after { content: ""; position: absolute; inset: 0; z-index: 2; background: rgb(0 0 0 / .45); opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .note-pdf-doc.has-panel::after { opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .note-pdf-side, .note-pdf-side > * { transition: none; transform: none; } }
+/* Notes: a code or text file (main.py, report.tex). The editor fills the page; the status line sits under it. */
+.note-file-page .note-file-name { font-family: var(--font-mono); font-size: 13.5px; font-weight: 550; }
+.note-file-editor { flex: 1; min-height: 0; overflow: hidden; }
+.note-file-editor .cm-editor { height: 100%; }
+/* Everything on the left: the corner Minimi sits over the right end. */
+.note-file-status { flex-shrink: 0; display: flex; align-items: center; gap: 16px; height: 30px; padding: 0 20px 0 18px; color: var(--muted-foreground); font-size: 12px; }
+.note-vim-mode { display: inline-flex; align-items: center; height: 19px; padding: 0 7px; border-radius: 5px; font-family: var(--font-mono); font-size: 11px; font-weight: 650; letter-spacing: 0.04em; color: var(--foreground); background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+.note-vim-mode.is-insert { color: var(--primary-foreground); background: var(--primary); }
+.note-vim-mode.is-visual, .note-vim-mode.is-replace { color: var(--background); background: var(--warning); }
+/* Vim's mode line and : prompt, as one quiet bar at the bottom of the editor. */
+.note-file-editor .cm-panels-bottom { border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent); background: var(--background); }
+.note-file-editor .cm-vim-panel { padding: 3px 14px; font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); min-height: 1.6em; }
+.note-file-editor .cm-vim-panel input { color: var(--foreground); font-family: var(--font-mono); }
+/* Search (Ctrl/⌘+F), restyled from CodeMirror's panel. */
+.note-file-editor .cm-panels-top { border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent); background: var(--background); }
+.note-file-editor .cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; font-size: 12.5px; }
+.note-file-editor .cm-search br { display: none; }
+.note-file-editor .cm-search .cm-textfield { height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9999px; background: var(--card); color: var(--foreground); font-size: 12.5px; outline: none; }
+.note-file-editor .cm-search .cm-textfield:focus { border-color: color-mix(in oklab, var(--primary) 60%, var(--border)); }
+.note-file-editor .cm-search .cm-button { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--card); background-image: none; color: var(--foreground); font-size: 12px; }
+.note-file-editor .cm-search .cm-button:hover { background: var(--accent); }
+.note-file-editor .cm-search label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); }
+.note-file-editor .cm-search { position: relative; padding-right: 44px; }
+.note-file-editor .cm-search label { font-size: 12.5px; }
+.note-file-editor .cm-search input[name=replace] { margin-left: 10px; }
+.note-file-editor .cm-search button[name=close] { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 7px; color: var(--muted-foreground); background: none; border: none; font-size: 18px; line-height: 1; cursor: pointer; }
+.note-file-editor .cm-search button[name=close]:hover { background: var(--accent); color: var(--foreground); }
+[data-device="phone"] {
+  /* The file's name is the file: phones keep it in the top bar (pages hide their path there). */
+  & .note-file-page .note-topbar > nav { display: flex; }
+  & .note-file-page .note-file-name { max-width: none; }
+  & .note-file-status { padding: 0 14px; gap: 12px; padding-bottom: env(safe-area-inset-bottom); height: calc(28px + env(safe-area-inset-bottom)); }
+}
+.note-newfile-input { height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--foreground); font-family: var(--font-mono); font-size: 14px; outline: none; }
+.note-newfile-input:focus { border-color: color-mix(in oklab, var(--primary) 65%, var(--border)); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent); }
+
+/* Notes list: names only by default (Obsidian), with a quiet tag for PDFs, canvases and files. */
+.note-row-tag { flex-shrink: 0; margin-left: 6px; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em; line-height: 14px; color: var(--muted-foreground); background: color-mix(in oklab, var(--muted-foreground) 14%, transparent); }
+.note-row:hover .note-row-tag, .note-row:focus-within .note-row-tag { display: none; }
+/* A run of selected rows reads as one block: one fill, square where two selected rows meet, no gap between them. */
+.note-row.is-sel, .note-row.is-sel:hover, .note-row.is-sel.is-on { background: color-mix(in oklab, var(--primary) 16%, transparent); color: var(--foreground); }
+.note-row.is-sel:has(+ .note-row.is-sel) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 0; }
+.note-row.is-sel + .note-row.is-sel { border-top-left-radius: 0; border-top-right-radius: 0; margin-top: 0; }
+/* The top bar with the tabs takes the page's own colour, so tabs and page read as one surface (Obsidian).
+   Over a cover with a single tab it stays see-through, as before. */
+[data-device="desktop"] {
+  & .note-topbar, & .note-page.has-tabs:has(.note-cover) .note-topbar { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  & .note-page:not(.has-tabs):has(.note-cover) .note-topbar { background: transparent; }
+}

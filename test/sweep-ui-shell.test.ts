@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
@@ -35,12 +36,20 @@ const common = {
     h("div", { className: containerClassName }, h("input", { ...props, type: "search" })),
 };
 
+const web = fileURLToPath(new URL("../web/src/", import.meta.url));
+// Parts split out of a screen or the API client run for real; everything else is mocked.
+const PARTS = /(?:^|\/)(?:lib\/api\/|components\/sidebar\/|pages\/(?:settings|market|browse)\/|lib\/market-helpers(?:\.ts)?$)/;
+
 async function load(file: string, mocks: Record<string, unknown> = {}, expose = "") {
+  const input = path.join(web, file);
+  const inWeb = (id: string, importer: string) =>
+    path.relative(web, id.startsWith("@/") ? path.join(web, id.slice(2)) : path.resolve(path.dirname(importer), id)).replaceAll("\\", "/");
   const bundle = await rolldown({
-    input: fileURLToPath(new URL(`../web/src/${file}`, import.meta.url)),
-    external: (_, importer) => !!importer,
+    input,
+    resolve: { alias: { "@": web } },
+    external: (id, importer) => !!importer && !path.isAbsolute(id) && !(/^(?:@\/|\.)/.test(id) && PARTS.test(inWeb(id, importer))),
     transform: { jsx: { runtime: "automatic" } },
-    plugins: expose ? [{ name: "test-entry", transform: (code) => code + "\nexport { " + expose + " };" }] : [],
+    plugins: expose ? [{ name: "test-entry", transform: (code, id) => path.resolve(id) === input ? code + "\nexport { " + expose + " };" : null }] : [],
   });
   try {
     const { output } = await bundle.generate({ format: "cjs" });
@@ -102,11 +111,11 @@ test("useSidebar locks desktop mode to the 52px Studio Rail or hidden", async (t
   const { sidebarShortcut } = await import("../web/src/lib/shortcut-blocked.ts");
   localStorage.setItem("etude.sidebar.mode", "open");
   t.after(() => localStorage.removeItem("etude.sidebar.mode"));
-  const { useSidebar } = await load("App.tsx", {
+  const { useSidebar } = await load("app/use-sidebar-mode.ts", {
     sidebarShortcut,
     tabShortcut: () => false,
     pulseShellMotion: noop,
-  }, "useSidebar");
+  });
   const states: string[] = [];
   let setMode: ((m: "open" | "rail" | "none") => void) | null = null;
   function Probe() {
@@ -273,7 +282,7 @@ test("a delayed settings read cannot repopulate the cache after saving", async (
 });
 
 test("settings refresh applies untouched values while preserving edits made during save", async () => {
-  const { mergeSettingsDraft } = await load("pages/settings.tsx", { draftOf: structuredClone }, "mergeSettingsDraft");
+  const { mergeSettingsDraft } = await load("pages/settings/use-settings-draft.ts", { draftOf: structuredClone });
   const baseline = { newPerDay: 20, reviewsPerDay: 40 };
   assert.deepEqual(mergeSettingsDraft({ ...baseline, newPerDay: 30 }, baseline, { ...baseline, reviewsPerDay: 55 }),
     { newPerDay: 30, reviewsPerDay: 55 });
@@ -291,7 +300,7 @@ test("renamed pending types reload and discard by route without clobbering anoth
 });
 
 test("Market install receipts use the fields belonging to the installed kind", async () => {
-  const { installDescription, deckCountSegments } = await load("pages/market.tsx", {}, "installDescription, deckCountSegments");
+  const { installDescription, deckCountSegments } = await load("pages/market/model.ts", {}, "deckCountSegments");
   assert.equal(installDescription("theme", { theme: "x" }, true), "market.toast.themeOnNow");
   assert.equal(installDescription("plugin", { plugin: "x", pausedForPermissions: true }), "market.toast.pluginPaused");
   assert.equal(installDescription("course", { course: "x" }), "market.toast.courseInLibrary");
@@ -317,7 +326,7 @@ test("large and constant practice metrics draw a finite, bounded axis", async (t
 });
 
 test("drawer size leaves room for the page and follows CSS zoom", async () => {
-  const { drawerLimit, layoutWidth, canDockDrawer } = await load("components/sidebar.tsx", {}, "drawerLimit, layoutWidth, canDockDrawer");
+  const { drawerLimit, layoutWidth, canDockDrawer } = await load("components/sidebar/use-drawer-dock.ts");
   assert.equal(canDockDrawer(375, 52), false);
   assert.equal(canDockDrawer(512, 52), false);
   assert.equal(canDockDrawer(572, 52), true);

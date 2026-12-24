@@ -1,6 +1,6 @@
 import type { AgendaItem, CalendarInfo, CalendarOccurrence } from "./api";
 import type { HomeUpcomingItem } from "./home";
-import { addDaysKey, eventDaySpan, fromDayKey } from "../pages/calendar/calendar-utils.ts";
+import { addDaysKey, eventDaySpan, fromDayKey } from "./calendar-utils.ts";
 
 export type Appointment =
   | {

@@ -29,8 +29,8 @@ const bundle = await rolldown({
     },
   }],
   resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
-  external: id => ["sonner", "react", "./agent-dock", "./agent-events", "./device", "./i18n", "@/lib/i18n", "./router",
-    "./home", "./kanban-template", "./realtime", "./voice-dictation"].includes(id),
+  external: id => id === "sonner" || id === "react"
+    || /^(?:\.\.?\/|@\/lib\/)(?:agent-dock|agent-events|device|i18n|router|home|kanban-template|realtime|voice-dictation)$/.test(id),
 });
 const { output } = await bundle.generate({ format: "cjs", codeSplitting: false });
 await bundle.close();

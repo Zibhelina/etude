@@ -1,0 +1,65 @@
+/* ---------------------------------------------------------------- Library (decks, deck page, archive)
+   Streak orange is fixed (it's a celebration colour, the same in every theme); everything else
+   comes from theme tokens. */
+:root {
+  --lib-streak: #ff8a1f;
+  --lib-streak-hi: #ffc24a;
+  --lib-streak-ink: #e07a12;
+  --lib-confetti-0: #ff9a2e;
+  --lib-confetti-1: #ffc24a;
+  --lib-confetti-2: #b88cff;
+  --lib-confetti-3: var(--primary);
+  --lib-confetti-4: var(--new);
+  --lib-title: var(--font-sans);
+}
+.lib-title { font-family: var(--font-sans); font-weight: 640; letter-spacing: -0.028em; }
+.lib-panel { border-radius: 24px; background: var(--et-tile-bg); border: 1px solid var(--et-tile-border); box-shadow: none; }
+.dark .lib-panel { box-shadow: none; }
+.lib-rule { background: var(--et-hairline); }
+.lib-primary { border-radius: var(--et-r-md); background: var(--primary); color: var(--primary-foreground); box-shadow: none; transition: transform 320ms var(--et-liquid-snappy), filter 160ms; }
+.lib-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.lib-primary:active:not(:disabled) { transform: scale(0.96); box-shadow: none; }
+.lib-primary:focus-visible,
+.lib-dotted:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lib-dotted { border-radius: 20px; color: var(--foreground); border: 1.5px dashed color-mix(in oklab, var(--foreground) 18%, transparent); transition: background-color 140ms, border-color 140ms; }
+.lib-dotted:hover { background: color-mix(in oklab, var(--foreground) 5%, transparent); border-color: color-mix(in oklab, var(--foreground) 28%, transparent); }
+/* Secondary page action: clean flat matte pill button. */
+.lib-raised { border-radius: var(--et-r-control); background: var(--et-tile-bg); color: var(--foreground); border: 1px solid var(--et-tile-border); box-shadow: none; transition: transform 280ms var(--et-liquid-snappy), background-color 150ms, border-color 150ms; }
+.lib-raised:hover { background: color-mix(in oklab, var(--foreground) 7%, var(--et-tile-bg)); border-color: color-mix(in oklab, var(--foreground) 16%, transparent); }
+.lib-raised:active { transform: scale(0.96); box-shadow: none; }
+.lib-raised svg { color: var(--muted-foreground); }
+.lib-raised:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.lib-day { background: color-mix(in oklab, var(--foreground) 6%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 14%, transparent); }
+.lib-day.on { background: var(--lib-confetti-0); color: #fff; box-shadow: none; animation: lib-pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.lib-day.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--lib-confetti-0); }
+.lib-celebrate .lib-day.today { box-shadow: 0 0 0 3px var(--background), 0 0 0 5px var(--lib-confetti-0); }
+.lib-play { background: color-mix(in oklab, var(--foreground) 5.5%, transparent); color: var(--foreground); transition: background-color 160ms, color 160ms, transform 280ms var(--et-liquid-snappy); }
+.lib-row:hover .lib-play { background: color-mix(in oklab, var(--foreground) 9%, transparent); }
+.lib-play:hover { background: var(--primary) !important; color: var(--primary-foreground); transform: scale(1.06); }
+.lib-play:active { transform: scale(0.94); }
+.lib-play.dim { color: var(--muted-foreground); }
+.lib-play.dim:hover { background: color-mix(in oklab, var(--foreground) 12%, transparent) !important; color: var(--foreground); }
+.lib-row .lib-grip { opacity: 0; transition: opacity 0.12s; }
+.lib-row:hover .lib-grip, .lib-row:focus-within .lib-grip, .lib-coarse .lib-grip { opacity: 1; }
+.lib-art img { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.12)); }
+.lib-pop { animation: lib-pop 0.5s 0.2s cubic-bezier(0.3, 1.6, 0.5, 1) backwards; }
+.lib-cheer { transform-origin: 50% 100%; animation: lib-jump 1.4s cubic-bezier(0.3, 0.7, 0.3, 1) 3; }
+.lib-celebrate { animation: score-fade 0.25s; }
+.lib-celebrate[data-closing],
+.lib-celebrate[data-state="closed"] {
+  animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards;
+  pointer-events: none;
+}
+.lib-confetti { position: absolute; top: -12px; width: 8px; height: 13px; border-radius: 2px; opacity: 0; animation: lib-confetti 2.6s cubic-bezier(0.2, 0.6, 0.4, 1) forwards; }
+.lib-burst { position: absolute; left: 64%; top: 12%; }
+.lib-burst i { position: absolute; width: 4px; height: 10px; border-radius: 2px; background: var(--lib-streak-hi); opacity: 0; animation: lib-spark 1.4s ease-out 3; }
+@keyframes lib-pop { from { transform: scale(0.4); opacity: 0; } }
+@keyframes lib-jump { 0%, 100% { transform: translateY(0) scale(1.04, 0.94); } 40% { transform: translateY(-26px) scale(0.97, 1.04); } 60% { transform: translateY(-20px); } }
+@keyframes lib-spark { 0%, 20% { opacity: 0; transform: rotate(var(--a)) translateY(0) scale(0.4); } 35% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-58px) scale(1); } }
+@keyframes lib-confetti { 0% { opacity: 1; transform: translateY(0) rotate(var(--r)); } 100% { opacity: 0; transform: translateY(105vh) rotate(calc(var(--r) + 540deg)); } }
+@keyframes lib-out { to { opacity: 0; transform: translateX(-12px); } }
+.lib-out { animation: lib-out 0.22s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .lib-day.on, .lib-pop, .lib-cheer, .lib-burst i, .lib-out { animation: none; }
+  .lib-confetti { display: none; }
+}

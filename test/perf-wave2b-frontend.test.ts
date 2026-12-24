@@ -101,7 +101,7 @@ test("browser boot keeps storage recovery separate and the application graph sma
   assert.ok(precache.filter((name) => /\.webp$/.test(name)).length > 70);
 });
 
-const source = (file: string) => readFileSync(new URL(`../web/src/${file}.tsx`, import.meta.url), "utf8");
+const source = (file: string, ext = "tsx") => readFileSync(new URL(`../web/src/${file}.${ext}`, import.meta.url), "utf8");
 const identity = <T>(x: T) => x;
 
 // Run the production callbacks with controlled requests and state setters.
@@ -114,8 +114,9 @@ type Row = { cardId: number; itemId: string };
 type Batch = { limit: number; offset: number; order: string; reverse: boolean };
 function browse(count: number, search: (q: string, opts: Batch) => Promise<{ total: number; rows: Row[] }>) {
   const src = source("pages/browse");
-  const constants = src.slice(src.indexOf("const PAGE"), src.indexOf("const DESKTOP_ROW"));
-  const body = src.slice(src.indexOf("type SearchRequest"), src.indexOf("// Debounce typing"));
+  const query = source("pages/browse/query", "ts"), hook = source("pages/browse/use-browse-search", "ts");
+  const constants = query.slice(query.indexOf("const PAGE"), query.indexOf("const DAY")).replaceAll("export ", "");
+  const body = hook.slice(hook.indexOf("type SearchRequest"), hook.lastIndexOf("  return {")) + src.slice(src.indexOf("const refresh = useRef"), src.indexOf("// Debounce typing"));
   const state = { rows: [] as Row[], checked: new Set(["removed", "kept"]), cursor: "removed", archived: false };
   let request: Promise<void>;
   const callbacks = evaluate(constants + body, {
@@ -216,11 +217,12 @@ test("Browse carries pending pagination into a refresh but resets a new sort to 
 
 test("table renders 5,000 selected rows in result order without scanning the selection for each row", () => {
   const src = source("editor/database/table");
+  const row = source("editor/database/table/table-row");
   const rows = Array.from({ length: 5000 }, (_, i) => ({ id: String(i) }));
   const selected = rows.map((r) => r.id).reverse();
   selected.includes = () => assert.fail("linear selection scan");
   const noop = () => null;
-  const table = evaluate(src.slice(src.indexOf("function Table()")), {
+  const table = evaluate(src.slice(src.indexOf("function Table()")) + row.slice(row.indexOf("export function SubitemAddRow")).replaceAll("export ", ""), {
     useState: () => [selected, noop], useMemo: (make: () => unknown) => make(), useRef: noop,
     useDb: () => ({ props: [{ id: "title" }], result: { rows }, view: {} }),
     dt: identity, Header: noop, AddProperty: noop, Pop: noop, Properties: noop, Ellipsis: noop,
@@ -238,14 +240,15 @@ test("table renders 5,000 selected rows in result order without scanning the sel
 });
 
 test("relation cells index each resolved document once, including self links, missing targets and replacements", () => {
-  const src = source("editor/database/cell");
+  const links = source("editor/database/cell/relation-index", "ts");
+  const src = links.slice(links.indexOf("export function rowUrl")) + source("editor/database/cell/value").replace(/^import [^;]*;$/gm, "");
   let reads = 0;
   const rows = Array.from({ length: 5000 }, (_, i) => ({ get id() { reads++; return String(i); }, title: "Row " + i }));
   const db = { rows };
   const related: Record<string, typeof db> = { other: db };
   const index = source("editor/database/index");
   const target = evaluate("", { db, related }, index.match(/target: (.*),/)![1]);
-  const value = evaluate(src.slice(src.indexOf("export function rowUrl"), src.indexOf("type FieldProps")).replaceAll("export ", ""), {
+  const value = evaluate(src.slice(0, src.indexOf("export type FieldProps")).replaceAll("export ", ""), {
     useDb: () => ({ db, note: { id: "here" }, target }), dt: identity, withBase: identity,
     isComputed: () => false, strings: identity, rowTitle: (_db: unknown, row: { title: string }) => row.title,
   }, "Value");

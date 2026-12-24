@@ -27,7 +27,7 @@ export function useVimMode(): boolean {
       loaded = true;
       api
         .settings()
-        .then((s: any) => typeof s?.vim === "boolean" && s.vim !== on && setVimMode(s.vim, { save: false }))
+        .then((s) => typeof s?.vim === "boolean" && s.vim !== on && setVimMode(s.vim, { save: false }))
         .catch(() => {});
     }
     return () => window.removeEventListener(EVENT, h);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { builtinTypeName } from "@/components/type-editor/starter";
+import { builtinTypeName } from "@/lib/builtin-types";
 import { api, type TypeSummary } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 

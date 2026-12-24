@@ -26,7 +26,8 @@ const build = await rolldown({
     },
   }],
   resolve: { alias: { "@": fileURLToPath(new URL("../web/src", import.meta.url)) } },
-  external: id => ["sonner", "react", "./agent-dock", "./agent-events", "./device", "./i18n", "./router", "./home", "./kanban-template"].includes(id),
+  external: id => id === "sonner" || id === "react"
+    || /^(?:\.\.?\/|@\/lib\/)(?:agent-dock|agent-events|device|i18n|router|home|kanban-template)$/.test(id),
 });
 const { output } = await build.generate({ format: "cjs", codeSplitting: false });
 await build.close();

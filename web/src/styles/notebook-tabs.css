@@ -1,0 +1,143 @@
+/* Notes graph view (over the app, like the deck finder). */
+.note-graph-veil { position: absolute; inset: 0; background: rgb(0 0 0 / 0.50); animation: deck-finder-fade 0.18s ease-out both; }
+.dark .note-graph-veil { background: rgb(0 0 0 / 0.62); }
+.note-graph-box { border-radius: 24px !important; background: var(--et-glass-bg-strong) !important; border: 1px solid var(--et-glass-border) !important; box-shadow: var(--et-glass-shadow-lg) !important; backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); animation: note-graph-in 340ms var(--et-liquid-spring) backwards; }
+.dark .note-graph-box { box-shadow: var(--et-glass-shadow-lg) !important; }
+.note-graph[data-closing] { pointer-events: none; }
+.note-graph[data-closing] .note-graph-veil { animation: et-scrim-out var(--et-dur-scrim-out) var(--et-exit-fade) forwards; }
+.note-graph[data-closing] .note-graph-box { animation: et-modal-out var(--et-dur-dialog-out) var(--et-liquid-exit) forwards; }
+@keyframes note-graph-in { from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.975); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .note-graph-box, .note-graph-veil { animation: none; } }
+
+/* Notes tabs (D, in the page bar): once two pages are open the tabs take the path's place in the top bar,
+   and the path moves above the title. */
+.note-tabs { display: flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: 4px; height: 48px; margin-left: -8px; overflow-x: auto; scrollbar-width: none; }
+.note-tabs::-webkit-scrollbar { display: none; }
+.note-tabs.fade-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); }
+.note-tabs.fade-l { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px); }
+.note-tabs.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); mask-image: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.12) 7px, rgb(0 0 0 / 0.45) 17px, rgb(0 0 0 / 0.82) 28px, #000 40px, #000 calc(100% - 40px), rgb(0 0 0 / 0.82) calc(100% - 28px), rgb(0 0 0 / 0.45) calc(100% - 17px), rgb(0 0 0 / 0.12) calc(100% - 7px), transparent 100%); }
+.note-tab { position: relative; display: flex; flex: 0 0 180px; width: 180px; align-items: center; gap: 7px; height: 32px; padding: 0 30px 0 10px; font-size: 13px; color: var(--muted-foreground); border-radius: 8px; cursor: default; user-select: none; }
+.note-tab:hover { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 3.5%, transparent); }
+.note-tab.is-on { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 5.5%, transparent); font-weight: 600; }
+.note-tab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.note-tab-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 16px; height: 16px; overflow: hidden; }
+.note-tab-chat-dot { width: 7px; height: 7px; border-radius: 9999px; transition: background-color 180ms ease, box-shadow 180ms ease; }
+.note-tab-chat-dot.is-warm { background: var(--primary); box-shadow: 0 0 0 2.5px color-mix(in oklab, var(--primary) 18%, transparent); }
+.note-tab-chat-dot.is-idle { background: color-mix(in oklab, var(--muted-foreground) 52%, transparent); }
+.note-tab-x { position: absolute; right: 5px; top: 5px; display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; background: transparent; border-radius: 6px; color: var(--muted-foreground); opacity: 0; transition: opacity 120ms, background 120ms; }
+.note-tab:hover .note-tab-x, .note-tab.is-on .note-tab-x, .note-tab-x:focus-visible { opacity: 1; }
+.note-tab-x:hover { background: color-mix(in oklab, var(--foreground) 10%, var(--sidebar-accent)); color: var(--foreground); }
+/* On a hovered background tab the × covers the end of the name, with a short fade so it doesn't cut a letter. */
+.note-tab.is-fresh { animation: note-tab-in 340ms var(--et-liquid-spring) backwards; }
+@keyframes note-tab-in { from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.96); } to { opacity: 1; transform: none; } }
+/* Smooth open/close animations for individual Notebook tabs (expand from 0 width / collapse cleanly to 0). */
+.note-tab.is-opening {
+  overflow: hidden;
+  white-space: nowrap;
+  transform-origin: left center;
+  animation: note-tab-open 320ms var(--et-liquid-spring) both;
+}
+.note-tab.is-opening > span, .note-tab.is-opening > button {
+  animation: note-tab-content-in 260ms var(--et-liquid-quick) both;
+}
+.note-tab.is-closing {
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: left center;
+  animation: note-tab-close 210ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+}
+.note-tab.is-closing:only-child {
+  animation-name: note-tab-close-solo;
+}
+.note-tab.is-closing > span {
+  animation: note-tab-content-out 160ms ease forwards;
+}
+@keyframes note-tab-open {
+  from { flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; margin-right: -4px; opacity: 0; transform: translate3d(-4px, 0, 0) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes note-tab-content-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes note-tab-close {
+  0% { opacity: 0.92; transform: none; }
+  100% { flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; margin-right: -4px; opacity: 0; transform: translate3d(-4px, 0, 0) scale(0.9); }
+}
+@keyframes note-tab-close-solo {
+  0% { opacity: 0.92; transform: none; }
+  100% { flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; margin-right: 0; opacity: 0; transform: scale(0.9); }
+}
+@keyframes note-tab-content-out {
+  to { opacity: 0; transform: translateX(-8px); }
+}
+/* Pinned tabs: just the icon, first in the strip, no ×. */
+.note-tab.is-pinned { flex: 0 0 36px; width: 36px; padding: 0; justify-content: center; }
+.note-tab.is-pinned .note-tab-title, .note-tab.is-pinned .note-tab-x { display: none; }
+.note-tab.is-pinned + .note-tab:not(.is-pinned), .note-tab.is-pinned + .note-tab-group { margin-left: 7px; }
+/* Tab groups: a label on the group's colour, then its tabs with a line of that colour under them. */
+.note-tab.in-group:not(:has(+ .note-tab.in-group)) { margin-right: 4px; }
+/* The line is one piece, drawn from the label under all of the group's tabs (--n of them, 180 wide, 4 apart), so it grows and draws back in a single movement (--tw long) however the tabs under it move. */
+.note-tab-group::after { content: ""; position: absolute; left: 0; top: calc(50% + 18px); width: calc(100% + 3px + var(--n, 0) * 184px); height: 2px; border-radius: 2px; background: var(--tg); pointer-events: none; transition: width calc(var(--tw, 240ms) * 0.92) cubic-bezier(.45,.5,.2,1); }
+.note-tab-group.is-folded::after { width: 0; transition: width var(--tw, 240ms) cubic-bezier(.4,.55,.3,1); }
+.note-tab.in-group.is-on { background: color-mix(in oklab, var(--tg) 15%, var(--sidebar-accent)); }
+.note-tab.in-group .note-tab-x { background: transparent; }
+.note-tab-group { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; height: 22px; max-width: 150px; margin: 0 3px 0 5px; padding: 0 9px; font-size: 12px; font-weight: 650; line-height: 1; color: var(--tgf, var(--background)); background: var(--tg); border-radius: 7px; cursor: default; user-select: none; transition: filter 120ms; }
+.note-tab-group:hover { filter: brightness(1.08); }
+.note-tab-group:active { filter: brightness(0.92); }
+.note-tab-group:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.note-tab-group.is-target { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--tg); }
+.note-tab-group.is-dragging { opacity: 0.4; }
+.note-tab-group.is-bare { width: 14px; height: 14px; padding: 0; border-radius: 50%; }
+.note-tab-group.is-bare.is-folded { width: auto; height: 22px; padding: 0 8px; border-radius: 7px; }
+.note-tab-group-n { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Folding: the group's tabs tuck into the label one by one, last first (--td is each one's wait); unfolding deals them back out. */
+.note-tab-group { position: relative; }
+.note-tab-group-n { display: inline-block; overflow: hidden; max-width: 0; margin-left: -5px; opacity: 0; visibility: hidden; transition: max-width 240ms cubic-bezier(.32,.72,0,1), margin-left 240ms cubic-bezier(.32,.72,0,1), opacity 180ms, visibility 0s 240ms; }
+.note-tab-group.is-folded .note-tab-group-n { max-width: 28px; margin-left: 0; opacity: 0.75; visibility: visible; transition-delay: 0s; }
+.note-tab-group.is-bare:not(.is-folded) .note-tab-group-n { display: none; }
+.note-tab.is-folding, .note-tab.is-unfolding { clip-path: inset(-20px -2px); pointer-events: none; animation: note-tab-fold 240ms cubic-bezier(.32,.72,0,1) var(--td, 0ms) both; }
+.note-tab.is-unfolding { animation-name: note-tab-unfold; }
+.note-tab.is-folding > span, .note-tab.is-folding > button, .note-tab.is-unfolding > span, .note-tab.is-unfolding > button { animation: note-tab-tuck 240ms cubic-bezier(.32,.72,0,1) var(--td, 0ms) both; }
+.note-tab.is-unfolding > span, .note-tab.is-unfolding > button { animation-name: note-tab-deal; }
+@keyframes note-tab-fold { to { flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; margin-right: -2px; } }
+@keyframes note-tab-tuck { to { opacity: 0; transform: translateX(-14px) scale(0.94); } }
+@keyframes note-tab-unfold { from { flex-basis: 0; width: 0; padding-left: 0; padding-right: 0; margin-right: -2px; } }
+@keyframes note-tab-deal { from { opacity: 0; transform: translateX(-14px) scale(0.94); } }
+@media (prefers-reduced-motion: reduce) { .note-tab-group-n, .note-tab-group::after, .note-tab-group.is-folded::after { transition: none; } .note-tab.is-folding, .note-tab.is-unfolding, .note-tab.is-folding > *, .note-tab.is-unfolding > * { animation: none; } }
+.note-tab-swatch { width: 20px; height: 20px; border-radius: 50%; background: var(--tg); box-shadow: 0 0 0 2px var(--popover, var(--card)), 0 0 0 0 var(--tg); transition: box-shadow 120ms, transform 120ms; }
+.note-tab-swatch.is-own:not(.is-on) { background: conic-gradient(from 0deg, #e5604f, #ec8a3c, #e2b53a, #3fae52, #2fb3a6, #5b93f0, #9b7bf0, #ec6aa0, #e5604f); }
+.note-mix-wheel { position: relative; border-radius: 50%; cursor: crosshair; touch-action: none; }
+.note-mix-bar { position: relative; width: 100%; height: 12px; border-radius: 6px; cursor: ew-resize; touch-action: none; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 18%, transparent); }
+.note-mix-pin { position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.3); transform: translate(-50%, -50%); pointer-events: none; }
+.note-tab-swatch:hover { transform: scale(1.12); }
+.note-tab-swatch.is-on { box-shadow: 0 0 0 2px var(--popover, var(--card)), 0 0 0 4px var(--tg); }
+.note-tab-swatch:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.note-tab-dot { display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; }
+.note-nav { display: inline-flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.note-tab-plus, .note-drawer-btn, .note-nav-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border-radius: 9999px; color: var(--muted-foreground); opacity: 0.78; transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, transform 360ms var(--et-liquid-snappy); }
+.note-topbar:hover .note-tab-plus, .note-tab-plus:hover, .note-tab-plus:focus-visible,
+.note-topbar:hover .note-drawer-btn, .note-drawer-btn:hover, .note-drawer-btn:focus-visible,
+.note-topbar:hover .note-nav-btn:enabled, .note-nav-btn:enabled:hover, .note-nav-btn:focus-visible { opacity: 1; }
+.note-tab-plus:hover, .note-drawer-btn:hover, .note-nav-btn:enabled:hover { background: var(--sidebar-accent); color: var(--foreground); transform: scale(1.05); }
+.note-tab-plus:active, .note-drawer-btn:active, .note-nav-btn:enabled:active { transform: scale(0.92); transition-duration: 100ms; transition-timing-function: var(--et-liquid-quick); }
+.note-nav-btn:disabled { opacity: 0.32; cursor: default; pointer-events: none; }
+/* After a group label the bar's 12px gap reads as a hole: the + sits 6px off it. */
+.note-drawer-btn, .note-nav:first-child { margin-left: -8px; }
+.note-drawer-btn + .note-nav { margin-left: -6px; }
+.note-drawer-btn + .note-tabs, .note-nav + .note-tabs { margin-left: -4px; }
+.note-drawer-btn + .note-tab-plus, .note-nav + .note-tab-plus { margin-left: -6px; }
+.note-tabs + .note-tab-plus { margin-left: -8px; }
+.note-tabs:has(> .note-tab-group:last-child) + .note-tab-plus { margin-left: -6px; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-tab-plus,
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn { padding: 0; border-radius: 9999px; opacity: 1; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav { padding: 2px; border-radius: 9999px; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav .note-nav-btn:enabled { opacity: 1; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav .note-nav-btn:disabled { opacity: 0.38; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-nav .note-nav-btn:enabled:hover { background-color: rgb(255 255 255 / 0.14); color: #fff; }
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-tab-plus:hover,
+.note-page:has(.note-cover):not(.has-tabs) .note-topbar > .note-drawer-btn:hover { background-color: rgb(14 16 18 / 0.80); border-color: rgb(255 255 255 / 0.28); color: #fff; }
+@media (hover: none) { .note-tab-plus, .note-drawer-btn, .note-nav-btn:enabled { opacity: 1; } }
+.note-page { position: relative; }
+@media (prefers-reduced-motion: reduce) { .note-tab, .note-tab-x, .note-tab-plus, .note-drawer-btn, .note-nav-btn { transition: none; } .note-tab.is-fresh, .note-tab.is-opening, .note-tab.is-opening > *, .note-tab.is-closing, .note-tab.is-closing > * { animation: none; } }

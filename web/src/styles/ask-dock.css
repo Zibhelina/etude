@@ -1,0 +1,211 @@
+/* Ask Etude: smooth critically-damped dock slide (no overshoot/bounce); launcher fades cleanly in/out. */
+@keyframes agent-launcher-in {
+  from { opacity: 0; transform: translate3d(8px, 0, 0) scale(0.88); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes agent-launcher-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translate3d(8px, 0, 0) scale(0.86); }
+}
+.agent-launcher-enter {
+  animation: agent-launcher-in 200ms cubic-bezier(0.32, 0.72, 0, 1) 70ms backwards;
+}
+.agent-launcher-exit {
+  animation: agent-launcher-out 150ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  pointer-events: none;
+}
+
+.agent-panel-slot {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  flex: none;
+  width: var(--ap-w, 428px);
+  overflow: hidden;
+  transition: none;
+}
+.agent-panel-slot[data-settled] {
+  overflow: visible;
+  transition: none;
+}
+.agent-panel-slot[data-resizing],
+.agent-panel-slot[data-resizing] * {
+  transition: none !important;
+}
+.agent-panel-slot > .achat {
+  width: var(--ap-w, 428px);
+  height: 100dvh;
+  flex: none;
+}
+.agent-panel-slot:not([data-settled]) > .achat {
+  animation: agent-dock-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.agent-panel-slot[data-agent-side="left"]:not([data-settled]) > .achat {
+  animation: agent-dock-in-left 140ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@keyframes agent-dock-in {
+  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes agent-dock-in-left {
+  from { opacity: 0; transform: translate3d(-12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes agent-panel-in { from { transform: translate3d(28px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes agent-panel-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translate3d(28px, 0, 0); opacity: 0; }
+}
+@keyframes agent-panel-in-left { from { transform: translate3d(-28px, 0, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes agent-panel-out-left {
+  from { transform: none; opacity: 1; }
+  to { transform: translate3d(-28px, 0, 0); opacity: 0; }
+}
+@keyframes agent-sheet-in { from { transform: translate3d(0, 20px, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes agent-sheet-out {
+  from { transform: none; opacity: 1; }
+  to { transform: translate3d(0, 20px, 0); opacity: 0; }
+}
+@keyframes agent-rise { from { transform: translate3d(0, 10px, 0) scale(0.992); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes agent-user-launch {
+  0% { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.91); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.agent-panel-in { animation: agent-panel-in 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+.agent-panel-in[data-closing],
+.agent-panel-in[data-state="closed"] {
+  animation: agent-panel-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  pointer-events: none;
+}
+.agent-panel-in[data-agent-side="left"] { animation: agent-panel-in-left 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+.agent-panel-in[data-agent-side="left"][data-closing],
+.agent-panel-in[data-agent-side="left"][data-state="closed"] {
+  animation: agent-panel-out-left 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  pointer-events: none;
+}
+.agent-sheet-in { animation: agent-sheet-in 260ms cubic-bezier(0.32, 0.72, 0, 1) backwards; }
+.agent-sheet-in[data-closing],
+.agent-sheet-in[data-state="closed"] {
+  animation: agent-sheet-out 200ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+  pointer-events: none;
+}
+.agent-rise { animation: agent-rise 340ms var(--et-liquid-spring) backwards; }
+.agent-user-launch { transform-origin: right bottom; animation: agent-user-launch 420ms var(--et-liquid-spring) both; }
+/* Isolate layout & style recalc per finished chat turn during streaming and long-chat scrolling (skip note embeds that may expand fixed). */
+[data-agent-log] > [data-agent-user],
+[data-agent-log] > [data-agent-reply]:not(:has(.achat-note)) { contain: layout style; }
+/* An agent's banner on a new chat: it fades into the page on every side, so it sits on any theme. */
+.agent-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 44vh;
+  margin-inline: auto;
+  object-fit: contain;
+  user-select: none;
+  mask-image:
+    linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.14) 2%, rgb(0 0 0 / 0.5) 4.5%, rgb(0 0 0 / 0.86) 7%, #000 10%, #000 88%, rgb(0 0 0 / 0.86) 91%, rgb(0 0 0 / 0.5) 94.5%, rgb(0 0 0 / 0.14) 97.5%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, rgb(0 0 0 / 0.14) 3.5%, rgb(0 0 0 / 0.5) 8%, rgb(0 0 0 / 0.86) 12%, #000 16%, #000 74%, rgb(0 0 0 / 0.86) 80%, rgb(0 0 0 / 0.5) 88%, rgb(0 0 0 / 0.14) 95%, transparent 100%);
+  mask-composite: intersect;
+  mask-repeat: no-repeat;
+}
+/* The banner's own ground takes the page's colour: on a dark theme only what is lighter than the page shows, on a light theme only what is darker. The blend sits on the wrapper, because its entrance animation makes it a layer of its own. */
+[data-agent-empty]:has(.agent-banner) { mix-blend-mode: multiply; }
+.dark [data-agent-empty]:has(.agent-banner) { mix-blend-mode: lighten; }
+.agent-empty-title {
+  font-family: var(--font-sans);
+  font-size: clamp(20px, 3.8cqi, 25px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  text-transform: lowercase;
+  color: color-mix(in oklab, var(--foreground) 34%, var(--background));
+  user-select: none;
+}
+/* Seamless background-shaded Oru mark: 7 directional origami facets derived strictly from the active canvas. */
+.et-logo-tonal {
+  --oru-bw-0: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-bw-1: color-mix(in oklab, var(--foreground) 17%, var(--background));
+  --oru-bw-2: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-ch-0: color-mix(in oklab, var(--foreground) 19%, var(--background));
+  --oru-ch-1: color-mix(in oklab, var(--foreground) 24%, var(--background));
+  --oru-ch-2: color-mix(in oklab, var(--foreground) 29%, var(--background));
+  --oru-fw-0: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --oru-fw-1: color-mix(in oklab, var(--foreground) 13%, var(--background));
+  --oru-fw-2: color-mix(in oklab, var(--foreground) 9%, var(--background));
+  --oru-tl-0: color-mix(in oklab, var(--foreground) 22%, var(--background));
+  --oru-tl-1: color-mix(in oklab, var(--foreground) 15%, var(--background));
+  --oru-tl-2: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --oru-nk-0: color-mix(in oklab, var(--foreground) 15%, var(--background));
+  --oru-nk-1: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --oru-nk-2: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --oru-bk-0: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --oru-bk-1: color-mix(in oklab, var(--foreground) 11%, var(--background));
+  --oru-bd-0: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  --oru-bd-1: color-mix(in oklab, var(--foreground) 10%, var(--background));
+  --oru-bd-2: color-mix(in oklab, var(--foreground) 14%, var(--background));
+}
+.dark .et-logo-tonal {
+  --oru-bw-0: color-mix(in oklab, var(--foreground) 6%, var(--background));
+  --oru-bw-1: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-bw-2: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --oru-ch-0: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-ch-1: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --oru-ch-2: color-mix(in oklab, var(--foreground) 5%, var(--background));
+  --oru-fw-0: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --oru-fw-1: color-mix(in oklab, var(--foreground) 18%, var(--background));
+  --oru-fw-2: color-mix(in oklab, var(--foreground) 25%, var(--background));
+  --oru-tl-0: color-mix(in oklab, var(--foreground) 9%, var(--background));
+  --oru-tl-1: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --oru-tl-2: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-nk-0: color-mix(in oklab, var(--foreground) 16%, var(--background));
+  --oru-nk-1: color-mix(in oklab, var(--foreground) 21%, var(--background));
+  --oru-nk-2: color-mix(in oklab, var(--foreground) 24%, var(--background));
+  --oru-bk-0: color-mix(in oklab, var(--foreground) 30%, var(--background));
+  --oru-bk-1: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-bd-0: color-mix(in oklab, var(--foreground) 28%, var(--background));
+  --oru-bd-1: color-mix(in oklab, var(--foreground) 23%, var(--background));
+  --oru-bd-2: color-mix(in oklab, var(--foreground) 17%, var(--background));
+}
+[data-ask-welcome] { position: relative; isolation: isolate; container-type: inline-size; }
+/* Coin-flip avatar on an empty chat: 3D spin in place to the next agent (180°) or a full 360° spin when alone. */
+.agent-coin-btn { perspective: 360px; -webkit-tap-highlight-color: transparent; }
+.agent-coin-tilt, .agent-coin-rotor { transform-style: preserve-3d; }
+.agent-coin-tilt { transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; }
+.agent-coin-rotor { will-change: transform; }
+.agent-coin-face { position: absolute; inset: 0; border-radius: 9999px; background: var(--background); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.agent-coin-front { transform: translateZ(2px); }
+.agent-coin-back { transform: rotateY(180deg) translateZ(2px); }
+.agent-coin-core { position: absolute; inset: 1px; border-radius: 9999px; background: color-mix(in oklab, var(--primary) 55%, var(--card)); transform: translateZ(0); }
+@media (prefers-reduced-motion: reduce) {
+  .agent-launcher-enter,
+  .agent-launcher-exit,
+  .agent-panel-in,
+  .agent-panel-in[data-agent-side="left"],
+  .agent-panel-in[data-agent-side="left"][data-closing],
+  .agent-panel-in[data-agent-side="left"][data-state="closed"],
+  .agent-panel-slot:not([data-settled]) > .achat,
+  .agent-panel-slot[data-agent-side="left"]:not([data-settled]) > .achat,
+  .agent-sheet-in,
+  .agent-rise,
+  .agent-user-launch { animation: none; }
+  .agent-panel-slot, .agent-panel-slot > .achat, .agent-coin-rotor, .agent-coin-tilt { transition: none; }
+}
+.agent-prose { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.agent-prose p { margin: 0.45em 0; }
+.agent-prose ul, .agent-prose ol { padding-left: 1.15em; margin: 0.35em 0; }
+.agent-prose li { margin: 0.15em 0; }
+.agent-prose li::marker { color: var(--muted-foreground); }
+.agent-prose h1, .agent-prose h2, .agent-prose h3, .agent-prose h4 { font-size: 14px; font-weight: 600; margin: 0.9em 0 0.3em; line-height: 1.3; }
+.agent-prose h1 { font-size: 20px; }
+.agent-prose h2 { font-size: 17px; }
+.agent-prose h3 { font-size: 15px; }
+.agent-prose pre { font-size: 12.5px; padding: 0.6em 0.8em; border-radius: 10px; }
+.agent-prose code { overflow-wrap: anywhere; }
+.agent-prose table { --tbl-line: color-mix(in oklab, var(--foreground) 10%, transparent); display: block; width: fit-content; max-width: 100%; overflow-x: auto; font-size: 13px; border-collapse: separate; border-spacing: 0; border: 1px solid var(--tbl-line); border-radius: 12px; font-variant-numeric: tabular-nums; }
+.agent-prose th, .agent-prose td { border-right: 1px solid var(--tbl-line); border-top: 1px solid var(--tbl-line); padding: 0.45em 0.8em; text-align: left; vertical-align: top; }
+.agent-prose tr > :last-child { border-right: 0; }
+.agent-prose thead tr:first-child > *, .agent-prose table > tr:first-child > *, .agent-prose tbody:first-child tr:first-child > * { border-top: 0; }
+.agent-prose th { background: color-mix(in oklab, var(--foreground) 4%, transparent); font-weight: 600; color: var(--muted-foreground); }
+.agent-prose .katex { font-size: 1.05em; }

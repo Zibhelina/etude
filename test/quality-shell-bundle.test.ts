@@ -86,8 +86,6 @@ const find = <T extends HTMLElement>(selector: string) => {
   assert.ok(el, selector);
   return el;
 };
-const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
-const settle = () => act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
 const send = (type: string, detail?: unknown) => act(async () => void window.dispatchEvent(new window.CustomEvent(type, { detail })));
 const press = (key: string, options = {}, target: EventTarget = document.body) => {
   const event = new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...options });

@@ -540,11 +540,15 @@ export function setPaneZoom(l: Layout, pane: string, zoom: number): Layout {
   };
 }
 
+type Raw = Record<string, unknown>;
+const record = (v: unknown): Raw | null => (v && typeof v === "object" ? v as Raw : null);
+
 /** A layout read back from storage, or null if it isn't one. */
 export function normalizeLayout(raw: unknown): Layout | null {
   const seen = new Set<string>();
-  const node = (v: any, depth: number): LayoutNode | null => {
-    if (!v || typeof v !== "object" || depth > 6) return null;
+  const node = (from: unknown, depth: number): LayoutNode | null => {
+    const v = record(from);
+    if (!v || depth > 6) return null;
     if (v.k === "pane") {
       if (typeof v.id !== "string" || seen.has(v.id) || !Array.isArray(v.tabs)) return null;
       seen.add(v.id);
@@ -552,8 +556,9 @@ export function normalizeLayout(raw: unknown): Layout | null {
       const active = typeof v.active === "string" && tabs.includes(v.active) ? v.active : (tabs[0] ?? null);
       const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((t): t is string => typeof t === "string") : []);
       const groups: TabGroup[] = (Array.isArray(v.groups) ? v.groups : [])
-        .filter((g: any) => g && typeof g === "object" && typeof g.id === "string")
-        .map((g: any) => ({ id: g.id, name: typeof g.name === "string" ? g.name.slice(0, 60) : "", color: isGroupColor(g.color) ? g.color : "gray", tabs: strs(g.tabs), ...(g.collapsed === true ? { collapsed: true } : {}) }));
+        .map(record)
+        .filter((g): g is Raw & { id: string } => typeof g?.id === "string")
+        .map((g) => ({ id: g.id, name: typeof g.name === "string" ? g.name.slice(0, 60) : "", color: isGroupColor(g.color) ? g.color : "gray", tabs: strs(g.tabs), ...(g.collapsed === true ? { collapsed: true } : {}) }));
       const icons = v.icons && typeof v.icons === "object" && !Array.isArray(v.icons) ? Object.fromEntries(Object.entries(v.icons).filter(([, x]) => typeof x === "string" && (x as string).length < 400)) : {};
       const zoom = typeof v.zoom === "number" && Number.isFinite(v.zoom) && v.zoom !== 1 ? clampZoom(v.zoom) : undefined;
       return tidyPane({ k: "pane", id: v.id, tabs, active, pinned: strs(v.pinned), groups, icons: icons as Record<string, string>, ...(zoom ? { zoom } : {}) });
@@ -567,8 +572,9 @@ export function normalizeLayout(raw: unknown): Layout | null {
     }
     return null;
   };
-  const root = node((raw as any)?.root, 0);
+  const saved = record(raw);
+  const root = node(saved?.root, 0);
   if (!root || count(root) > MAX_PANES) return null;
-  const f = typeof (raw as any).focus === "string" && findPane(root, (raw as any).focus) ? (raw as any).focus : panes(root)[0].id;
+  const f = typeof saved?.focus === "string" && findPane(root, saved.focus) ? saved.focus : panes(root)[0].id;
   return { root, focus: f };
 }

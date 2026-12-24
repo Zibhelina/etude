@@ -1,0 +1,538 @@
+/* ---------------------------------------------------------------- Mobile overhaul: Matte + Liquid Glass
+   Scoped strictly to [data-device="phone"] so desktop and tablet layouts stay completely untouched.
+   Every surface derives from the active Etude theme's live tokens (--background, --card, --foreground,
+   --primary, --highlight, --border) — never hardcoding palette colors.
+   Flat matte cards with crisp 1px borders; frosted glass reserved strictly for floating chrome & overlays;
+   accent color used strategically on primary actions and active states (no gratuitous gradients or glows). */
+html[data-device="phone"] {
+  --m-glass-bg: color-mix(in oklab, var(--card) 82%, transparent);
+  --m-glass-bg-strong: color-mix(in oklab, var(--card) 94%, transparent);
+  --m-glass-border: color-mix(in oklab, var(--foreground) 11%, transparent);
+  --m-glass-shine: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --m-glass-shadow:
+    0 2px 10px rgb(0 0 0 / 0.08),
+    inset 0 0.5px 0 var(--m-glass-shine);
+  --m-tile-bg: var(--card);
+  --m-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --m-user-bg: var(--secondary);
+  --m-user-border: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --m-user-ink: var(--foreground);
+  --m-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --m-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* True damped spring physics (SwiftUI-calibrated CSS linear()) for iOS 26 Liquid Glass motion */
+  --m-liquid-jelly: linear(0, 0.0872, 0.2869, 0.5225, 0.7419, 0.9163, 1.0353, 1.1017, 1.1255, 1.1197, 1.097, 1.0676, 1.0389, 1.0153, 0.9985, 0.9886, 0.9845, 0.9844, 0.9869, 0.9905, 0.9942, 0.9974, 1);
+  --m-liquid-spring: linear(0, 0.0609, 0.2008, 0.3706, 0.5385, 0.6867, 0.807, 0.8978, 0.9615, 1.0024, 1.0257, 1.0363, 1.0383, 1.0352, 1.0295, 1.0229, 1.0166, 1.0111, 1.0067, 1.0034, 1);
+  --m-liquid-snappy: linear(0, 0.0874, 0.2795, 0.4977, 0.6955, 0.8509, 0.9587, 1.0236, 1.055, 1.0633, 1.0577, 1.0456, 1.0318, 1.0192, 1.0094, 1.0026, 0.9985, 0.9965, 1);
+}
+html.dark[data-device="phone"] {
+  --m-glass-bg: color-mix(in oklab, var(--card) 76%, transparent);
+  --m-glass-bg-strong: color-mix(in oklab, var(--card) 90%, var(--background));
+  --m-glass-border: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --m-glass-shine: color-mix(in oklab, var(--foreground) 13%, transparent);
+  --m-glass-shadow:
+    0 4px 16px rgb(0 0 0 / 0.34),
+    inset 0 0.5px 0 var(--m-glass-shine);
+  --m-tile-bg: var(--card);
+  --m-tile-border: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --m-user-bg: color-mix(in oklab, var(--card) 78%, var(--foreground) 7%);
+  --m-user-border: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --m-user-ink: var(--foreground);
+}
+
+/* Hide superfluous scrollbars on phone touch surfaces (scrolling remains 100% native & smooth). */
+html[data-device="phone"],
+html[data-device="phone"] * {
+  scrollbar-width: none;
+}
+html[data-device="phone"]::-webkit-scrollbar,
+html[data-device="phone"] *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Lock background stage touch/selection while drawer is open — NEVER apply filter or transform to .m-stage,
+   because creating/tearing down a containing block breaks position:fixed children and causes iOS WebKit post-close jitter. */
+html[data-phone-drawer="open"] .m-stage,
+html[data-phone-drawer="dragging"] .m-stage {
+  pointer-events: none;
+  user-select: none;
+}
+html[data-device="phone"][data-keyboard="open"] {
+  --tabbar-h: 0px;
+}
+
+/* Liquid Glass fluid spring entrances (backwards-only so finished screens never keep a filter/transform containing block) */
+@keyframes m-screen-enter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.986); }
+  to { opacity: 1; transform: none; }
+}
+.m-screen-in {
+  animation: m-screen-enter 380ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-tab-enter {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.m-tab-in {
+  animation: m-tab-enter 340ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-screen-zoom-enter {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+.m-screen-zoom {
+  animation: m-screen-zoom-enter 420ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-nav-push-in {
+  from { opacity: 0; transform: translate3d(26px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+.m-nav-push {
+  animation: m-nav-push-in 320ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-nav-pop-in {
+  from { opacity: 0; transform: translate3d(-22px, 0, 0) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.m-nav-pop {
+  animation: m-nav-pop-in 300ms var(--m-liquid-spring) backwards;
+}
+
+/* Cross-blur enter/exit for ControlsOverlay — blur activates only while open (zero idle GPU cost when closed) */
+.m-controls-overlay {
+  opacity: 0;
+  visibility: hidden;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 240ms;
+}
+.m-controls-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  transition:
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+.m-controls-sheet {
+  opacity: 0;
+  transform: translate3d(0, 32px, 0) scale(0.97);
+  transition:
+    opacity 240ms ease,
+    transform 460ms var(--m-liquid-spring);
+}
+.m-controls-sheet.is-open {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes m-scrim-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.m-scrim-in {
+  animation: m-scrim-fade 240ms ease-out both;
+}
+
+@keyframes m-glass-sheet-rise {
+  from { opacity: 0; transform: translate3d(0, 44px, 0) scale(0.975); }
+  to { opacity: 1; transform: none; }
+}
+.m-glass-sheet-in {
+  animation: m-glass-sheet-rise 460ms var(--m-liquid-spring) backwards;
+}
+
+@keyframes m-glass-pop {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.m-glass-pop-in {
+  animation: m-glass-pop 420ms var(--m-liquid-jelly) both;
+}
+
+/* Floating frosted chrome button — iOS 26 Liquid Glass: swells & illuminates from within on touch, jelly-settles on release */
+:where([data-device="phone"]) .m-glass-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: var(--et-r-control);
+  background: var(--m-glass-bg);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  color: var(--foreground);
+  transform-origin: center;
+  transition:
+    transform 500ms var(--m-liquid-jelly),
+    background-color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 300ms ease,
+    opacity 180ms ease;
+}
+.m-glass-btn:active {
+  transform: scale(1.1);
+  background: color-mix(in oklab, var(--foreground) 12%, var(--m-glass-bg));
+  border-color: color-mix(in oklab, var(--foreground) 24%, transparent);
+  box-shadow:
+    0 6px 22px rgb(0 0 0 / 0.28),
+    inset 0 0 14px color-mix(in oklab, var(--foreground) 14%, transparent),
+    inset 0 0.75px 0 color-mix(in oklab, var(--foreground) 26%, transparent);
+  transition:
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 110ms ease,
+    border-color 110ms ease,
+    box-shadow 140ms ease;
+}
+.m-glass-btn:disabled { opacity: 0.4; pointer-events: none; }
+
+/* Frosted pill surface (search pill, segmented control, drawer right capsule, keyboard bar) */
+.m-glass-pill {
+  background: var(--m-glass-bg);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  transition:
+    transform 420ms var(--m-liquid-snappy),
+    border-color 200ms ease,
+    box-shadow 260ms ease;
+}
+.m-glass-pill:focus-within {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+
+/* Flat matte grouped card across Flashcards, Notebook, Settings, Agenda, Stats */
+:where([data-device="phone"]) .m-glass-card {
+  border-radius: var(--et-r-lg);
+  background: var(--m-tile-bg);
+  border: 1px solid var(--m-tile-border);
+}
+
+/* Compact safe-area feathered frosted scrim on Ask */
+.m-top-scrim {
+  background: transparent;
+  isolation: isolate;
+}
+.m-top-scrim::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -10px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    var(--background) 0,
+    var(--background) max(12px, calc(env(safe-area-inset-top) + 4px)),
+    color-mix(in oklab, var(--background) 72%, transparent) calc(100% - 26px),
+    color-mix(in oklab, var(--background) 24%, transparent) calc(100% - 10px),
+    transparent 100%
+  );
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 28px), transparent 100%);
+}
+
+/* Full-screen frosted navigation drawer — blur only while open/dragging (0 idle cost when closed), single blur pass */
+.m-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  background: color-mix(in oklab, var(--background) 84%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 280ms;
+  overflow: hidden;
+}
+.m-drawer.is-open,
+html[data-phone-drawer="dragging"] .m-drawer {
+  visibility: visible;
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+/* Avoid redundant nested backdrop-filter pass on pills inside the already-frosted drawer */
+.m-drawer .m-glass-pill,
+.m-drawer .m-glass-btn {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: color-mix(in oklab, var(--card) 82%, transparent);
+}
+.m-drawer.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.m-drawer:not(.is-open),
+.m-drawer:not(.is-open) * {
+  pointer-events: none !important;
+}
+.m-drawer-item {
+  opacity: 0;
+  transform: translate3d(-12px, 0, 0) scale(0.975);
+  transition:
+    opacity 260ms ease,
+    transform 440ms var(--m-liquid-spring),
+    background-color 180ms ease;
+}
+.m-drawer.is-open .m-drawer-item {
+  opacity: 1;
+  transform: none;
+  transition-delay: calc(var(--m-stagger, 0) * 20ms);
+}
+.m-drawer.is-open .m-drawer-item:active {
+  transform: scale(0.97);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), background-color 110ms ease;
+  transition-delay: 0ms;
+}
+
+/* Ask mobile morphing composer — full stadium pill at rest (28px) smoothly blooming with liquid spring physics */
+:where([data-device="phone"]) .m-composer {
+  position: relative;
+  background: var(--m-glass-bg-strong);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(15px) saturate(145%);
+  -webkit-backdrop-filter: blur(15px) saturate(145%);
+  transform: translateZ(0);
+  border-radius: var(--et-r-lg);
+  padding: 7px 10px;
+  transition:
+    border-radius 460ms var(--m-liquid-spring),
+    border-color 240ms ease,
+    box-shadow 300ms ease,
+    transform 420ms var(--m-liquid-spring);
+}
+:where([data-device="phone"]) .m-composer.is-collapsed {
+  border-radius: var(--et-r-lg);
+  padding: 7px 10px;
+}
+:where([data-device="phone"]) .m-composer.is-expanded {
+  border-radius: var(--et-r-lg);
+  padding: 12px 14px 10px;
+  border-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+.m-composer-input {
+  transition: none;
+}
+.m-composer .achat-cm-stage,
+.m-composer .achat-cm-host {
+  min-width: 0;
+  width: 100%;
+  border-radius: 0;
+}
+.m-composer.is-collapsed .achat-cm-host .cm-scroller {
+  overflow: hidden !important;
+}
+.m-composer .achat-cm-stage.has-expand .cm-content {
+  padding-right: 36px;
+}
+.m-composer-expand-btn {
+  top: 9px;
+  right: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.m-composer-expand-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+/* Liquid Glass fullscreen composer chrome on Etude Mobile */
+.m-fs-overlay {
+  z-index: 45;
+}
+.m-fs-collapse {
+  position: absolute;
+  z-index: 6;
+  top: calc(0.85rem + env(safe-area-inset-top));
+  right: 1rem;
+  width: 42px;
+  height: 42px;
+}
+.m-fs-meta {
+  padding: calc(0.85rem + env(safe-area-inset-top)) 20px 4px;
+}
+.m-fs-overlay.has-meta .achat-fs-editor .cm-content {
+  padding-top: 14px !important;
+}
+.m-fs-dock {
+  right: 1rem;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  padding: 5px 5px 5px 7px;
+  gap: 4px;
+  background: var(--m-glass-bg-strong);
+  border-color: var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(18px) saturate(155%);
+  -webkit-backdrop-filter: blur(18px) saturate(155%);
+}
+.m-fs-dock.is-voice {
+  left: 1rem;
+  right: 1rem;
+  min-width: 0;
+  padding: 6px;
+}
+.m-fs-overlay[data-kb-open="true"] .m-fs-dock {
+  bottom: 10px;
+}
+html[data-keyboard-lift] [data-phone-fullscreen] .m-fs-dock {
+  transform: translateY(calc(-1 * var(--keyboard-lift)));
+  transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}
+html[data-keyboard-lift] [data-phone-fullscreen] .achat-fs-body {
+  padding-bottom: var(--keyboard-lift);
+}
+.m-composer-tray {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 460ms var(--m-liquid-spring),
+    opacity 260ms ease;
+}
+.m-composer-tray > .m-composer-tray-inner {
+  overflow: hidden;
+  min-height: 0;
+  transform: translate3d(0, -10px, 0) scale(0.96);
+  transform-origin: center top;
+  transition: transform 460ms var(--m-liquid-spring);
+}
+.m-composer-tray.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+.m-composer-tray.is-open > .m-composer-tray-inner {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+/* Native iOS keyboard lockstep ride-up at t=0ms via native-shell.ts (--keyboard-lift):
+   both composer AND background/greeting/messages move together on the exact iOS keyboard curve */
+html[data-keyboard="open"] [data-phone-ask] [data-agent-composer-wrap],
+html[data-keyboard="open"] [data-drawer-search-bar],
+html[data-keyboard="open"] [data-note-kbd-bar] {
+  padding-bottom: 8px;
+}
+html[data-keyboard-lift] [data-phone-ask] [data-agent-composer-wrap],
+html[data-keyboard-lift] [data-phone-ask][data-empty="false"] [data-agent-scroll],
+html[data-keyboard-lift] [data-drawer-search-bar],
+html[data-keyboard-lift] [data-more-search-bar],
+html[data-keyboard-lift] [data-note-kbd-bar] {
+  transform: translateY(calc(-1 * var(--keyboard-lift)));
+  transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}
+html[data-keyboard-lift] [data-phone-ask][data-empty="true"] [data-agent-scroll] {
+  transform: translateY(calc(-0.5 * var(--keyboard-lift)));
+  transition: transform 0.25s cubic-bezier(0.38, 0.7, 0.125, 1);
+}
+
+/* Ask mobile user bubble & assistant stream */
+[data-device="phone"] .m-ask-chat .mchat-you,
+[data-device="phone"] .m-ask-chat [data-agent-steer] {
+  background: var(--m-user-bg) !important;
+  border: 0;
+  color: var(--m-user-ink) !important;
+  border-radius: var(--et-r-lg);
+  padding: 10px 16px;
+  font-size: 16px;
+  line-height: 1.42;
+  box-shadow: none;
+}
+[data-device="phone"] .m-ask-chat .agent-prose {
+  font-size: 16px;
+  line-height: 1.56;
+  color: var(--foreground);
+}
+[data-device="phone"] .m-ask-chat .agent-prose p + p { margin-top: 0.9em; }
+
+/* Frosted Liquid Glass segmented pill with animated sliding thumb */
+:where([data-device="phone"]) .m-seg-pill {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--et-r-md);
+  background: var(--m-glass-bg);
+  border: 1px solid var(--m-glass-border);
+  box-shadow: var(--m-glass-shadow);
+  backdrop-filter: blur(15px) saturate(165%);
+  -webkit-backdrop-filter: blur(15px) saturate(165%);
+}
+:where([data-device="phone"]) .m-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 18px;
+  border-radius: var(--et-r-control);
+  font-size: 14.5px;
+  font-weight: 550;
+  text-align: center;
+  color: color-mix(in oklab, var(--foreground) 68%, transparent);
+  transition: background-color 220ms ease, color 220ms ease, transform 420ms var(--m-liquid-snappy);
+}
+.m-seg-btn:active {
+  transform: scale(0.94);
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.m-seg-btn.is-on {
+  background: color-mix(in oklab, var(--foreground) 20%, transparent);
+  color: var(--foreground);
+}
+.m-seg-btn.is-text-on {
+  color: var(--foreground);
+}
+
+/* Global fluid Liquid Glass tactile spring physics for buttons & interactive pills across all phone screens
+   (transform is GPU-composited; box-shadow stays off the transition list to avoid repaints) */
+[data-device="phone"] button:not(.m-glass-btn):not(.m-hub-tile):not(.m-seg-btn):not([data-no-liquid]),
+[data-device="phone"] .lib-play,
+[data-device="phone"] .lib-primary,
+[data-device="phone"] .m-kbd-tool {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: 420ms, 200ms, 200ms, 180ms, 180ms;
+  transition-timing-function: var(--m-liquid-snappy), ease, ease, ease, ease;
+}
+[data-device="phone"] button:not(.m-glass-btn):not(.m-hub-tile):not(.m-seg-btn):not([data-no-liquid]):active:not(:disabled),
+[data-device="phone"] .lib-play:active,
+[data-device="phone"] .lib-primary:active,
+[data-device="phone"] .m-kbd-tool:active {
+  transition-duration: 110ms, 100ms, 100ms, 100ms, 100ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1), ease, ease, ease, ease;
+}
+[data-device="phone"] .lib-play:active {
+  transform: scale(1.08);
+}
+[data-device="phone"] .lib-primary:active {
+  transform: scale(0.96);
+}

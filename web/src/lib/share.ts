@@ -1,5 +1,6 @@
 // Client for /api/share/*: shared folders and pages in the Notebook (docs/sharing.md).
 // The local server does the crypto and the syncing; this only asks it and says what went wrong in plain words.
+import { failureOf } from "./api/failure";
 import { jsonFetch } from "./http";
 import { fmtDate, fmtNumber, t } from "./i18n";
 
@@ -98,16 +99,15 @@ export class ShareError extends Error {
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
-  let data: any;
+  let data: T | null;
   try {
-    ({ res, data } = await jsonFetch<any>(method, path, body));
+    ({ res, data } = await jsonFetch<T>(method, path, body));
   } catch {
     throw new ShareError("offline", 0, "offline");
   }
   if (!res.ok) {
-    const message = typeof data?.error === "string" ? data.error : data?.error?.message ?? (res.statusText || t("notes.share.error.requestFailed"));
-    const code = data?.code ?? data?.error?.code;
-    throw new ShareError(message, res.status, typeof code === "string" ? code : undefined);
+    const { message, code } = failureOf(data);
+    throw new ShareError(message ?? (res.statusText || t("notes.share.error.requestFailed")), res.status, code);
   }
   return data as T;
 }

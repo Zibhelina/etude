@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.10.5
+
+- **Notebook Folder Explorer layout:** Centered Folder Explorer (`1064px` max-width with `36px` minimum side margins and a 4-column card grid) to match the Notebook Start card scale, keeping Quick Peek centered cleanly without double margins and relaxing folder card aspect ratios on narrow/touch screens.
+- **PWA offline viewers & server performance:** Kept offline-first Notebook viewers and KaTeX fonts in the PWA service worker precache, batched background-task polling, coalesced TurnStreams notifications, and cleaned temporary test directories automatically.
+
 ## 3.10.4
 
 - **Interactive Courses Hub & Showcase Courses:** Added a dedicated `/courses` hub and native `course/2` player with media storage, interactive widgets, mini-games, and bundled quiz decks, shipping **Calculus I** and **High School Chemistry** ready to install on Desktop and Web/PWA.

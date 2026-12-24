@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.10.3
+
+- **Multi-format Deck Skin Bundles:** Added dedicated card (`3:4`), square (`1:1`), and banner (`16:9`) cover bundles across built-in skins, engine, CLI, and Deck Detail / Decks UI, with improved top-edge text legibility.
+- **Etudex 1-Click Quick AI Connect & Live Milestone Checklists:** Added a 1-click **Quick AI Connect** panel in Settings → AI and the unconfigured Etudex/Ask stage (covering detected local agents, Etude AI, ChatGPT sign-in, direct API keys with provider auto-detection, and Ollama/LM Studio, with custom profiles tucked under Advanced), plus live multi-step milestone checklists (`PlanBar` / `PlanCard`) for ACP and Antigravity turns.
+- **Agenda Lightweight Daily Planner:** Added a toggleable Daily Planner panel (`Today Plan`) in Agenda with task planning, a rollover-aware due-reviews bridge, move-to-tomorrow tasks, and 30m/60m time-block scheduling on desktop and mobile.
+- **Agents Cluster Graph navigation & website examples:** Upgraded Cluster Graph (`/agents/graph`) with native trackpad two-finger panning, pinch-to-zoom, Space/middle-click hand pan, cluster header dragging, and keyboard zoom/pan shortcuts (`+`/`-`/`0`/`F`/`C`/Arrow/WASD), and polished interactive playable examples on `etude.study` across Dark, Light, Paper, mobile, and pt-BR.
+
 ## 3.10.2
 
 - **Notebook, Study, Home & Ask polish:** Added recursive folder timestamps, square note cards, and a resizable Quick Peek drawer in Notebook; removed the duplicate back button in Folder Explorer; unified back navigation buttons and rounded search bars across Desktop; made the Desktop Home month calendar fill its section span; removed subtext captions from flashcard rating buttons in Study; and added a Copy button on desktop and tablet Ask code blocks.

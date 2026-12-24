@@ -1,6 +1,13 @@
 import type { ConnectLocalAgent, Onboarding, Settings, SettingsPatch, SettingsResponse, TestResult } from "../../../../src/core/settings-contract.ts";
 import type { ProfilesState } from "../agent-profiles";
 
+export interface AiTestCandidate {
+  provider: "anthropic" | "openai" | "gemini" | "openrouter" | "local";
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
+}
+
 export interface AiConsentStatus {
   required: boolean;
   providers: { id: string; name: string; for: ("grading" | "assistant")[]; ready: boolean; agreed: string | null }[];
@@ -68,7 +75,7 @@ export function settingsApi({ call, read, invalidate }: Transport) {
     settings: (opts?: { fresh?: boolean }): SettingsRequest => read("settings", 2500, "/api/settings", opts?.fresh),
     saveSettings,
     telemetry: () => read("telemetry", 2000, "/api/telemetry"),
-    testAi: () => call<TestResult>("POST", "/api/ai/test", {}),
+    testAi: (candidate?: AiTestCandidate) => call<TestResult>("POST", "/api/ai/test", candidate ?? {}),
     detectLocalAi: (url?: string) =>
       call<{ servers: { id: string; label: string; chatUrl: string; modelsUrl: string; reachable: boolean; models: string[] }[] }>(
         "GET",

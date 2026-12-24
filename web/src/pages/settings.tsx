@@ -28,11 +28,11 @@ import { currentTheme, THEME_EVENT } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
 import { phoneThemeLabel } from "@/components/settings-theme-preview";
 import { Card, GroupLabel, REVEAL_EVENT, RowsSkeleton, SettingsPageContext, rich } from "@/components/settings-ui";
-import { draftOf, matchPreset, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
+import { draftOf, matchPreset, type AiSettings, type SettingsDraft, type SettingsResponse } from "@/components/settings-model";
 import { ANCHOR_GROUP, DEFERRED_HEIGHT, GROUPS, type GroupId, type Hit, INDEX, Marked, PROFILE_HITS, RAIL_BREAKS, findRow, groupIndex, groupLabel, isGroup, searchHits, searchLabel } from "./settings/search-index";
 import { PhoneSettingsView } from "./settings/phone-view";
 import { PhoneSettingsBar, PhoneSettingsSkeleton, PhoneSettingsState, SectionBody } from "./settings/chrome";
-import { mergeSettingsDraft } from "./settings/use-settings-draft";
+import { mergeCommittedAiIntoDraft, mergeSettingsDraft } from "./settings/use-settings-draft";
 import { StudySection, hour12 } from "./settings/study-section";
 import { AboutSection, PhoneAbout } from "./settings/about-views";
 
@@ -157,17 +157,26 @@ export function SettingsPage() {
   useEffect(() => {
     load();
   }, [load]);
+  const applyCommittedAi = useCallback((nextAi: AiSettings) => {
+    const prev = savedRef.current;
+    if (!prev) return;
+    const nextSaved: SettingsResponse = { ...prev, ai: structuredClone(nextAi) };
+    savedRef.current = nextSaved;
+    setSaved(nextSaved);
+    setDraft((d) => (d ? mergeCommittedAiIntoDraft(prev.ai, nextAi, d) : d));
+  }, []);
   useEffect(() => {
     const h = (e: Event) => {
-      const localUrl = (e as CustomEvent<{ localUrl?: string } | null>).detail?.localUrl;
-      if (localUrl === undefined) return;
-      setSaved((s) => s && { ...s, ai: { ...s.ai, localUrl } });
-      setDraft((d) => d && { ...d, ai: { ...d.ai, localUrl } });
+      const detail = (e as CustomEvent<{ ai?: AiSettings; localUrl?: string } | null>).detail;
+      if (!detail) return;
+      if (detail.ai) applyCommittedAi(detail.ai);
+      else if (detail.localUrl !== undefined && savedRef.current) applyCommittedAi({ ...savedRef.current.ai, localUrl: detail.localUrl });
+      else return;
       void load();
     };
     window.addEventListener("etude:ai-settings-changed", h);
     return () => window.removeEventListener("etude:ai-settings-changed", h);
-  }, [load]);
+  }, [applyCommittedAi, load]);
 
   // Only for the opening sentence and the phone's account row; the Account section loads its own.
   useEffect(() => {
@@ -549,9 +558,10 @@ export function SettingsPage() {
             errors={shown}
             onChange={(ai) => setDraft((d) => d && { ...d, ai })}
             onConnected={() => {
-              // The connection is already saved. Keep unsaved grading and study edits in the draft, then sync fresh server state.
-              setSaved((s) => s && { ...s, ai: { ...s.ai, assistantEnabled: true } });
-              setDraft((d) => d && { ...d, ai: { ...d.ai, assistantEnabled: true } });
+              // The connection is already saved. Sync assistantEnabled when not already applied (e.g. local agents) and refresh server state.
+              if (savedRef.current && savedRef.current.ai.assistantEnabled !== true) {
+                applyCommittedAi({ ...savedRef.current.ai, assistantEnabled: true });
+              }
               void load();
             }}
           />

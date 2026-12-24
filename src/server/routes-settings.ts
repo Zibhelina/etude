@@ -5,6 +5,7 @@ import type { ConnectLocalAgent, SettingsPatch } from "../core/settings-contract
 import { MAX_MEDIA_BYTES, mediaType } from "../core/media.ts";
 import { chatProviderKeyEnv } from "../core/ai.ts";
 import { ALL_PROVIDER_KEY_ENVS, isLocalUrl, LOCAL_SERVER_PRESETS, modelsUrlForChatUrl, normalizeChatCompletionsUrl } from "../core/ai-providers.ts";
+import { testAiCandidate } from "../core/engine-grading.ts";
 import { agentFor } from "../core/agent.ts";
 import type { FeedbackInput } from "../core/feedback.ts";
 import { isEventName, isStreamEventName, resetTelemetryId, telemetryFor, type DeckSource, type TrackEventInput } from "../core/telemetry.ts";
@@ -147,20 +148,27 @@ export function settingsRoutes(app: Hono, etude: Etude) {
     });
   });
   app.get("/api/defaults", (c) => c.json(etude.defaultPreset()));
-  app.post("/api/ai/test", async (c) => c.json(await etude.testAi()));
+  app.post("/api/ai/test", async (c) => {
+    const b = await body<Record<string, unknown>>(c);
+    if (Object.keys(b).length === 0) return c.json(await etude.testAi());
+    return c.json(await testAiCandidate(etude, b));
+  });
   // Probe local OpenAI-compatible servers (Ollama, LM Studio, llama.cpp / vLLM, or an explicit localhost ?url=…) for live models.
   app.get("/api/ai/local/detect", async (c) => {
     const rawUrl = c.req.query("url")?.trim();
     if (rawUrl) {
       const chatUrl = normalizeChatCompletionsUrl(rawUrl);
-      if (!isLocalUrl(chatUrl)) throw new EtudeError("local detection only probes loopback URLs (localhost / 127.0.0.1)", 400);
+      const modelsUrl = modelsUrlForChatUrl(rawUrl);
+      if (!isLocalUrl(chatUrl) || !isLocalUrl(modelsUrl)) {
+        throw new EtudeError("local detection only probes loopback URLs (localhost / 127.0.0.1)", 400);
+      }
     }
     const targets = rawUrl
       ? [{ id: "custom", label: rawUrl, chatUrl: normalizeChatCompletionsUrl(rawUrl), modelsUrl: modelsUrlForChatUrl(rawUrl) }]
       : LOCAL_SERVER_PRESETS.map((p) => ({ id: p.id, label: p.label, chatUrl: p.chatUrl, modelsUrl: p.modelsUrl }));
     const probe = async (t: { id: string; label: string; chatUrl: string; modelsUrl: string }) => {
       try {
-        const res = await fetch(t.modelsUrl, { signal: AbortSignal.timeout(900) });
+        const res = await fetch(t.modelsUrl, { redirect: "manual", signal: AbortSignal.timeout(900) });
         if (!res.ok) return { ...t, reachable: false, models: [] as string[] };
         type ModelRow = { id?: unknown; name?: unknown } | null;
         const json = (await res.json()) as { data?: ModelRow[]; models?: ModelRow[] };

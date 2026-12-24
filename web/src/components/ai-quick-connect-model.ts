@@ -4,6 +4,7 @@ import type { LocalAgentDiscovery, LocalPresetId } from "../../../src/core/acp-a
 import { ACP_PRESETS } from "../../../src/core/acp-agents.ts";
 import type { AiSettings, TestResult } from "../../../src/core/settings-contract.ts";
 import {
+  CHATGPT_DEFAULT_MODEL,
   directProviderById,
   isLocalUrl,
   isOpenAiChat,
@@ -299,7 +300,7 @@ export function buildQuickApiAiSettings(
   current: AiSettings,
 ): AiSettings {
   const base = presetAi(providerId, defaults ?? FALLBACK_OPENROUTER_DEFAULTS, current);
-  return { ...base, assistantEnabled: true };
+  return { ...base, assistantEnabled: true, gradingEnabled: true };
 }
 
 export function buildQuickEtudeAiSettings(
@@ -307,7 +308,18 @@ export function buildQuickEtudeAiSettings(
   current: AiSettings,
 ): AiSettings {
   const base = presetAi("etude", defaults ?? FALLBACK_OPENROUTER_DEFAULTS, current);
-  return { ...base, assistantEnabled: true };
+  return { ...base, assistantEnabled: true, gradingEnabled: true };
+}
+
+export function buildQuickChatGptAiSettings(current: AiSettings): AiSettings {
+  return {
+    ...current,
+    assistantEnabled: true,
+    gradingEnabled: true,
+    ...(current.feedback?.kind !== "chatgpt"
+      ? { feedback: { kind: "chatgpt" as const, model: CHATGPT_DEFAULT_MODEL, vision: true, timeoutMs: 60000 }, decision: null }
+      : {}),
+  };
 }
 
 export function buildQuickLocalAiSettings(
@@ -320,6 +332,7 @@ export function buildQuickLocalAiSettings(
   return {
     ...current,
     assistantEnabled: true,
+    gradingEnabled: true,
     localUrl: normalized,
     ...(!keepFeedback
       ? {

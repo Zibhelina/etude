@@ -185,18 +185,30 @@ export function directProviderForUrl(url: string | undefined): DirectProviderSpe
 
 export function isLocalUrl(url: string | undefined): boolean {
   if (!url) return false;
-  let host: string;
+  let u: URL;
   try {
-    host = new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    u = new URL(url);
   } catch {
     return false;
   }
-  return !!host && (host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "::1");
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return !!host && isLocalHost(host);
+}
+
+/** Auto-prepends `http://` for scheme-less loopback hosts (`127.0.0.1:11434`, `localhost:11434`, `[::1]:11434`). */
+function prependHttpIfBareLoopback(s: string): string {
+  if (!s || /^[a-z][a-z0-9+.-]*:\/\//i.test(s) || s.startsWith("//")) return s;
+  if (!/^(?:localhost|(?:[a-z0-9-]+\.)+localhost|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|\[::1\])(?::\d{1,5})?(?:\/|$)/i.test(s)) {
+    return s;
+  }
+  const candidate = `http://${s}`;
+  return isLocalUrl(candidate) ? candidate : s;
 }
 
 /** Normalizes any local/OpenAI-compatible base or chat URL into a `/chat/completions` URL. */
 export function normalizeChatCompletionsUrl(raw: string): string {
-  const s = raw.trim().replace(/\/+$/, "");
+  const s = prependHttpIfBareLoopback(raw.trim().replace(/\/+$/, ""));
   if (!s) return "";
   if (/\/chat\/completions$/i.test(s)) return s;
   if (/\/v1$/i.test(s)) return `${s}/chat/completions`;
@@ -206,7 +218,7 @@ export function normalizeChatCompletionsUrl(raw: string): string {
 
 /** Derives an OpenAI-compatible `/models` URL from a `/chat/completions` (or base) URL. */
 export function modelsUrlForChatUrl(raw: string): string {
-  const s = raw.trim().replace(/\/+$/, "");
+  const s = prependHttpIfBareLoopback(raw.trim().replace(/\/+$/, ""));
   if (!s) return "";
   if (/\/chat\/completions$/i.test(s)) return s.replace(/\/chat\/completions$/i, "/models");
   if (/\/models$/i.test(s)) return s;
@@ -234,8 +246,10 @@ function extractHost(url: string): string | null {
   }
 }
 
+const IPV4_LOOPBACK = /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+
 function isLocalHost(host: string): boolean {
-  return host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "::1";
+  return host === "localhost" || host.endsWith(".localhost") || IPV4_LOOPBACK.test(host) || host === "::1";
 }
 
 /** "chatgpt", "etude-cloud", the host a provider posts to ("openrouter.ai", "api.anthropic.com"), or null when nothing leaves this machine. */

@@ -20,9 +20,10 @@ import { chatGptSignInHere, saveApiKey, serverless } from "@/lib/native";
 import { isNativeApp } from "@/lib/platform";
 import { navigate } from "@/lib/router";
 import { STOREKIT_EVENT } from "@/lib/storekit";
-import { CHATGPT_DEFAULT_MODEL, type AiSettings, type SettingsResponse } from "@/components/settings-model";
+import { type AiSettings, type SettingsResponse } from "@/components/settings-model";
 import {
   buildQuickApiAiSettings,
+  buildQuickChatGptAiSettings,
   buildQuickEtudeAiSettings,
   buildQuickLocalAiSettings,
   deriveApiQuickState,
@@ -36,6 +37,7 @@ import {
   type DetectedLocalAgentItem,
   type LocalServerProbe,
   type QuickApiProviderId,
+  type QuickTestSummary,
 } from "./ai-quick-connect-model";
 
 export interface AiQuickConnectProps {
@@ -45,6 +47,7 @@ export interface AiQuickConnectProps {
   localScan?: ReturnType<typeof useLocalAgents>;
   profile?: ProfileView;
   onChange?(ai: AiSettings): void;
+  onApplied?(ai: AiSettings): void;
   onConnected(): void;
   onOpenSettings?(): void;
   onMakeCard?(): void;
@@ -69,6 +72,7 @@ export function AiQuickConnect({
   localScan: propScan,
   profile: propProfile,
   onChange,
+  onApplied,
   onConnected,
   onOpenSettings,
   onMakeCard,
@@ -91,8 +95,9 @@ export function AiQuickConnect({
   }, [propSaved]);
 
   const saved = propSaved ?? loadedSettings;
-  const currentAi: AiSettings = propAi ??
-    saved?.ai ?? {
+  // Reflect persisted server settings so unsaved draft edits never masquerade as connected state.
+  const currentAi: AiSettings = saved?.ai ??
+    propAi ?? {
       decision: null,
       feedback: null,
       vision: null,
@@ -146,8 +151,8 @@ export function AiQuickConnect({
   const chatgptSignInInitiated = useRef(false);
   const chatgptWasSignedIn = useRef<boolean | null>(null);
 
+  // Always build Quick Connect patches from authoritative saved.ai (never dirty draft.ai).
   const resolveFreshSettings = useCallback(async (): Promise<{ baseAi: AiSettings; defaultsAi?: AiSettings } | null> => {
-    if (propAi) return { baseAi: propAi, defaultsAi: saved?.defaults?.ai };
     const latest =
       saved ??
       (await api
@@ -159,7 +164,22 @@ export function AiQuickConnect({
         .catch(() => null));
     if (!latest) return null;
     return { baseAi: latest.ai, defaultsAi: latest.defaults?.ai };
-  }, [propAi, saved]);
+  }, [saved]);
+
+  // Atomically sync committed Quick Connect AI state to Settings (both saved & draft) without dirtying the form.
+  const commitQuickAi = useCallback(
+    (appliedAi: AiSettings) => {
+      setLoadedSettings((prev) => (prev ? { ...prev, ai: appliedAi } : prev));
+      if (onApplied) onApplied(appliedAi);
+      else if (variant !== "settings") onChange?.(appliedAi);
+      window.dispatchEvent(
+        new CustomEvent("etude:ai-settings-changed", {
+          detail: { ai: appliedAi, localUrl: appliedAi.localUrl ?? "" },
+        }),
+      );
+    },
+    [onApplied, onChange, variant],
+  );
 
   const activateChatGpt = useCallback(async (): Promise<boolean> => {
     const fresh = await resolveFreshSettings();
@@ -167,20 +187,14 @@ export function AiQuickConnect({
       toast.error(t("settings.common.couldNotSave"));
       return false;
     }
-    const nextAi: AiSettings = {
-      ...fresh.baseAi,
-      assistantEnabled: true,
-      ...(fresh.baseAi.feedback?.kind !== "chatgpt"
-        ? { feedback: { kind: "chatgpt" as const, model: CHATGPT_DEFAULT_MODEL, vision: true, timeoutMs: 60000 }, decision: null }
-        : {}),
-    };
-    await api.saveSettings({ ai: nextAi });
-    setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
+    const nextAi = buildQuickChatGptAiSettings(fresh.baseAi);
+    const persisted = await api.saveSettings({ ai: nextAi });
+    const appliedAi = persisted?.ai ?? nextAi;
     await ensureModelBrain(targetProfile, null);
-    onChange?.(nextAi);
+    commitQuickAi(appliedAi);
     onConnected();
     return true;
-  }, [resolveFreshSettings, targetProfile, onChange, onConnected, t]);
+  }, [resolveFreshSettings, targetProfile, commitQuickAi, onConnected, t]);
 
   useEffect(() => {
     if (!showChatGpt || !chatgpt.status) return;
@@ -270,10 +284,10 @@ export function AiQuickConnect({
           return;
         }
         const nextAi = buildQuickEtudeAiSettings(fresh.defaultsAi, fresh.baseAi);
-        await api.saveSettings({ ai: nextAi });
-        setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
+        const persisted = await api.saveSettings({ ai: nextAi });
+        const appliedAi = persisted?.ai ?? nextAi;
         await ensureModelBrain(targetProfile, null);
-        onChange?.(nextAi);
+        commitQuickAi(appliedAi);
         toast.success(t("settings.ai.quick.toast.connected", { name: t("settings.ai.preset.etudeLabel") }));
         onConnected();
       } catch (e) {
@@ -327,35 +341,57 @@ export function AiQuickConnect({
           toast.error(msg);
           return;
         }
+        const nextAi = buildQuickApiAiSettings(spec.id, fresh.defaultsAi, fresh.baseAi);
+        const candidateModel =
+          nextAi.feedback && "model" in nextAi.feedback && typeof nextAi.feedback.model === "string"
+            ? nextAi.feedback.model
+            : undefined;
+
+        // Dry-run test the candidate key BEFORE persisting .env, settings, or profile brain.
+        let summary: QuickTestSummary;
+        try {
+          summary = formatQuickTestSummary(
+            await api.testAi({
+              provider: spec.id,
+              apiKey: trimmed,
+              ...(candidateModel ? { model: candidateModel } : {}),
+            }),
+          );
+        } catch (testErr) {
+          setApiFeedback({ tone: "error", text: (testErr as Error).message || t("settings.ai.quick.api.testFailed") });
+          return;
+        }
+        if (!summary.ok) {
+          setApiFeedback({ tone: "error", text: summary.error ?? t("settings.ai.quick.api.testFailed") });
+          return;
+        }
+
+        const hadKey = !!keyStatus[spec.env];
         await saveApiKey(spec.env, trimmed);
+        let appliedAi: AiSettings;
+        try {
+          const persisted = await api.saveSettings({ ai: nextAi });
+          appliedAi = persisted?.ai ?? nextAi;
+        } catch (saveErr) {
+          if (!hadKey) await saveApiKey(spec.env, "").catch(() => {});
+          throw saveErr;
+        }
         setKeyStatus((prev) => ({ ...prev, [spec.env]: true }));
         setApiKeyValue("");
         window.dispatchEvent(new CustomEvent(AI_KEYS_EVENT, { detail: { name: spec.env, set: true } }));
 
-        const nextAi = buildQuickApiAiSettings(spec.id, fresh.defaultsAi, fresh.baseAi);
-        await api.saveSettings({ ai: nextAi });
-        setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
         await ensureModelBrain(targetProfile, spec.defaultModelRef);
-        onChange?.(nextAi);
+        commitQuickAi(appliedAi);
 
-        try {
-          const summary = formatQuickTestSummary(await api.testAi());
-          if (summary.ok) {
-            const seconds = summary.ms != null ? fmtFixed(summary.ms / 1000, summary.ms < 10_000 ? 1 : 0) : null;
-            setApiFeedback({
-              tone: "ok",
-              text: summary.model && seconds
-                ? t("settings.ai.quick.api.testOkMeta", { model: summary.model, seconds })
-                : t("settings.ai.quick.api.testOk"),
-            });
-            toast.success(t("settings.ai.quick.toast.connected", { name: spec.label }));
-            onConnected();
-          } else {
-            setApiFeedback({ tone: "error", text: summary.error ?? t("settings.ai.quick.api.testFailed") });
-          }
-        } catch (testErr) {
-          setApiFeedback({ tone: "error", text: (testErr as Error).message || t("settings.ai.quick.api.testFailed") });
-        }
+        const seconds = summary.ms != null ? fmtFixed(summary.ms / 1000, summary.ms < 10_000 ? 1 : 0) : null;
+        setApiFeedback({
+          tone: "ok",
+          text: summary.model && seconds
+            ? t("settings.ai.quick.api.testOkMeta", { model: summary.model, seconds })
+            : t("settings.ai.quick.api.testOk"),
+        });
+        toast.success(t("settings.ai.quick.toast.connected", { name: spec.label }));
+        onConnected();
       } catch (e) {
         setApiFeedback({ tone: "error", text: (e as Error).message });
         toast.error(t("settings.ai.keys.saveFailed"), { description: (e as Error).message });
@@ -399,11 +435,10 @@ export function AiQuickConnect({
           return;
         }
         const nextAi = buildQuickLocalAiSettings(hit.chatUrl, hit.models[0], fresh.baseAi);
-        await api.saveSettings({ ai: nextAi });
-        setLoadedSettings((prev) => (prev ? { ...prev, ai: nextAi } : prev));
+        const persisted = await api.saveSettings({ ai: nextAi });
+        const appliedAi = persisted?.ai ?? nextAi;
         await ensureModelBrain(targetProfile, hit.models[0] ? `local:${hit.models[0]}` : null);
-        window.dispatchEvent(new CustomEvent("etude:ai-settings-changed", { detail: { localUrl: nextAi.localUrl ?? "" } }));
-        onChange?.(nextAi);
+        commitQuickAi(appliedAi);
         const label = presetOverride === "lmstudio" || localPreset === "lmstudio" ? "LM Studio" : "Ollama";
         setLocalFeedback({
           tone: "ok",

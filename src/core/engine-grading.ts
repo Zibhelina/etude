@@ -4,7 +4,8 @@ import { runScript, ScriptError } from "./sandbox.ts";
 import * as sched from "./scheduler.ts";
 import type { AdaptContext } from "./adaptive.ts";
 import { deckParts, hashString, parse } from "./util.ts";
-import { aiFeedback, aiProviderId, aiProviderName, aiVerdict, AiError, type AiRunOptions, type AiSettings, type ChatProvider, type GradingContext } from "./ai.ts";
+import { ANTHROPIC_VERSION, DEFAULT_AI, aiFeedback, aiProviderId, aiProviderName, aiVerdict, AiError, type AiRunOptions, type AiSettings, type ChatProvider, type GradingContext } from "./ai.ts";
+import { directProviderById, isLocalUrl, normalizeChatCompletionsUrl } from "./ai-providers.ts";
 import type { marketDeckFor } from "./feedback.ts";
 import { retryHint } from "./engine-retry.ts";
 import { loadAnswerMedia, storeAnswerMedia } from "./engine-media.ts";
@@ -422,4 +423,160 @@ export async function testAi(host: GradingHost) {
     out.feedbackError = (e as Error).message;
   }
   return out;
+}
+
+export type AiTestCandidateProvider = "anthropic" | "openai" | "gemini" | "openrouter" | "local";
+
+export interface AiTestCandidate {
+  provider: AiTestCandidateProvider;
+  apiKey?: string;
+  model?: string;
+  baseUrl?: string;
+}
+
+export interface CandidateTestAccess {
+  requireAiConsent: boolean;
+  settings(): { aiConsent: Record<string, string>; ai: AiSettings };
+}
+
+const CANDIDATE_PROVIDERS = new Set<string>(["anthropic", "openai", "gemini", "openrouter", "local"]);
+const CANDIDATE_KEYS = new Set<string>(["provider", "apiKey", "model", "baseUrl"]);
+const OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_HOST = "openrouter.ai";
+
+function checkCandidateUrl(raw: string, expectedHost: string | null): string {
+  if (expectedHost === null) {
+    const normalized = normalizeChatCompletionsUrl(raw);
+    if (!isLocalUrl(normalized)) throw new EtudeError("local provider only allows loopback URLs (localhost / 127.0.0.1)", 400);
+    const parsed = new URL(normalized);
+    if (parsed.username || parsed.password) throw new EtudeError("baseUrl must not include credentials", 400);
+    return normalized;
+  }
+  const trimmed = raw.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new EtudeError("baseUrl must be a valid http(s) URL", 400);
+  }
+  if (parsed.username || parsed.password) throw new EtudeError("baseUrl must not include credentials", 400);
+  if (isLocalUrl(trimmed)) return trimmed;
+  if (parsed.protocol === "https:" && parsed.hostname.toLowerCase() === expectedHost) return trimmed;
+  throw new EtudeError(`baseUrl must match ${expectedHost} or a loopback URL`, 400);
+}
+
+function redactSecret(text: string, secret: string): string {
+  return secret.length >= 6 ? text.replaceAll(secret, "[redacted]") : text;
+}
+
+/**
+ * Dry-run probes a candidate provider + API key BEFORE persisting `.env`, settings, or profile brain.
+ * Enforces SSRF/local-URL guards and AI consent without mutating process.env or SQLite.
+ */
+export async function testAiCandidate(access: CandidateTestAccess, raw: Record<string, unknown>): Promise<Record<string, unknown>> {
+  for (const key of Object.keys(raw)) {
+    if (!CANDIDATE_KEYS.has(key)) throw new EtudeError(`unknown field "${key}"`, 400);
+  }
+  const provider = raw.provider;
+  if (typeof provider !== "string" || !CANDIDATE_PROVIDERS.has(provider)) {
+    throw new EtudeError("provider must be anthropic, openai, gemini, openrouter, or local", 400);
+  }
+  for (const field of ["apiKey", "model", "baseUrl"] as const) {
+    if (raw[field] !== undefined && typeof raw[field] !== "string") {
+      throw new EtudeError(`${field} must be text`, 400);
+    }
+  }
+  const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+  if (/[\r\n\0]/.test(apiKey)) throw new EtudeError("a key can't contain line breaks", 400);
+  const rawModel = typeof raw.model === "string" ? raw.model.trim() : "";
+  const rawBaseUrl = typeof raw.baseUrl === "string" ? raw.baseUrl.trim() : "";
+
+  let protocol: "anthropic" | "openai-chat";
+  let url: string;
+  let model: string;
+
+  if (provider === "local") {
+    if (!rawBaseUrl) throw new EtudeError("baseUrl is required for local provider", 400);
+    url = checkCandidateUrl(rawBaseUrl, null);
+    if (!rawModel) throw new EtudeError("model is required for local provider", 400);
+    model = rawModel;
+    protocol = "openai-chat";
+  } else if (provider === "openrouter") {
+    if (!apiKey) throw new EtudeError("apiKey is required", 400);
+    url = rawBaseUrl ? checkCandidateUrl(rawBaseUrl, OPENROUTER_HOST) : OPENROUTER_CHAT_URL;
+    const defaultModel = DEFAULT_AI.feedback?.kind === "openai-chat" ? DEFAULT_AI.feedback.model : "deepseek/deepseek-v4.1-flash-1017";
+    model = rawModel || defaultModel;
+    protocol = "openai-chat";
+  } else {
+    const spec = directProviderById(provider)!;
+    if (!apiKey) throw new EtudeError("apiKey is required", 400);
+    url = rawBaseUrl ? checkCandidateUrl(rawBaseUrl, spec.host) : spec.url;
+    model = rawModel || spec.defaultModel;
+    protocol = spec.kind;
+  }
+
+  const consentId = aiProviderId({ kind: protocol, url });
+  if (access.requireAiConsent && consentId && !access.settings().aiConsent[consentId]) {
+    return { feedbackError: `Etude needs your OK before it sends cards and answers to ${aiProviderName(consentId)}.` };
+  }
+
+  const system = "Write concise feedback in English confirming whether the student answer matches the reference.";
+  const user = "## Prompt\nWhat does HTTP stand for?\n\n## Reference\nHyperText Transfer Protocol\n\n## Student answer\nhypertext transfer protocol";
+  const timeoutMs = 30_000;
+  const t0 = Date.now();
+  try {
+    const reqInit: RequestInit =
+      protocol === "anthropic"
+        ? {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "anthropic-version": ANTHROPIC_VERSION,
+              ...(apiKey ? { "x-api-key": apiKey } : {}),
+            },
+            body: JSON.stringify({ model, max_tokens: 64, temperature: 0.3, system, messages: [{ role: "user", content: user }] }),
+            redirect: "manual",
+            signal: AbortSignal.timeout(timeoutMs),
+          }
+        : {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Title": "Etude",
+              ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+            },
+            body: JSON.stringify({
+              model,
+              max_tokens: 64,
+              temperature: 0.3,
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content: user },
+              ],
+            }),
+            redirect: "manual",
+            signal: AbortSignal.timeout(timeoutMs),
+          };
+    const res = await fetch(url, reqInit);
+    const text = await res.text();
+    if (!res.ok) return { feedbackError: `HTTP ${res.status}: ${redactSecret(text.slice(0, 300), apiKey)}` };
+    let reply: { model?: string; content?: { type?: string; text?: string }[]; choices?: { message?: { content?: string } }[] };
+    try {
+      reply = JSON.parse(text) as typeof reply;
+    } catch {
+      return { feedbackError: `bad JSON from provider: ${redactSecret(text.slice(0, 200), apiKey)}` };
+    }
+    const content =
+      protocol === "anthropic"
+        ? Array.isArray(reply?.content)
+          ? reply.content.filter((b) => b?.type === "text" && typeof b.text === "string").map((b) => b.text).join("").trim()
+          : ""
+        : String(reply?.choices?.[0]?.message?.content ?? "").trim();
+    if (!content) return { feedbackError: "language model returned no text" };
+    return { feedback: { feedback: content, model: reply.model ?? model, ms: Date.now() - t0 } };
+  } catch (e) {
+    const err = e as { name?: string; message?: string };
+    const msg = err?.name === "TimeoutError" ? `timed out after ${timeoutMs} ms` : String(err?.message ?? e);
+    return { feedbackError: redactSecret(msg, apiKey) };
+  }
 }

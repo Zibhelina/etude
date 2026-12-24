@@ -14,9 +14,9 @@ export const routes = {
   market: "Can't reach the Market.",
   study: "All done for now",
   watch: "Nothing to watch",
-  agents: "Set up AI",
-  etudex: "Set up AI",
-  ask: "Set up AI",
+  agents: "Connect an AI to start chatting",
+  etudex: "Connect an AI to start chatting",
+  ask: "Connect an AI to start chatting",
 };
 
 export const phoneRoutes = {
@@ -27,9 +27,9 @@ export const phoneRoutes = {
   agenda: "Dial",
   calendar: "Dial",
   settings: "Appearance",
-  agents: "Etudex is turned off",
-  etudex: "Etudex is turned off",
-  ask: "Etudex is turned off",
+  agents: "Connect an AI to start chatting",
+  etudex: "Connect an AI to start chatting",
+  ask: "Connect an AI to start chatting",
 };
 
 export const routeText = (route, phone) => (phone ? phoneRoutes : routes)[route];

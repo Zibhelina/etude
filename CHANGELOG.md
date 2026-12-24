@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.10.2
+
+- **Notebook, Study, Home & Ask polish:** Added recursive folder timestamps, square note cards, and a resizable Quick Peek drawer in Notebook; removed the duplicate back button in Folder Explorer; unified back navigation buttons and rounded search bars across Desktop; made the Desktop Home month calendar fill its section span; removed subtext captions from flashcard rating buttons in Study; and added a Copy button on desktop and tablet Ask code blocks.
+- **Agents Cluster Graph:** Added a Cluster Graph view to Agents with a responsive command bar for inspecting multi-agent rooms and runs.
+- **Sync, Share, Desktop & Core reliability:** Prevented reverse-proxy ETag loops on Sync snapshots, hardened the Desktop engine watchdog and Electron webviews, cut idle SQLite churn, included query strings in the server's immutable gzip cache key, hardened SQLite transactions, calendar recurrence, formulas, local folders, symlink/agent-guard/route validation, and database/note concurrent merges, timeline windowing, and canvas recovery.
+- **Performance & codebase modularization:** Trimmed the initial JS/CSS boot graph, isolated lazy-load error boundaries, fixed bfcache realtime teardown, resolved draft/dictation/settings races, optimized deck/calendar/spellcheck hot paths, modularized core/server/CLI/UI/CSS monoliths with stricter lint and TypeScript checks (`no-unused-vars`, zero explicit `any` across UI pages/components, server, and CLI), and added architecture invariant checks.
+
 ## 3.10.1
 
 - **Desktop Deck Detail — full-bleed Poster view & inline Stats tab:** Added a full-bleed **Poster** header layout to Desktop Deck Detail (`Poster | Card | Split`) with edge-to-edge artwork, frosted topbar controls, and smooth dark/light fades; moved **Stats** directly into the Deck Detail tab bar (`Overview · Cards · Stats · Options · Manage`) and removed it from the `···` menu; quieted secondary hero actions (`+ Add cards`, `Custom study`) so `Study · N` stays the clear focal point; and refined the Card Stack radial backdrop and pill controls.

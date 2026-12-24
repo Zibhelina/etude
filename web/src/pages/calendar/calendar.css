@@ -291,6 +291,7 @@
 
 .cal-rail[data-open="false"] {
   display: none;
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -1702,7 +1703,8 @@ html.dark .cal-native-input {
     box-shadow: var(--et-glass-shadow-lg);
     animation: none;
     transform: translateX(0);
-    transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease;
+    visibility: visible;
+    transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease, visibility 0ms linear 0ms;
   }
 
   .cal-rail[data-open="true"] {
@@ -1713,7 +1715,9 @@ html.dark .cal-native-input {
     display: flex;
     transform: translateX(-104%);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
+    transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease, visibility 0ms linear 170ms;
   }
 
   .cal-rail-backdrop {
@@ -4180,14 +4184,17 @@ html[data-device="phone"][data-keyboard-lift] .cal-p-sheet[data-tall] .cal-p-she
   box-shadow: var(--et-glass-shadow-lg);
   animation: none;
   transform: translate3d(0, 0, 0);
-  transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease;
+  visibility: visible;
+  transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease, visibility 0ms linear 0ms;
 }
 
 .cal-planner[data-overlay="true"][data-open="false"] {
   display: flex;
   transform: translate3d(104%, 0, 0);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition: transform 170ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease, visibility 0ms linear 170ms;
 }
 
 .cal-planner-backdrop {

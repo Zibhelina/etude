@@ -165,13 +165,13 @@ test("with no tombstones a deck installs under the pack's ids: no Sync, or Sync 
   const out = installFile(e, v1);
   assert.equal(out.remap, undefined);
   assert.deepEqual(itemIds(e), ["p1", "p2"]);
-  assert.equal("remap" in installedEntries(e).pharm, false);
+  assert.equal("remap" in installedEntries(e)["deck/pharm"], false);
   assert.deepEqual(packItemIds(e, v1.content.items), {});
-  // Without Sync a deleted deck still reads as installed, and installing it again uses the same ids.
+  // Without Sync a deleted deck reads as gone so it can be reinstalled cleanly under the same ids.
   e.deleteDeck("Pharm", { items: true });
-  assert.equal(installState(e, metaOf(v1)), "installed");
+  assert.equal(installState(e, metaOf(v1)), null);
   const again = installFile(e, v1);
-  assert.equal(again.result, "updated");
+  assert.equal(again.result, "created");
   assert.equal(again.remap, undefined);
   assert.deepEqual(itemIds(e), ["p1", "p2"]);
 
@@ -208,7 +208,7 @@ test("a deck deleted on a synced collection installs again under fresh ids, even
     const r = installFile(e, v1);
     assert.equal(r.result, "created", "a deck Sync took away is installed afresh");
     assert.deepEqual(r.remap, { p1: "p1.r1", p2: "p2.r1" });
-    assert.deepEqual(installedEntries(e).pharm.remap, { p1: "p1.r1", p2: "p2.r1" });
+    assert.deepEqual(installedEntries(e)["deck/pharm"].remap, { p1: "p1.r1", p2: "p2.r1" });
     assert.deepEqual(itemIds(e), ["p1.r1", "p2.r1"]);
     assert.deepEqual(e.db.all("SELECT face FROM cards WHERE item_id = 'p1.r1' ORDER BY face").map((x) => x.face), faces, "cards follow the new id");
     // What the projection makes of the registers: the old ids stay deleted, the new ones show.

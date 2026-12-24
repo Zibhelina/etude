@@ -1,7 +1,7 @@
 // Reactive localStorage-backed state hook for Agenda's Lightweight Daily Planner.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import type { CalendarEvent, CalendarOccurrence } from "@/lib/api";
+import { api, type CalendarEvent, type CalendarOccurrence } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import type { TranslateParams } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
@@ -13,7 +13,9 @@ import {
   DAILY_PLANNER_STORAGE_KEY,
   addTask,
   clearScheduledByEventId,
+  clearScheduledByEventIds,
   clearTaskScheduled,
+  computeEventDurationMin,
   deleteTask,
   getDayProgress,
   getTasksForDay,
@@ -23,6 +25,7 @@ import {
   serializeDailyPlanStore,
   suggestTimeBlockSlot,
   toggleTask,
+  updateScheduledByEventId,
   type DailyPlanStore,
   type DailyPlanTask,
   type PlannerProgress,
@@ -85,10 +88,15 @@ export interface DailyPlannerController {
   markScheduled: (
     day: string,
     taskId: string,
-    schedule: { eventId?: string | null; startAt: string; durationMin?: PlannerScheduleDuration | null },
+    schedule: { eventId?: string | null; startAt: string; durationMin?: number | null },
+  ) => void;
+  updateScheduledByEvent: (
+    eventId: string,
+    schedule: { eventId?: string | null; startAt: string; durationMin?: number | null },
   ) => void;
   clearScheduled: (day: string, taskId: string) => void;
   clearScheduledByEvent: (eventId: string) => void;
+  clearScheduledByEvents: (eventIds: Iterable<string>) => void;
 }
 
 export function useDailyPlanner(day: string): DailyPlannerController {
@@ -161,10 +169,22 @@ export function useDailyPlanner(day: string): DailyPlannerController {
     (
       targetDay: string,
       taskId: string,
-      schedule: { eventId?: string | null; startAt: string; durationMin?: PlannerScheduleDuration | null },
+      schedule: { eventId?: string | null; startAt: string; durationMin?: number | null },
     ) => {
       const current = readSnapshot();
       const next = markTaskScheduled(current, targetDay, taskId, schedule);
+      if (next !== current) writeSnapshot(next);
+    },
+    [],
+  );
+
+  const updateScheduledByEvent = useCallback(
+    (
+      eventId: string,
+      schedule: { eventId?: string | null; startAt: string; durationMin?: number | null },
+    ) => {
+      const current = readSnapshot();
+      const next = updateScheduledByEventId(current, eventId, schedule);
       if (next !== current) writeSnapshot(next);
     },
     [],
@@ -182,6 +202,12 @@ export function useDailyPlanner(day: string): DailyPlannerController {
     if (next !== current) writeSnapshot(next);
   }, []);
 
+  const clearScheduledByEvents = useCallback((eventIds: Iterable<string>) => {
+    const current = readSnapshot();
+    const next = clearScheduledByEventIds(current, eventIds);
+    if (next !== current) writeSnapshot(next);
+  }, []);
+
   return {
     tasks,
     progress,
@@ -190,8 +216,10 @@ export function useDailyPlanner(day: string): DailyPlannerController {
     remove,
     moveToTomorrow,
     markScheduled,
+    updateScheduledByEvent,
     clearScheduled,
     clearScheduledByEvent,
+    clearScheduledByEvents,
   };
 }
 
@@ -256,8 +284,29 @@ export function useCalendarPlannerBridge({
       planner.markScheduled(pending.day, pending.taskId, {
         eventId: ev.id,
         startAt: ev.startAt,
-        durationMin: ev.allDay ? null : pending.durationMin,
+        durationMin: computeEventDurationMin(ev.startAt, ev.endAt, ev.allDay),
       });
+    },
+    [planner],
+  );
+
+  const onEventUpdated = useCallback(
+    (ev: CalendarEvent, previousEventId?: string) => {
+      const pending = pendingScheduleRef.current;
+      if (pending) pendingScheduleRef.current = null;
+      const durationMin = computeEventDurationMin(ev.startAt, ev.endAt, ev.allDay);
+      planner.updateScheduledByEvent(previousEventId ?? ev.id, {
+        eventId: ev.id,
+        startAt: ev.startAt,
+        durationMin,
+      });
+      if (pending) {
+        planner.markScheduled(pending.day, pending.taskId, {
+          eventId: ev.id,
+          startAt: ev.startAt,
+          durationMin,
+        });
+      }
     },
     [planner],
   );
@@ -269,16 +318,105 @@ export function useCalendarPlannerBridge({
     [planner],
   );
 
+  const onCalendarDeleted = useCallback(
+    (calendarId: string, loadedEvents: readonly CalendarOccurrence[]) => {
+      const gone = new Set<string>();
+      for (const ev of loadedEvents) {
+        if (ev.calendarId === calendarId) {
+          gone.add(ev.id);
+          if (ev.masterId) gone.add(ev.masterId);
+        }
+      }
+      if (gone.size > 0) planner.clearScheduledByEvents(gone);
+      // Also clear any off-window tasks whose backing event was removed with the deleted calendar.
+      const remaining = new Set<string>();
+      for (const list of Object.values(readSnapshot())) {
+        for (const task of list) {
+          if (task.scheduledEventId && !gone.has(task.scheduledEventId)) {
+            remaining.add(task.scheduledEventId);
+          }
+        }
+      }
+      if (remaining.size > 0) {
+        void Promise.all(
+          [...remaining].map(async (id) => {
+            try {
+              await api.calendarEvent(id);
+              return null;
+            } catch {
+              return id;
+            }
+          }),
+        ).then((missing) => {
+          const toClear = missing.filter((id): id is string => id !== null);
+          if (toClear.length > 0) planner.clearScheduledByEvents(toClear);
+        });
+      }
+    },
+    [planner],
+  );
+
   const clearPendingSchedule = useCallback(() => {
     pendingScheduleRef.current = null;
   }, []);
 
   const scheduleTask = useCallback(
-    (task: DailyPlanTask, durationMin: PlannerScheduleDuration, visibleEvents: readonly CalendarOccurrence[]) => {
-      const slot = suggestTimeBlockSlot(selectedDay, visibleEvents, durationMin, new Date());
-      pendingScheduleRef.current = { day: selectedDay, taskId: task.id, durationMin };
-      if (isPhone) setOpen(false);
-      setEditorSeed({ mode: "create", title: task.title, startAt: slot.startAt, endAt: slot.endAt, allDay: false });
+    (
+      task: DailyPlanTask,
+      durationMin: PlannerScheduleDuration,
+      visibleEvents: readonly CalendarOccurrence[],
+      allEvents: readonly CalendarOccurrence[] = visibleEvents,
+    ) => {
+      const openCreate = () => {
+        const slot = suggestTimeBlockSlot(selectedDay, visibleEvents, durationMin, new Date());
+        pendingScheduleRef.current = { day: selectedDay, taskId: task.id, durationMin };
+        if (isPhone) setOpen(false);
+        setEditorSeed({ mode: "create", title: task.title, startAt: slot.startAt, endAt: slot.endAt, allDay: false });
+      };
+
+      const openEdit = (existing: CalendarOccurrence) => {
+        pendingScheduleRef.current = { day: selectedDay, taskId: task.id, durationMin };
+        if (isPhone) setOpen(false);
+        if (existing.allDay) {
+          const others = visibleEvents.filter((e) => e.id !== existing.id);
+          const slot = suggestTimeBlockSlot(selectedDay, others, durationMin, new Date());
+          setEditorSeed({ mode: "edit", event: existing, allDay: false, startAt: slot.startAt, endAt: slot.endAt });
+        } else {
+          const startMs = Date.parse(existing.startAt);
+          const endAt = Number.isFinite(startMs)
+            ? new Date(startMs + durationMin * 60_000).toISOString()
+            : existing.endAt;
+          setEditorSeed({ mode: "edit", event: existing, allDay: false, startAt: existing.startAt, endAt });
+        }
+      };
+
+      if (task.scheduledEventId) {
+        const match = allEvents.find(
+          (e) => e.id === task.scheduledEventId || e.masterId === task.scheduledEventId,
+        );
+        if (match) {
+          openEdit(match);
+          return;
+        }
+        // Event might live outside the current calendar window; look it up before creating a duplicate.
+        void api
+          .calendarEvent(task.scheduledEventId)
+          .then((ev) => {
+            openEdit({
+              ...ev,
+              masterId: ev.id,
+              occurrenceKey: ev.recurrenceId ?? ev.startAt,
+              isRecurring: Boolean(ev.rrule || ev.recurrenceId),
+              isOverride: Boolean(ev.recurrenceId),
+            });
+          })
+          .catch(() => {
+            openCreate();
+          });
+        return;
+      }
+
+      openCreate();
     },
     [selectedDay, isPhone, setEditorSeed],
   );
@@ -290,7 +428,11 @@ export function useCalendarPlannerBridge({
     [planner, t],
   );
 
-  const buildProps = (todayDueCount: number | null, visibleEvents: readonly CalendarOccurrence[]) => ({
+  const buildProps = (
+    todayDueCount: number | null,
+    visibleEvents: readonly CalendarOccurrence[],
+    allEvents: readonly CalendarOccurrence[] = visibleEvents,
+  ) => ({
     selectedDay,
     todayKey,
     studyTodayKey,
@@ -303,7 +445,7 @@ export function useCalendarPlannerBridge({
     onDeleteTask: planner.remove,
     onMoveToTomorrow: moveTomorrow,
     onScheduleTask: (task: DailyPlanTask, durationMin: PlannerScheduleDuration) =>
-      scheduleTask(task, durationMin, visibleEvents),
+      scheduleTask(task, durationMin, visibleEvents, allEvents),
     onStepDay: (delta: -1 | 1) => setAnchor((d) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + delta)),
     onJumpToday: () => setAnchor(new Date()),
     onOpenStudy: () => handleOpenStudy(studyTodayKey),
@@ -316,7 +458,9 @@ export function useCalendarPlannerBridge({
     toggle,
     remaining: planner.progress.remaining,
     onEventCreated,
+    onEventUpdated,
     onEventDeleted,
+    onCalendarDeleted,
     clearPendingSchedule,
     buildProps,
   };

@@ -57,8 +57,9 @@ const MAX_VALUE = 1000;
 export function marketDeckFor(e: Etude, deckName: string): { slug: string; version: string } | null {
   const name = deckName.trim();
   if (!name) return null;
-  for (const [slug, rec] of Object.entries(installedEntries(e))) {
+  for (const [key, rec] of Object.entries(installedEntries(e))) {
     if (rec.kind !== "deck" && rec.kind !== "course") continue;
+    const slug = key.startsWith(`${rec.kind}/`) ? key.slice(rec.kind.length + 1) : key;
     if ((rec.ids ?? []).some((top) => name === top || name.startsWith(top + "::"))) return /^[a-z0-9][a-z0-9-]{0,63}$/.test(slug) ? { slug, version: rec.version ?? "" } : null;
   }
   return null;

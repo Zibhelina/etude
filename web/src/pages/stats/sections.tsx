@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { fmtDate, fmtDateTime, t, useI18n } from "@/lib/i18n";
 import { useNarrow } from "@/lib/device";
 import { usePhone } from "@/lib/phone";
-import { type D, type DeckRoll, num, pct, rollUp, shortName, statesParts, studyUrl, weeksOf } from "./model";
+import { type D, type DeckRoll, deckScopeQuery, num, pct, rollUp, shortName, statesParts, studyUrl, weeksOf } from "./model";
 import { Empty, Foot, Section, Seg, rich } from "./layout";
 
 // ------------------------------------------------------------------ habits
@@ -210,7 +210,7 @@ export function WeakTags({ stats: s, target, deck, aside }: { stats: Stats; targ
   const seen = inGroup.filter((item) => item.seen > 0).sort((a, b) => a.recall! - b.recall! || b.seen - a.seen);
   const unseen = inGroup.filter((item) => item.seen === 0).length;
   const shown = all ? seen : seen.slice(0, 5);
-  const scope = deck ? `deck:"${deck}" ` : "";
+  const scope = deckScopeQuery(deck);
   return (
     <Section
       icon={Target} q={t("stats.weak.question")}
@@ -369,7 +369,7 @@ export function AnswersSection({ stats: s }: { stats: Stats; d?: D }) {
 
 export function StrengthSection({ stats: s, deck }: { stats: Stats; deck?: string }) {
   const { t } = useI18n();
-  const scope = deck ? `deck:"${deck}" ` : "";
+  const scope = deckScopeQuery(deck);
   const names = [
     t("stats.strength.bin.under1d"),
     t("stats.strength.bin.1to3d"),

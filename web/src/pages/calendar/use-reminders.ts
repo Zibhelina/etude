@@ -5,7 +5,12 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { api, type CalendarOccurrence } from "@/lib/api";
 import { navigate } from "@/lib/router";
-import { fromDayKey } from "./calendar-utils";
+
+/** Inline YYYY-MM-DD local-date parser so App.tsx doesn't pull 40 KB calendar-utils.ts into app-shell. */
+function fromDayKey(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1, 0, 0, 0, 0);
+}
 
 const FIRED_KEY = "etude.calendar.reminders.fired";
 const MAX_FIRED = 200;
@@ -116,15 +121,75 @@ export function CalendarReminders({ enabled = true }: { enabled?: boolean }) {
       }
     };
 
-    void refresh(false);
-    const fetchTimer = window.setInterval(() => void refresh(false), REFRESH_MS);
-    const checkTimer = window.setInterval(evaluate, CHECK_MS);
-    const onFocus = () => void refresh(true);
+    let fetchTimer: number | undefined;
+    let checkTimer: number | undefined;
+    let hiddenTimer: number | undefined;
+    const clearHiddenTimer = () => {
+      window.clearTimeout(hiddenTimer);
+      hiddenTimer = undefined;
+    };
+    const scheduleNextHidden = () => {
+      clearHiddenTimer();
+      if (!alive || !document.hidden) return;
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      const nowMs = Date.now();
+      let nextMs = Infinity;
+      for (const ev of cacheRef.current) {
+        if (!ev.reminders.length || ev.status === "cancelled") continue;
+        const startMs = ev.allDay ? fromDayKey(ev.startAt).getTime() : Date.parse(ev.startAt);
+        if (!Number.isFinite(startMs)) continue;
+        for (const mins of ev.reminders) {
+          const triggerMs = startMs - mins * 60_000;
+          if (triggerMs < nowMs - WINDOW_GRACE_MS) continue;
+          const key = `${ev.id}:${ev.occurrenceKey}:${mins}`;
+          if (firedRef.current.has(key)) continue;
+          if (triggerMs < nextMs) nextMs = triggerMs;
+        }
+      }
+      if (!Number.isFinite(nextMs)) return;
+      const delay = Math.min(2_147_483_647, Math.max(0, nextMs - nowMs));
+      hiddenTimer = window.setTimeout(() => {
+        hiddenTimer = undefined;
+        evaluate();
+        scheduleNextHidden();
+      }, delay);
+    };
+    const startTimers = () => {
+      clearHiddenTimer();
+      if (fetchTimer === undefined) fetchTimer = window.setInterval(() => void refresh(false), REFRESH_MS);
+      if (checkTimer === undefined) checkTimer = window.setInterval(evaluate, CHECK_MS);
+    };
+    const stopTimers = () => {
+      window.clearInterval(fetchTimer);
+      window.clearInterval(checkTimer);
+      fetchTimer = undefined;
+      checkTimer = undefined;
+      clearHiddenTimer();
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        stopTimers();
+        scheduleNextHidden();
+      } else {
+        evaluate();
+        void refresh(true);
+        startTimers();
+      }
+    };
+    const onFocus = () => {
+      if (!document.hidden) void refresh(true);
+    };
+
+    if (!document.hidden) {
+      void refresh(false);
+      startTimers();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
     return () => {
       alive = false;
-      window.clearInterval(fetchTimer);
-      window.clearInterval(checkTimer);
+      stopTimers();
+      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onFocus);
     };
   }, [enabled]);

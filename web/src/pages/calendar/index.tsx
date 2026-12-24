@@ -250,7 +250,11 @@ export function CalendarPage() {
   useCalendarKeys({ view, setAnchor, railOpen, setRailOpen, plannerOpen: planner.open, setPlannerOpen: planner.setOpen, popover, setPopover, searchOpen, setSearchOpen, mobileSearchOpen, setMobileSearchOpen, searchRef, shellRef, isRailOverlay, isPlannerOverlay, isCompactSearch, isCompactWeek, setView, togglePlanner: planner.toggle, handleNewEvent });
 
   const { handleImportFile, handleToggleCalendar, handleSyncCalendar, handleExportCalendar, handleMoveOrResizeTimed, handleMoveEventToDay, handleExportAgendaIcs, handleDuplicateEvent, handleDeleteEvent, handleSaveEvent, handleSubmitCalendarForm, handleSubscribe, applyMove, handleDeleteCalendar } = useCalendarActions({
-    t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated: planner.onEventCreated, onEventDeleted: planner.onEventDeleted,
+    t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility,
+    onEventCreated: planner.onEventCreated,
+    onEventUpdated: planner.onEventUpdated,
+    onEventDeleted: planner.onEventDeleted,
+    onCalendarDeleted: (calId) => planner.onCalendarDeleted(calId, events),
   });
 
   const handleClickEvent = useCallback((ev: CalendarOccurrence, rect: DOMRect) => setPopover({ event: ev, rect }), []);
@@ -302,7 +306,7 @@ export function CalendarPage() {
     }
   };
 
-  const plannerCommonProps = planner.buildProps(todayDueCount, visibleEvents);
+  const plannerCommonProps = planner.buildProps(todayDueCount, visibleEvents, events);
 
   return (
     <div ref={shellRef} className="cal-shell" data-calendar-root>

@@ -27,10 +27,12 @@ interface CalendarActionsInput {
   refresh: () => void;
   visibility: ReturnType<typeof createVisibilityEdits>;
   onEventCreated?: (ev: CalendarEvent) => void;
+  onEventUpdated?: (ev: CalendarEvent, previousEventId?: string) => void;
   onEventDeleted?: (eventId: string) => void;
+  onCalendarDeleted?: (calendarId: string) => void;
 }
 
-export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated, onEventDeleted }: CalendarActionsInput) {
+export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars, setSyncingIds, setPopover, editorSeed, calForm, setPendingMove, refresh, visibility, onEventCreated, onEventUpdated, onEventDeleted, onCalendarDeleted }: CalendarActionsInput) {
   // ---------------------------------------------------------------- Handlers
 
   const handleToggleCalendar = async (cal: CalendarInfo) => {
@@ -107,6 +109,7 @@ export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars,
 
   const handleDeleteCalendar = async (cal: CalendarInfo) => {
     await api.deleteCalendar(cal.id);
+    onCalendarDeleted?.(cal.id);
     toast.success(`Deleted “${cal.name}”`);
     setPopover(null);
     refresh();
@@ -144,11 +147,12 @@ export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars,
   const handleSaveEvent = async (input: CalendarEventInput, scope: CalendarEditScope) => {
     if (editorSeed?.mode === "edit" && editorSeed.event) {
       const ev = editorSeed.event;
-      await api.updateCalendarEvent(ev.id, {
+      const updated = await api.updateCalendarEvent(ev.id, {
         ...calendarEditPatch(ev, input),
         scope,
         occurrenceKey: ev.occurrenceKey,
       });
+      onEventUpdated?.(updated, ev.id);
       toast.success(t("calendar.event.updated"));
     } else {
       const created = await api.createCalendarEvent(input);
@@ -162,6 +166,7 @@ export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars,
   const handleDeleteEvent = async (ev: CalendarOccurrence, scope: CalendarEditScope) => {
     await api.deleteCalendarEvent(ev.id, { scope, occurrenceKey: ev.occurrenceKey });
     onEventDeleted?.(ev.id);
+    if (scope === "all" && ev.masterId && ev.masterId !== ev.id) onEventDeleted?.(ev.masterId);
     toast.success(t("calendar.event.deleted"));
     setPopover(null);
     refresh();
@@ -196,18 +201,19 @@ export function useCalendarActions({ t, showPastAgenda, calendars, setCalendars,
 
   const applyMove = useCallback(async (move: PendingMove, scope: CalendarEditScope) => {
     try {
-      await api.updateCalendarEvent(move.event.id, {
+      const updated = await api.updateCalendarEvent(move.event.id, {
         startAt: move.startAt,
         endAt: move.endAt,
         allDay: move.allDay,
         scope,
         occurrenceKey: move.event.occurrenceKey,
       });
+      onEventUpdated?.(updated, move.event.id);
       refresh();
     } catch (err) {
       toast.error((err as Error).message);
     }
-  }, [refresh]);
+  }, [onEventUpdated, refresh]);
 
   const handleMoveOrResizeTimed = useCallback((ev: CalendarOccurrence, startIso: string, endIso: string) => {
     const move: PendingMove = { event: ev, startAt: startIso, endAt: endIso };

@@ -74,7 +74,7 @@ export function useCalendarData({ isPhone, view, anchor, overlays, plannerOpen, 
     [anchor, isPhone, view, showPastAgenda, isCompactWeek, todayKey],
   );
   const [todayDueCount, setTodayDueCount] = useState<number | null>(null);
-  const winCoversStudyToday = win.startDay <= studyTodayKey && win.endDay >= studyTodayKey;
+  const winCoversStudyToday = win.startDay <= studyTodayKey && win.endDay > studyTodayKey;
 
   const visibility = useRef(createVisibilityEdits()).current;
   useEffect(() => {

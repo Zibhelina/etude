@@ -28,7 +28,22 @@ export interface MarketSummaryFields {
   plugin?: { permissions?: string[]; platforms?: string[] };
   course?: { lessons?: number; units?: string[]; lessonTitles?: string[] };
 }
-export const summaryOf = (e: MarketEntry) => e.summary as MarketSummaryFields;
+const FALLBACK_THEME: Theme = { id: "default", name: "Theme", scheme: "dark", vars: {} };
+
+export const hasThemeSummary = (e: MarketEntry): boolean =>
+  Boolean(e.summary && typeof e.summary === "object" && (e.summary as Partial<MarketSummaryFields>).theme);
+
+/** Safely normalizes `entry.summary`, guarding legacy indexes that omit `summary`. */
+export const summaryOf = (e: MarketEntry): MarketSummaryFields => {
+  const raw = (e.summary && typeof e.summary === "object" ? e.summary : {}) as Partial<MarketSummaryFields>;
+  return {
+    ...raw,
+    theme: raw.theme ?? { ...FALLBACK_THEME, id: e.id, name: e.name },
+    decks: Array.isArray(raw.decks) ? raw.decks : [],
+    types: Array.isArray(raw.types) ? raw.types : [],
+    samples: Array.isArray(raw.samples) ? raw.samples : [],
+  };
+};
 
 export const partsOf = (decks: string[] = []) => decks.filter((d) => d.includes("::")).map((d) => d.split("::").pop()!);
 export const kb = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${fmtFixed(b / 1e6, 1)} MB`);
@@ -44,4 +59,5 @@ const GRADER_KEY: Record<string, string> = { self: "market.grader.self", script:
 export const kindLabel = (k: MarketKind) => t(KIND_KEY[k]);
 export const graderWord = (g: string) => (GRADER_KEY[g] ? t(GRADER_KEY[g]) : g);
 /** "script, ai": how a card type checks answers, in words. */
-export const graderWords = (types: MarketSummaryFields["types"]) => types!.map((ty) => graderWord(ty.grader!)).join(", ");
+export const graderWords = (types: MarketSummaryFields["types"]) =>
+  (types ?? []).filter((ty) => Boolean(ty?.grader)).map((ty) => graderWord(ty.grader!)).join(", ");

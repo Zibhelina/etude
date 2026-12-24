@@ -642,13 +642,105 @@ export function precedingSeries(target: CalendarEvent, occKey: string) {
   return { truncated, keptExdates };
 }
 
-export function followingRule(target: CalendarEvent, occKey: string, patch: CalendarEventPatch) {
+/**
+ * Shifts an RRULE's `UNTIL` bound by the same wall-clock delta as a moved recurring series
+ * (or clears `UNTIL` if shifting would still leave it before `toStart` or out of range) so
+ * moving a bounded recurring event never causes it to vanish.
+ */
+export function shiftRRuleUntil(
+  rrule: string,
+  fromStart: string,
+  toStart: string,
+  oldAllDay: boolean,
+  newAllDay: boolean,
+  oldZone: string,
+  newZone: string,
+): string {
+  const rule = parseRRule(rrule);
+  if (!rule.until) return rrule;
+
+  const dayOf = (stamp: string, allDay: boolean, zone: string): string => {
+    if (allDay || isValidDay(stamp)) return stamp.slice(0, 10);
+    const w = utcToWallClock(Date.parse(stamp), zone);
+    return formatDay(w.year, w.month, w.day);
+  };
+
+  const fromDay = dayOf(fromStart, oldAllDay, oldZone);
+  const toDay = dayOf(toStart, newAllDay, newZone);
+
+  if (newAllDay || /^\d{8}$/.test(rule.until)) {
+    const lim = untilLimit(rule.until, oldZone);
+    const untilDay = lim.ms !== null
+      ? (() => {
+          const w = utcToWallClock(lim.ms, oldZone);
+          return formatDay(w.year, w.month, w.day);
+        })()
+      : lim.day;
+    if (!untilDay) return rrule;
+    const shifted = addDays(untilDay, diffDays(fromDay, toDay));
+    rule.until = shifted.length === 10 && isValidDay(shifted) && shifted >= toDay
+      ? shifted.replace(/-/g, "")
+      : null;
+    return serializeRRule(rule);
+  }
+
+  const lim = untilLimit(rule.until, oldZone);
+  if (lim.ms === null) return rrule;
+  const isUtc = rule.until.endsWith("Z");
+  const dayDelta = diffDays(fromDay, toDay);
+  let timeDeltaSec = 0;
+  if (!oldAllDay) {
+    const fw = utcToWallClock(Date.parse(fromStart), oldZone);
+    const tw = utcToWallClock(Date.parse(toStart), newZone);
+    timeDeltaSec = (tw.hour * 3600 + tw.minute * 60 + tw.second) - (fw.hour * 3600 + fw.minute * 60 + fw.second);
+  }
+  const uw = utcToWallClock(lim.ms, oldZone);
+  const sw = new Date(Date.UTC(uw.year, uw.month - 1, uw.day + dayDelta, uw.hour, uw.minute, uw.second + timeDeltaSec));
+  const nextWall = {
+    year: sw.getUTCFullYear(),
+    month: sw.getUTCMonth() + 1,
+    day: sw.getUTCDate(),
+    hour: sw.getUTCHours(),
+    minute: sw.getUTCMinutes(),
+    second: sw.getUTCSeconds(),
+  };
+  const nextUntilMs = wallClockToUtc(nextWall, newZone);
+  const toMs = Date.parse(toStart);
+  if (!Number.isFinite(nextUntilMs) || nextWall.year < 1 || nextWall.year > 9999 || nextUntilMs < toMs) {
+    rule.until = null;
+  } else if (isUtc) {
+    rule.until = new Date(nextUntilMs).toISOString().replace(/[-:]|\.\d{3}/g, "");
+  } else {
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    rule.until = `${String(nextWall.year).padStart(4, "0")}${p2(nextWall.month)}${p2(nextWall.day)}T${p2(nextWall.hour)}${p2(nextWall.minute)}${p2(nextWall.second)}`;
+  }
+  return serializeRRule(rule);
+}
+
+export function followingRule(
+  target: CalendarEvent,
+  occKey: string,
+  patch: CalendarEventPatch,
+  nextStart?: string,
+  nextAllDay?: boolean,
+  nextZone?: string,
+) {
   if (patch.rrule !== undefined) return normalizeRRule(patch.rrule);
   if (!target.rrule) return null;
   const rule = parseRRule(target.rrule);
-  if (rule.count === null) return target.rrule;
-  const remaining = Math.max(1, rule.count - countOccurrencesBefore(target, occKey));
-  return remaining === 1 ? null : serializeRRule({ ...rule, count: remaining });
+  if (rule.count !== null) {
+    const remaining = Math.max(1, rule.count - countOccurrencesBefore(target, occKey));
+    return remaining === 1 ? null : serializeRRule({ ...rule, count: remaining });
+  }
+  if (rule.until !== null) {
+    const toStart = nextStart ?? occKey;
+    const toAllDay = nextAllDay ?? target.allDay;
+    const toZone = nextZone ?? target.timezone;
+    if (toStart !== occKey || toAllDay !== target.allDay || toZone !== target.timezone) {
+      return shiftRRuleUntil(target.rrule, occKey, toStart, target.allDay, toAllDay, target.timezone, toZone);
+    }
+  }
+  return target.rrule;
 }
 
 export function exceptionShift(source: CalendarEvent, next: CalendarEvent, overrides: CalendarEvent[], patch: CalendarEventPatch, split?: string) {

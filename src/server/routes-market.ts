@@ -6,7 +6,8 @@ import { createHash } from "node:crypto";
 import type { Etude } from "../core/engine.ts";
 import { pingFreeInstall } from "../core/account.ts";
 import { applyUpdate, updateStatus } from "../core/update.ts";
-import { DEFAULT_MARKET, buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, type SubmissionInput, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
+import { DEFAULT_MARKET, buildSubmission, fetchPaidMedia, fetchComingSoon, fetchComingSoonAsset, fetchMarketMedia, fetchCover, fetchEntry, fetchIndex, findInstalled, ghStatus, installEntry, installState, installedEntries, manualPublishUrl, marketSettings, type SubmissionInput, publishFileAsync, summarize, entryPath, entryJson, forgetInstall, type MarketKind } from "../core/market.ts";
+import { isMarketKind } from "../core/market-entry.ts";
 import { body } from "./http.ts";
 import type { AppOptions } from "./route-ctx.ts";
 
@@ -48,7 +49,17 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     const [index, soon] = await Promise.all([fetchIndex(cfg.url, { refresh }), fetchComingSoon(cfg.url, { refresh })]);
     const installed = installedEntries(etude);
     // Every entry, with the authors you hid: the lists leave theirs out, Yours and a direct link still reach them.
-    return c.json({ ...cfg, generated: index.generated, comingSoon: soon.entries, entries: index.entries.map((x) => ({ ...x, installed: installState(etude, x, installed), installedIds: installed[x.id]?.kind === x.kind ? installed[x.id].ids : [] })), selectedTheme: etude.currentTheme().id, hiddenAuthors: etude.hiddenAuthors().map((h) => h.author) });
+    return c.json({
+      ...cfg,
+      generated: index.generated,
+      comingSoon: soon.entries,
+      entries: index.entries.map((x) => {
+        const installedState = installState(etude, x, installed);
+        return { ...x, installed: installedState, installedIds: installedState ? (findInstalled(installed, x.kind, x.id)?.ids ?? []) : [] };
+      }),
+      selectedTheme: etude.currentTheme().id,
+      hiddenAuthors: etude.hiddenAuthors().map((h) => h.author),
+    });
   });
   app.get("/api/market/hidden-authors", (c) => c.json({ hiddenAuthors: etude.hiddenAuthors() }));
   app.post("/api/market/hide-author", async (c) => c.json(etude.hideAuthor((await body(c)).author)));
@@ -115,7 +126,10 @@ export function marketRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
     void pingFreeInstall(etude, out, marketSettings(etude).url);
     return c.json(out);
   });
-  app.post("/api/market/forget", async (c) => c.json({ forgot: forgetInstall(etude, String((await body(c)).id ?? "")) }));
+  app.post("/api/market/forget", async (c) => {
+    const b = await body<{ id?: unknown; kind?: unknown }>(c);
+    return c.json({ forgot: forgetInstall(etude, String(b.id ?? ""), isMarketKind(b.kind) ? b.kind : undefined) });
+  });
   app.get("/api/market/publish/status", (c) => c.json({ ...ghStatus(), repo: marketSettings(etude).repo }));
   app.post("/api/market/publish", async (c) => {
     const b = await body<SubmissionInput & { dryRun?: unknown; full?: unknown }>(c);

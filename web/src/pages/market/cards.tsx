@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { CloudDownload, Hourglass, Loader2 } from "lucide-react";
 import { t, useI18n } from "@/lib/i18n";
 import { themeStyle, ThemeSwatches } from "@/components/settings-theme-preview";
@@ -18,14 +19,25 @@ export function ItemIcon({ it }: { it: MarketAnyItem }) {
     return <span className="mk-ico is-aa" style={{ ...themeStyle(summaryOf(it.e).theme), background: "var(--background)", color: "var(--foreground)" }} aria-hidden="true">Aa</span>;
   }
   const Icon = isSoon(it) ? Hourglass : KIND_ICON[it.paid ? "deck" : it.e.kind];
-  return <span className="mk-ico" aria-hidden="true">{it.e.cover ? <CoverImage it={it} lazy /> : <Icon />}</span>;
+  return <span className="mk-ico" aria-hidden="true">{it.e.cover ? <CoverImage it={it} lazy fallback={<Icon />} /> : <Icon />}</span>;
 }
 
-/** The entry's cover from wherever its kind of entry keeps it. */
-export function CoverImage({ it, lazy }: { it: MarketAnyItem; lazy?: boolean }) {
+/** The entry's cover from wherever its kind of entry keeps it, falling back cleanly on 404/network error. */
+export function CoverImage({ it, lazy, fallback = null }: { it: MarketAnyItem; lazy?: boolean; fallback?: ReactNode }) {
+  const src = it.paid
+    ? it.e.cover
+    : isSoon(it)
+      ? api.comingSoonUrl(it.e.id, "cover")
+      : api.marketCoverUrl(it.e.kind, it.e.id);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  if (!src || failed) return <>{fallback}</>;
   const loading = lazy ? "lazy" as const : undefined;
-  if (it.paid) return <img src={it.e.cover} alt="" loading={loading} draggable={false} />;
-  return <EtudeImg src={isSoon(it) ? api.comingSoonUrl(it.e.id, "cover") : api.marketCoverUrl(it.e.kind, it.e.id)} alt="" loading={loading} draggable={false} />;
+  const onError = () => setFailed(true);
+  if (it.paid) return <img src={src} alt="" loading={loading} draggable={false} onError={onError} />;
+  return <EtudeImg src={src} alt="" loading={loading} draggable={false} onError={onError} />;
 }
 
 function ActionPill({ it, busy, trying, onAct }: { it: MarketAnyItem; busy: boolean; trying?: boolean; onAct(): void }) {
@@ -82,7 +94,21 @@ export function ThemeCard({ it, busy, trying, onOpen, onAct }: { it: MarketAnyIt
 /** What stands in for previews when an entry has none: its cover with its name, or its first sample cards. */
 export function EntryCover({ entry }: { entry: MarketEntry }) {
   useI18n();
-  if (entry.cover) return <TitledCover src={api.marketCoverUrl(entry.kind, entry.id)} eyebrow={kindLabel(entry.kind)} name={entry.name} official={official(entry.author)} />;
+  const [coverFailed, setCoverFailed] = useState(false);
+  useEffect(() => {
+    setCoverFailed(false);
+  }, [entry.kind, entry.id, entry.cover]);
+  if (entry.cover && !coverFailed) {
+    return (
+      <TitledCover
+        src={api.marketCoverUrl(entry.kind, entry.id)}
+        eyebrow={kindLabel(entry.kind)}
+        name={entry.name}
+        official={official(entry.author)}
+        onError={() => setCoverFailed(true)}
+      />
+    );
+  }
   const samples: string[] = summaryOf(entry).samples ?? [];
   return (
     <div className="flex size-full flex-col justify-center gap-2 p-5">

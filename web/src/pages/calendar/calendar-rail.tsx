@@ -371,7 +371,7 @@ export const CalendarRail = memo(function CalendarRail({
           aria-hidden="true"
         />
       )}
-      <aside className="cal-rail" data-open={open} inert={!open} aria-label="Calendars sidebar">
+      <aside className="cal-rail" data-open={open} inert={!open} aria-hidden={!open || undefined} aria-label="Calendars sidebar">
         <CalendarRailBody {...bodyProps} open={open} closeOnSelectDay={isOverlay} />
       </aside>
     </>

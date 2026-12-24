@@ -14,7 +14,7 @@ import { useLocation } from "@/lib/router";
 import { announceDataChange } from "@/lib/agent-events";
 import { notifyPluginsChanged } from "@/lib/plugins";
 import { OfficialSeal } from "@/components/market-official";
-import { ABOUT_KIND_KEY, ALREADY_LATEST_KEY, graderWords, kb, kindLabel, partsOf, summaryOf, type MarketItem } from "@/lib/market-helpers";
+import { ABOUT_KIND_KEY, ALREADY_LATEST_KEY, graderWords, hasThemeSummary, kb, kindLabel, partsOf, summaryOf, type MarketItem } from "@/lib/market-helpers";
 import { firstSentence, hasSeal, installDescription, official, openInstalledEntry } from "./model.ts";
 import { CoverImage, EntryCover, ItemIcon } from "./cards.tsx";
 import { TypePreview } from "./type-preview.tsx";
@@ -136,12 +136,12 @@ export function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, n
   }
 
   const p = partsOf(entry.kind === "deck" ? s.decks : []);
-  const types: { id: string; name: string }[] = entry.kind === "deck" ? s.types! : [];
+  const types: { id: string; name: string }[] = entry.kind === "deck" ? (s.types ?? []) : [];
   // The numbers row, App Store style: what people think first, then what you get, then the file facts.
   const info: InfoCell[] = [...socialCells(stats), AGE_CELL];
   // Parts and card types have their own sections below; keep item vs card counts explicit when multi-face types apply.
-  if (entry.kind === "deck") {
-    const itemsCount = Number(s.items);
+  if (entry.kind === "deck" && typeof s.items === "number" && Number.isFinite(s.items)) {
+    const itemsCount = s.items;
     const cardsCount = typeof s.cards === "number" && Number.isFinite(s.cards) && s.cards > 0 ? s.cards : null;
     if (cardsCount != null && cardsCount !== itemsCount) {
       info.push({ label: t("market.detail.included"), value: t("editor.common.itemCount", { count: itemsCount, n: fmtNumber(itemsCount) }) });
@@ -153,8 +153,11 @@ export function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, n
     }
   }
   if (entry.kind === "course" && Number(s.course?.lessons ?? 0) > 0) info.push({ label: t("market.detail.lessonsLabel", { count: Number(s.course!.lessons) }), value: fmtNumber(Number(s.course!.lessons)) });
-  if (entry.kind === "type") info.push({ label: t("market.detail.checks"), value: graderWords(s.types) });
-  if (entry.kind === "theme") info.push({ label: t("market.detail.look"), value: s.theme.scheme === "light" ? t("market.detail.schemeLight") : t("market.detail.schemeDark") });
+  if (entry.kind === "type") {
+    const checks = graderWords(s.types);
+    if (checks) info.push({ label: t("market.detail.checks"), value: checks });
+  }
+  if (entry.kind === "theme" && hasThemeSummary(entry)) info.push({ label: t("market.detail.look"), value: s.theme.scheme === "light" ? t("market.detail.schemeLight") : t("market.detail.schemeDark") });
   const item: MarketItem = { paid: false, key: sKey, e: entry };
   const source = `https://github.com/${repo}/blob/main/${entry.path}`;
   const platforms: string = entry.kind === "plugin" ? fmtList((s.plugin?.platforms ?? []).map((x: string) => x.charAt(0).toUpperCase() + x.slice(1))) : ALL_PLATFORMS;
@@ -166,7 +169,7 @@ export function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, n
       menu={menu}
       notice={notice}
       backdrop={entry.cover ? <CoverImage it={item} /> : null}
-      tint={entry.kind === "theme" ? s.theme.vars["--highlight"] ?? s.theme.vars["--primary"] : undefined}
+      tint={entry.kind === "theme" && hasThemeSummary(entry) ? s.theme.vars["--highlight"] ?? s.theme.vars["--primary"] : undefined}
       icon={<ItemIcon it={item} />}
       head={
         <>
@@ -195,7 +198,7 @@ export function EntryDetail({ entry, all, repo, inUse, trying, signedIn, menu, n
         </>
       )}
       info={info}
-      gallery={<MarketGallery entry={entry} cover={<EntryCover entry={entry} />} lead={entry.kind === "theme" ? themePreviews(entry) : undefined} />}
+      gallery={<MarketGallery entry={entry} cover={<EntryCover entry={entry} />} lead={entry.kind === "theme" && hasThemeSummary(entry) ? themePreviews(entry) : undefined} />}
       specs={specRows({
         creator: official(entry.author) ? "Etude" : entry.author,
         version: entry.version,

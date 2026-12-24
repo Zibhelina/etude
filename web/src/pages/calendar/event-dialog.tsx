@@ -117,23 +117,26 @@ export function EventDialog({
 
     if (seed.mode === "edit" && seed.event) {
       const ev = seed.event;
+      const editAllDay = seed.allDay !== undefined ? seed.allDay : ev.allDay;
+      const editStartAt = seed.startAt ?? ev.startAt;
+      const editEndAt = seed.endAt ?? ev.endAt;
       setTitle(ev.title);
       setCalendarId(ev.calendarId);
       setColor(ev.color);
-      setAllDay(ev.allDay);
-      if (ev.allDay) {
-        setStartDate(ev.startAt);
-        const incEnd = addDaysKey(ev.endAt, -1);
-        setEndDate(incEnd >= ev.startAt ? incEnd : ev.startAt);
+      setAllDay(editAllDay);
+      if (editAllDay) {
+        setStartDate(editStartAt);
+        const incEnd = addDaysKey(editEndAt, -1);
+        setEndDate(incEnd >= editStartAt ? incEnd : editStartAt);
         setStartTime("09:00");
         setEndTime("10:00");
       } else {
-        setStartDate(dayKey(new Date(ev.startAt)));
-        setStartTime(localTimeInput(ev.startAt));
-        setEndDate(dayKey(new Date(ev.endAt)));
-        setEndTime(localTimeInput(ev.endAt));
+        setStartDate(dayKey(new Date(editStartAt)));
+        setStartTime(localTimeInput(editStartAt));
+        setEndDate(dayKey(new Date(editEndAt)));
+        setEndTime(localTimeInput(editEndAt));
       }
-      setRepeat(rruleToDraft(ev.rrule, ev.allDay ? ev.startAt : dayKey(new Date(ev.startAt))));
+      setRepeat(rruleToDraft(ev.rrule, editAllDay ? editStartAt : dayKey(new Date(editStartAt))));
       setLocation(ev.location);
       setUrl(ev.url);
       setDescription(ev.description);
@@ -787,13 +790,7 @@ export function EventDialog({
                 {pendingAction === "save" ? t("calendar.scope.save") : t("editor.common.deleteEllipsis")}
               </p>
               <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    ["this", t("calendar.scope.this")],
-                    ["following", t("calendar.scope.following")],
-                    ["all", t("calendar.scope.all")],
-                  ] as const
-                ).map(([scope, label]) => (
+                {([["this", t("calendar.scope.this")], ["following", t("calendar.scope.following")], ["all", t("calendar.scope.all")]] as const).map(([scope, label]) => (
                   <Action
                     key={scope}
                     type="button"
@@ -804,12 +801,7 @@ export function EventDialog({
                     {label}
                   </Action>
                 ))}
-                <Action
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setPendingAction(null)}
-                >
+                <Action type="button" variant="ghost" disabled={busy} onClick={() => setPendingAction(null)}>
                   {t("settings.common.back")}
                 </Action>
               </div>

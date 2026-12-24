@@ -470,11 +470,12 @@ export class Telemetry {
     if (!trimmed) return { deckSource: "", deckId: "" };
     try {
       const installed = getInstalled ? getInstalled() : installedEntries(this.e);
-      for (const [slug, rec] of Object.entries(installed)) {
+      for (const [key, rec] of Object.entries(installed)) {
         if (rec.kind !== "deck" && rec.kind !== "course") continue;
         const tops = rec.ids ?? [];
         const matched = tops.some((top) => trimmed === top || trimmed.startsWith(top + "::"));
         if (matched) {
+          const slug = key.startsWith(`${rec.kind}/`) ? key.slice(rec.kind.length + 1) : key;
           const cleanSlug = cleanToken(slug, DECK_ID_RE);
           if (cleanSlug) return { deckSource: "market", deckId: cleanSlug };
         }
@@ -828,20 +829,11 @@ export class Telemetry {
           const currentIds = new Set(q.events.map(eventKey));
           if (chunk.some((ev) => !currentIds.has(eventKey(ev)))) return out;
           const r = await post("/v1/telemetry/batch", chunk[0].traffic, {
-            version: chunk[0].version,
-            platform: chunk[0].platform,
-            os: chunk[0].os,
-            install_id: installId,
+            version: chunk[0].version, platform: chunk[0].platform, os: chunk[0].os, install_id: installId,
             events: chunk.map(({ session_id, seq, ts, event, screen, target, deck_source, deck_id, props }) => ({
-              session_id,
-              seq,
-              ts,
-              event,
-              ...(screen ? { screen } : {}),
-              ...(target ? { target } : {}),
-              ...(deck_source ? { deck_source } : {}),
-              ...(deck_id ? { deck_id } : {}),
-              ...(props ? { props } : {}),
+              session_id, seq, ts, event,
+              ...(screen ? { screen } : {}), ...(target ? { target } : {}),
+              ...(deck_source ? { deck_source } : {}), ...(deck_id ? { deck_id } : {}), ...(props ? { props } : {}),
             })),
           });
           q = acknowledge("usage", usageGen, (current) => {

@@ -4,7 +4,7 @@ import { fmtDay, parseDay } from "@/components/stats-charts";
 import type { DeckNode, Stats } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { cn } from "@/lib/utils";
-import { fmtDate, useI18n } from "@/lib/i18n";
+import { fmtDate, fmtFixed, useI18n } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
 import { PhoneTitle } from "@/components/phone-shell";
 import { PhoneDecksTabs } from "@/components/phone-decks";
@@ -362,7 +362,7 @@ export function PhoneStatsBody({ stats: s, d, deck, phoneRange }: { stats: Stats
       {/* 3. Daily reviews */}
       <div className="pdr-stats-sec-head">
         <h2>{t("stats.phone.dailyReviews")}</h2>
-        <span>{t("stats.phone.averagePerDay", { n: num(Math.round(chart.avgPerDay)) })}</span>
+        <span>{t("stats.phone.averagePerDay", { n: chart.avgPerDay > 0 && chart.avgPerDay < 10 ? fmtFixed(chart.avgPerDay, 1) : num(chart.avgPerDay) })}</span>
       </div>
       <div className="pdr-daily-bars-wrap">
         <div
@@ -400,12 +400,13 @@ export function PhoneStatsBody({ stats: s, d, deck, phoneRange }: { stats: Stats
       </div>
       <div className="pdr-maturity-legend">
         {maturity.map((seg) => {
-          const share = maturityTotal > 0 ? Math.round((seg.count / maturityTotal) * 100) : 0;
+          const ratio = maturityTotal > 0 ? seg.count / maturityTotal : 0;
+          const shareLabel = seg.count > 0 && ratio < 0.005 ? "<1%" : pct(Math.round(ratio * 100) / 100);
           return (
             <span key={seg.key} className="pdr-maturity-legend-item">
               <i style={{ background: seg.color }} aria-hidden="true" />
               <span>{seg.label}</span>
-              <b>{pct(share / 100)}</b>
+              <b>{shareLabel}</b>
             </span>
           );
         })}

@@ -19,11 +19,19 @@ async function fixture() {
   return e;
 }
 
-test("Stats constructs FSRS engines per studied deck, not per card or curve point", async (t) => {
+test("Stats constructs FSRS engines per distinct config, not per card or curve point", async (t) => {
   const e = await fixture();
   t.after(() => e.close());
   const engines = t.mock.method(FSRS.prototype, "useStrategy");
   e.stats();
+  // Both decks share the default config, so only 1 FSRS engine is constructed.
+  assert.equal(engines.mock.callCount(), 1);
+  const weights = [...default_w];
+  weights[20] = 0.5;
+  e.updateDeck("B", { config: { weights } });
+  engines.mock.resetCalls();
+  e.stats();
+  // Distinct weights produce 2 FSRS engines (still not per card or curve point).
   assert.equal(engines.mock.callCount(), 2);
 });
 

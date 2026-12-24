@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type MarketEntry } from "@/lib/api";
 import { applyTheme, currentTheme, setPreviewing, type Theme } from "@/lib/theme";
-import { summaryOf } from "@/lib/market-helpers";
+import { hasThemeSummary, summaryOf } from "@/lib/market-helpers";
 import type { TranslateParams } from "@/lib/i18n";
 
 interface ThemeTryonInput {
@@ -21,6 +21,7 @@ export function useThemeTryon({ t, load }: ThemeTryonInput) {
     setTrying(null);
   }, []);
   const tryOn = (e: MarketEntry) => {
+    if (!hasThemeSummary(e)) return;
     if (!before.current) before.current = currentTheme();
     setPreviewing(true);
     applyTheme(summaryOf(e).theme as Theme, { persist: false, pure: true });

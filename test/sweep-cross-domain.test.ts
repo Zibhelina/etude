@@ -341,7 +341,7 @@ test("Canvas, PDF, and Folder views render unified desktop topbar nav and omit p
     isPhone: () => false, usePhone: () => false, PhoneBackCtx: context, PhoneMoreButton: noop,
     NoteTabsCtx: context, NotePlusCtx: context, NoteDrawerCtx: context, NoteNavCtx: context, ShareCtx: context, display: noop, cn: noop,
     ChevronLeft: noop, ChevronRight: noop, EditedBy: noop, ShareBits: noop, MoreHorizontal: noop, NoteBreadcrumbs: noop, CanvasBoard: noop,
-    FolderExplorer: noop,
+    FolderExplorer: noop, MountedDraftRecovery: noop,
     DropdownMenu: noop, DropdownMenuTrigger: noop, DropdownMenuContent: noop, DropdownMenuItem: noop, Download: noop,
   });
   for (const View of [CanvasView, PdfNoteView]) {

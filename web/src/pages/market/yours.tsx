@@ -4,15 +4,14 @@ import { toast } from "sonner";
 import { fmtList, fmtNumber, useI18n } from "@/lib/i18n";
 import { api, type MarketEntry } from "@/lib/api";
 import { applyTheme, currentTheme } from "@/lib/theme";
-import { navigate } from "@/lib/router";
 import { announceDataChange } from "@/lib/agent-events";
 import { cn } from "@/lib/utils";
 import { LibraryView, RowBones } from "@/components/market-paid";
 import { isNativeApp } from "@/lib/platform";
 import { notifyPluginsChanged } from "@/lib/plugins";
 import { OfficialSeal } from "@/components/market-official";
-import { summaryOf, type MarketItem } from "@/lib/market-helpers";
-import { featRank, hasSeal, metaLine } from "./model.ts";
+import { type MarketItem } from "@/lib/market-helpers";
+import { featRank, hasSeal, metaLine, openInstalledEntry } from "./model.ts";
 import { bone } from "./skeletons.tsx";
 import { ItemIcon, cardProps } from "./cards.tsx";
 
@@ -61,13 +60,7 @@ export function Yours({ data, error, onRetry, showBought, onOpen, onChanged, onT
       setBusy(null);
     }
   };
-  const goTo = (e: MarketEntry) => {
-    const s = summaryOf(e);
-    if (e.kind === "deck") navigate(`/deck?name=${encodeURIComponent(e.installedIds[0] ?? s.decks![0])}`);
-    else if (e.kind === "course") navigate(`/course?id=${encodeURIComponent(e.installedIds[0] ?? e.id)}`);
-    else if (e.kind === "plugin") navigate("/settings#plugins");
-    else navigate(`/types/${encodeURIComponent(s.types![0].id)}`);
-  };
+  const goTo = (e: MarketEntry) => openInstalledEntry(e);
   const rowOf = (e: MarketEntry, sub: React.ReactNode, action: React.ReactNode) => {
     const it: MarketItem = { paid: false, key: `${e.kind}/${e.id}`, e };
     return (

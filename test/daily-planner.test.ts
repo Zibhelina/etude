@@ -162,16 +162,18 @@ describe("daily-planner-model", () => {
         { id: "a", title: "  Clean task  ", done: 1, createdAt: "2026-12-24T08:00:00.000Z", scheduledDurationMin: 30 },
         { id: "a", title: "Duplicate id", done: false },
         { id: "b", title: "   ", done: false },
-        { id: "c", title: "Bad duration", done: false, scheduledDurationMin: 45 },
+        { id: "c", title: "Custom duration", done: false, scheduledDurationMin: 45 },
+        { id: "d", title: "Bad duration", done: false, scheduledDurationMin: -10 },
       ],
     });
     const parsed = parseDailyPlanStore(messy);
     assert.deepEqual(Object.keys(parsed), ["2026-12-24"]);
-    assert.equal(parsed["2026-12-24"].length, 2);
+    assert.equal(parsed["2026-12-24"].length, 3);
     assert.equal(parsed["2026-12-24"][0].title, "Clean task");
     assert.equal(parsed["2026-12-24"][0].done, true);
     assert.equal(parsed["2026-12-24"][0].scheduledDurationMin, 30);
-    assert.equal(parsed["2026-12-24"][1].scheduledDurationMin, undefined);
+    assert.equal(parsed["2026-12-24"][1].scheduledDurationMin, 45);
+    assert.equal(parsed["2026-12-24"][2].scheduledDurationMin, undefined);
 
     let many: DailyPlanStore = {};
     for (let i = 1; i <= 5; i++) {

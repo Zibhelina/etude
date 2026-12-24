@@ -540,9 +540,23 @@ function hasCalendarActivity(db: Db): boolean {
 }
 
 type DueBadge = { dueTotal: number; returning: boolean };
+const dueBadgeCache = new WeakMap<Etude, { at: number; stamp: string; dayKey: string; zone: string; badge: DueBadge }>();
 
 export function libraryDueBadge(etude: Etude): DueBadge {
-  return etude.withDeckRead(() => readHome(etude, new Date(), true, true));
+  const t = new Date();
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const stamp = etude.db.changeStamp();
+  const dayKey = sched.studyDayKey(etude.dayStart(t));
+  if (!etude.db.sql.isTransaction) {
+    const hit = dueBadgeCache.get(etude);
+    const elapsed = t.getTime() - (hit?.at ?? 0);
+    if (hit && hit.zone === zone && elapsed >= 0 && elapsed < HOME_CACHE_MS && hit.stamp === stamp && hit.dayKey === dayKey) {
+      return hit.badge;
+    }
+  }
+  const badge = etude.withDeckRead(() => readHome(etude, t, true, true));
+  if (!etude.db.sql.isTransaction) dueBadgeCache.set(etude, { at: t.getTime(), stamp, dayKey, zone, badge });
+  return badge;
 }
 
 export function buildHomeSummary(etude: Etude, opts: { now?: Date } = {}): HomeSummary {
@@ -685,7 +699,7 @@ function readHome(etude: Etude, t: Date, cacheable: boolean, badgeOnly: boolean,
 
   const installedMap = installedEntries(etude);
   const freeMarketDecks = FREE_MARKET_ALLOWLIST.map((entry) => {
-    const rec = installedMap[entry.slug];
+    const rec = installedMap[`deck/${entry.slug}`] ?? installedMap[entry.slug];
     const installedViaMarket = rec?.kind === "deck" && Array.isArray(rec.ids) && rec.ids.some((id) => deckByName.has(id));
     const directDeck = deckByName.has(entry.defaultDeckName) ? entry.defaultDeckName : undefined;
     const deckName = installedViaMarket ? rec!.ids.find((id) => deckByName.has(id)) : directDeck;

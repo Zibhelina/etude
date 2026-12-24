@@ -15,7 +15,7 @@ export interface DailyPlanTask {
   createdAt: string;
   scheduledEventId?: string | null;
   scheduledStartAt?: string | null;
-  scheduledDurationMin?: PlannerScheduleDuration | null;
+  scheduledDurationMin?: number | null;
 }
 
 export type DailyPlanStore = Record<string, DailyPlanTask[]>;
@@ -91,8 +91,21 @@ function normalizeTitle(raw: string): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, DAILY_PLANNER_MAX_TITLE);
 }
 
-function normalizeDuration(raw: unknown): PlannerScheduleDuration | null {
-  return raw === 30 || raw === 60 ? raw : null;
+const MAX_SCHEDULE_DURATION_MIN = 7 * 24 * 60;
+
+function normalizeDuration(raw: unknown): number | null {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  const mins = Math.round(raw);
+  return mins >= 1 && mins <= MAX_SCHEDULE_DURATION_MIN ? mins : null;
+}
+
+/** Computes positive rounded minute duration from an event's start/end, or null for all-day/invalid ranges. */
+export function computeEventDurationMin(startAt: string, endAt: string, allDay: boolean): number | null {
+  if (allDay) return null;
+  const startMs = Date.parse(startAt);
+  const endMs = Date.parse(endAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return null;
+  return normalizeDuration((endMs - startMs) / 60_000);
 }
 
 function normalizeTask(raw: unknown): DailyPlanTask | null {
@@ -283,10 +296,11 @@ export function markTaskScheduled(
   store: DailyPlanStore,
   day: string,
   taskId: string,
-  schedule: { eventId?: string | null; startAt: string; durationMin?: PlannerScheduleDuration | null },
+  schedule: { eventId?: string | null; startAt: string; durationMin?: number | null },
 ): DailyPlanStore {
   const existing = store[day];
   if (!existing) return store;
+  const durationMin = normalizeDuration(schedule.durationMin);
   let changed = false;
   const next = existing.map((task) => {
     if (task.id !== taskId) return task;
@@ -295,13 +309,73 @@ export function markTaskScheduled(
       ...task,
       scheduledStartAt: schedule.startAt,
     };
-    if (schedule.durationMin) updated.scheduledDurationMin = schedule.durationMin;
+    if (durationMin) updated.scheduledDurationMin = durationMin;
     else delete updated.scheduledDurationMin;
     if (schedule.eventId) updated.scheduledEventId = schedule.eventId;
     else delete updated.scheduledEventId;
     return updated;
   });
   return changed ? { ...store, [day]: next } : store;
+}
+
+/** Updates time-block metadata across all days when a backing calendar event is edited, dragged, or resized. */
+export function updateScheduledByEventId(
+  store: DailyPlanStore,
+  eventId: string,
+  schedule: { eventId?: string | null; startAt: string; durationMin?: number | null },
+): DailyPlanStore {
+  if (!eventId) return store;
+  const durationMin = normalizeDuration(schedule.durationMin);
+  const nextEventId = schedule.eventId ?? eventId;
+  let changed = false;
+  const next: DailyPlanStore = {};
+  for (const [day, list] of Object.entries(store)) {
+    let dayChanged = false;
+    const updated = list.map((task) => {
+      if (task.scheduledEventId !== eventId) return task;
+      const sameStart = task.scheduledStartAt === schedule.startAt;
+      const sameDur = (task.scheduledDurationMin ?? null) === durationMin;
+      const sameId = task.scheduledEventId === nextEventId;
+      if (sameStart && sameDur && sameId) return task;
+      dayChanged = true;
+      const out: DailyPlanTask = {
+        ...task,
+        scheduledEventId: nextEventId,
+        scheduledStartAt: schedule.startAt,
+      };
+      if (durationMin) out.scheduledDurationMin = durationMin;
+      else delete out.scheduledDurationMin;
+      return out;
+    });
+    if (dayChanged) changed = true;
+    next[day] = dayChanged ? updated : list;
+  }
+  return changed ? next : store;
+}
+
+/** Clears stale time-block linkage across all days for any event ID in `eventIds`. */
+export function clearScheduledByEventIds(store: DailyPlanStore, eventIds: Iterable<string>): DailyPlanStore {
+  const ids = new Set<string>();
+  for (const id of eventIds) if (id) ids.add(id);
+  if (ids.size === 0) return store;
+  let changed = false;
+  const next: DailyPlanStore = {};
+  for (const [day, list] of Object.entries(store)) {
+    let dayChanged = false;
+    const updated = list.map((task) => {
+      if (!task.scheduledEventId || !ids.has(task.scheduledEventId)) return task;
+      dayChanged = true;
+      return {
+        id: task.id,
+        title: task.title,
+        done: task.done,
+        createdAt: task.createdAt,
+      };
+    });
+    if (dayChanged) changed = true;
+    next[day] = dayChanged ? updated : list;
+  }
+  return changed ? next : store;
 }
 
 export function clearTaskScheduled(store: DailyPlanStore, day: string, taskId: string): DailyPlanStore {
@@ -385,8 +459,8 @@ export function suggestTimeBlockSlot(
     const s = Date.parse(ev.startAt);
     const e = Date.parse(ev.endAt);
     if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
-    if (e <= dayStartMs || s >= dayEndMs) continue;
-    busy.push({ start: Math.max(s, dayStartMs), end: Math.min(e, dayEndMs) });
+    if (e <= dayStartMs || s >= dayEndMs + 24 * 3_600_000) continue;
+    busy.push({ start: s, end: e });
   }
 
   const isToday = localDayKeyFromDate(now) === day;
@@ -395,27 +469,38 @@ export function suggestTimeBlockSlot(
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const rounded = Math.ceil((nowMin + 1) / 30) * 30;
     searchStartMin = Math.max(8 * 60, rounded);
-    if (searchStartMin + durationMin > 22 * 60) {
-      searchStartMin = Math.min(23 * 60 - durationMin, rounded);
-    }
   }
 
-  const latestStartMin = 22 * 60 - durationMin;
-  for (let startMin = searchStartMin; startMin <= latestStartMin; startMin += 30) {
-    const candStart = new Date(year, month - 1, date, Math.floor(startMin / 60), startMin % 60, 0, 0).getTime();
+  const fits = (startMin: number): PlannerTimeSlot | null => {
+    const candStart = new Date(year, month - 1, date, 0, startMin, 0, 0).getTime();
     const candEnd = candStart + durationMs;
     const overlaps = busy.some((b) => candStart < b.end && candEnd > b.start);
-    if (!overlaps) {
-      return {
-        startAt: new Date(candStart).toISOString(),
-        endAt: new Date(candEnd).toISOString(),
-      };
-    }
+    if (overlaps) return null;
+    return { startAt: new Date(candStart).toISOString(), endAt: new Date(candEnd).toISOString() };
+  };
+
+  // Search up to midnight of `day` (allowing late-night slots after 22:00 without jumping backwards).
+  const latestTodayStartMin = 24 * 60 - durationMin;
+  for (let startMin = searchStartMin; startMin <= latestTodayStartMin; startMin += 30) {
+    const slot = fits(startMin);
+    if (slot) return slot;
   }
 
-  // Fallback when every daytime slot is taken: use searchStartMin clamped cleanly within the day.
-  const fallbackMin = Math.max(0, Math.min(24 * 60 - durationMin, searchStartMin));
-  const start = new Date(year, month - 1, date, Math.floor(fallbackMin / 60), fallbackMin % 60, 0, 0);
+  // Late at night on today (e.g. 23:30+ or remaining slots tonight are busy): search forward into the next day
+  // so we never jump backwards into the past or overlap a busy event.
+  if (isToday) {
+    const nextStartMin = Math.max(searchStartMin, latestTodayStartMin + 30);
+    for (let startMin = nextStartMin; startMin <= nextStartMin + 24 * 60; startMin += 30) {
+      const slot = fits(startMin);
+      if (slot) return slot;
+    }
+    const start = new Date(year, month - 1, date, 0, searchStartMin, 0, 0);
+    return { startAt: start.toISOString(), endAt: new Date(start.getTime() + durationMs).toISOString() };
+  }
+
+  // Fallback for a non-today day where every slot 09:00..24:00 is taken: use 09:00 on that day.
+  const fallbackMin = Math.max(0, Math.min(latestTodayStartMin, searchStartMin));
+  const start = new Date(year, month - 1, date, 0, fallbackMin, 0, 0);
   return {
     startAt: start.toISOString(),
     endAt: new Date(start.getTime() + durationMs).toISOString(),

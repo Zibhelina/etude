@@ -5,9 +5,9 @@ import {
   rowToEvent, VALID_SCOPE, VALID_STATUS,
 } from "./calendar-normalize.ts";
 import {
-  exceptionShift, expandRRule, followingRule, normalizeRRule, precedingSeries, resolveQueryRange, shiftedOccurrence,
+  exceptionShift, expandRRule, followingRule, normalizeRRule, precedingSeries, resolveQueryRange, shiftedOccurrence, shiftRRuleUntil,
 } from "./calendar-recurrence.ts";
-import { addDays, diffDays, localDayKey } from "./calendar-time.ts";
+import { addDays, diffDays, formatDay, utcToWallClock } from "./calendar-time.ts";
 import {
   type CalendarEvent, type CalendarEventInput, type CalendarEventPatch, type CalendarHost, type CalendarOccurrence,
   type EditScope, type EventStatus, type ListEventsOpts, MAX_TITLE_LEN,
@@ -211,6 +211,11 @@ export function createEvent(host: CalendarHost, input: CalendarEventInput): Cale
   return host.getEvent(id);
 }
 
+function wallDayOf(iso: string, timezone: string): string {
+  const w = utcToWallClock(Date.parse(iso), timezone);
+  return formatDay(w.year, w.month, w.day);
+}
+
 function findMaster(host: CalendarHost, calendarId: string, uid: string): CalendarEvent | null {
   const row = host.db.get(
     "SELECT * FROM calendar_events WHERE calendar_id = ? AND uid = ? AND recurrence_id IS NULL LIMIT 1",
@@ -231,7 +236,7 @@ function writeEventRow(host: CalendarHost, target: CalendarEvent, patch: Calenda
   let nextEndRaw = patch.endAt;
   if (patch.allDay !== undefined && patch.allDay !== target.allDay) {
     if (allDay) {
-      if (patch.startAt === undefined) nextStartRaw = localDayKey(new Date(target.startAt));
+      if (patch.startAt === undefined) nextStartRaw = wallDayOf(target.startAt, target.timezone);
       if (patch.endAt === undefined) nextEndRaw = addDays(nextStartRaw.slice(0, 10), 1);
     } else {
       if (patch.startAt === undefined) nextStartRaw = defaultTimedStart(target.startAt, patch.timezone);
@@ -381,6 +386,20 @@ export function editEvent(host: CalendarHost, id: string, patch: CalendarEventPa
           effectivePatch.endAt = new Date(Date.parse(effectivePatch.startAt) + (newOccEndMs - newOccStartMs)).toISOString();
         }
       }
+      if (patch.rrule === undefined && target.rrule) {
+        const nextAllDay = effectivePatch.allDay !== undefined ? Boolean(effectivePatch.allDay) : target.allDay;
+        const nextZone = effectivePatch.timezone !== undefined
+          ? normalizeTimezone(effectivePatch.timezone, nextAllDay)
+          : nextAllDay ? "" : target.timezone;
+        let nextStartRaw = effectivePatch.startAt ?? target.startAt;
+        if (effectivePatch.allDay !== undefined && effectivePatch.allDay !== target.allDay && effectivePatch.startAt === undefined) {
+          nextStartRaw = nextAllDay ? wallDayOf(target.startAt, target.timezone) : defaultTimedStart(target.startAt, effectivePatch.timezone);
+        }
+        const nextStart = nextAllDay ? normalizeDayKey(nextStartRaw, "startAt") : normalizeIsoTimestamp(nextStartRaw, "startAt");
+        if (nextStart !== target.startAt || nextAllDay !== target.allDay || nextZone !== target.timezone) {
+          effectivePatch.rrule = shiftRRuleUntil(target.rrule, target.startAt, nextStart, target.allDay, nextAllDay, target.timezone, nextZone);
+        }
+      }
       const updated = writeEventRow(host, target, effectivePatch);
       return moveExceptions(host, target, updated, patch);
     });
@@ -427,7 +446,7 @@ export function editEvent(host: CalendarHost, id: string, patch: CalendarEventPa
         nextStart = nextAllDay === target.allDay
           ? occKey
           : nextAllDay
-            ? localDayKey(new Date(occKey))
+            ? wallDayOf(occKey, target.timezone)
             : defaultTimedStart(occKey, patch.timezone);
       }
       if (nextEnd === undefined) {
@@ -481,21 +500,22 @@ export function editEvent(host: CalendarHost, id: string, patch: CalendarEventPa
       ts,
       target.id,
     );
-    const nextRRule = followingRule(target, occKey, patch);
-
     const nextAllDay = patch.allDay !== undefined ? Boolean(patch.allDay) : target.allDay;
+    const nextZone = patch.timezone !== undefined ? normalizeTimezone(patch.timezone, nextAllDay) : nextAllDay ? "" : target.timezone;
     const defaultStart = nextAllDay === target.allDay
       ? occKey
       : nextAllDay
-        ? localDayKey(new Date(occKey))
+        ? wallDayOf(occKey, target.timezone)
         : defaultTimedStart(occKey, patch.timezone);
     const nextStart = patch.startAt ?? defaultStart;
+    const normalizedNextStart = nextAllDay ? normalizeDayKey(nextStart, "startAt") : normalizeIsoTimestamp(nextStart, "startAt");
+    const nextRRule = followingRule(target, occKey, patch, normalizedNextStart, nextAllDay, nextZone);
     const nextEnd =
       patch.endAt ??
       (nextAllDay === target.allDay
         ? nextAllDay
-          ? addDays(normalizeDayKey(nextStart, "startAt"), Math.max(1, diffDays(target.startAt, target.endAt)))
-          : new Date(Date.parse(normalizeIsoTimestamp(nextStart, "startAt")) + Math.max(0, Date.parse(target.endAt) - Date.parse(target.startAt))).toISOString()
+          ? addDays(normalizedNextStart, Math.max(1, diffDays(target.startAt, target.endAt)))
+          : new Date(Date.parse(normalizedNextStart) + Math.max(0, Date.parse(target.endAt) - Date.parse(target.startAt))).toISOString()
         : undefined);
 
     const next = host.createEvent({

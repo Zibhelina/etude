@@ -13,6 +13,9 @@ export const pct = (v: number | null | undefined, digits = 0) => (v == null ? "â
 export const num = (n: number) => fmtNumber(Math.round(n));
 /** Deck names often start with an ordering number ("3 Find it on the table"); the page shows the words. */
 export const shortName = (deck: string) => deck.split("::").pop()!.replace(/^\d+\s+/, "") || deck.split("::").pop()!;
+/** Escapes `\` and `"` inside a quoted `deck:"..."` Browse search clause. */
+export const deckScopeQuery = (deck?: string) => (deck ? `deck:"${deck.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}" ` : "");
+
 export const studyUrl = (deck?: string, extra = "") => (deck ? `/study?deck=${encodeURIComponent(deck)}${extra}` : `/study${extra ? `?${extra.slice(1)}` : ""}`);
 
 // ------------------------------------------------------------------ derived numbers

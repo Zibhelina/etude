@@ -7,7 +7,7 @@ import { prefetchPaidGallery } from "@/components/market-paid";
 import { money } from "@/lib/account";
 import { canShowPurchases } from "@/lib/platform";
 import { isOfficial } from "@/components/market-official";
-import { graderWords, isSoon, partsOf, summaryOf, type MarketAnyItem, type MarketItem } from "@/lib/market-helpers";
+import { graderWords, hasThemeSummary, isSoon, kindLabel, partsOf, summaryOf, type MarketAnyItem, type MarketItem } from "@/lib/market-helpers";
 
 /** The shelves' order: these first, the rest after, what you already have last. */
 export const FEATURED = ["anatomy-3d", "piano-hero", "kanji-mage", "countries-of-the-world", "chess", "typing-test", "flippy-bit", "periodic-table", "piano", "logic-puzzles", "geometry-puzzles", "etude-showcase", "morse-code-letters"];
@@ -49,12 +49,15 @@ export function itemMeta(it: MarketAnyItem): string {
 export function openInstalledEntry(e: MarketEntry) {
   const s = summaryOf(e);
   if (e.kind === "deck") {
-    const name = e.installedIds[0] ?? s.decks![0];
+    const name = e.installedIds[0] ?? s.decks?.[0];
     navigate(name ? `/deck?name=${encodeURIComponent(name)}` : "/?library=1");
   } else if (e.kind === "course") navigate(`/course?id=${encodeURIComponent(e.installedIds[0] ?? e.id)}`);
   else if (e.kind === "plugin") navigate("/settings#plugins");
   else if (e.kind === "theme") navigate("/settings#appearance");
-  else navigate(`/types/${encodeURIComponent(s.types![0].id)}`);
+  else {
+    const typeId = e.installedIds[0] ?? s.types?.[0]?.id;
+    navigate(typeId ? `/types/${encodeURIComponent(typeId)}` : "/types");
+  }
 }
 export function prefetchItem(it: MarketAnyItem) {
   if (isSoon(it)) {
@@ -73,8 +76,14 @@ export function featRank(key: string, installed: boolean, kind: MarketKind) {
 }
 export function metaLine(e: MarketEntry): string {
   const s = summaryOf(e);
-  if (e.kind === "theme") return s.theme.scheme === "light" ? t("market.meta.lightTheme") : t("market.meta.darkTheme");
-  if (e.kind === "type") return t("market.meta.cardType", { graders: graderWords(s.types) });
+  if (e.kind === "theme") {
+    if (!hasThemeSummary(e)) return kindLabel("theme");
+    return s.theme.scheme === "light" ? t("market.meta.lightTheme") : t("market.meta.darkTheme");
+  }
+  if (e.kind === "type") {
+    const graders = graderWords(s.types);
+    return graders ? t("market.meta.cardType", { graders }) : kindLabel("type");
+  }
   if (e.kind === "plugin") {
     const perms = s.plugin?.permissions?.length ?? 0;
     return t("market.meta.plugin", { count: perms, n: fmtNumber(perms) });
@@ -83,8 +92,9 @@ export function metaLine(e: MarketEntry): string {
     const n = Number(s.course?.lessons ?? 0);
     return n > 0 ? t("market.meta.courseWithLessons", { count: n, n: fmtNumber(n) }) : t("market.meta.interactiveCourse");
   }
+  if (typeof s.items !== "number" || !Number.isFinite(s.items)) return kindLabel("deck");
   const p = partsOf(s.decks).length;
-  const segments = deckCountSegments(Number(s.items ?? 0), s.cards, Array.isArray(s.types) && s.types.length > 0);
+  const segments = deckCountSegments(s.items, s.cards, Array.isArray(s.types) && s.types.length > 0);
   if (p > 1) segments.push(t("market.count.parts", { count: p, n: fmtNumber(p) }));
   if (s.watch) segments.push(t("market.meta.tour"));
   return segments.join(" · ");

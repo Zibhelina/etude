@@ -1816,20 +1816,20 @@ html.mk-modal-open { overflow: hidden; }
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem 1.5rem;
   font-size: 0.82rem; color: var(--muted-foreground);
 }
-.footer-langs { display: inline-flex; align-items: center; gap: 0.22rem; padding: 0.22rem; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--border); }
-.footer-langs a { padding: 0.25rem 0.72rem; border-radius: var(--radius-pill); font-size: 0.8rem; font-weight: 500; color: var(--secondary-ink); }
+.footer-langs { display: inline-flex; align-items: center; gap: 0.22rem; padding: 0.22rem; border-radius: var(--et-r-control, 8px); background: var(--surface); border: 1px solid var(--border); }
+.footer-langs a { padding: 0.25rem 0.72rem; border-radius: 6px; font-size: 0.8rem; font-weight: 500; color: var(--secondary-ink); }
 .footer-langs a[aria-current="page"] { background: var(--foreground); color: var(--background); font-weight: 600; }
 
 /* Dark / Light / Paper switch: each option carries a chip of the sheet it selects */
 .footer-theme-seg {
   display: inline-flex; align-items: center; gap: 0.16rem;
-  padding: 0.22rem; border-radius: var(--radius-pill);
+  padding: 0.22rem; border-radius: var(--et-r-control, 8px);
   background: var(--surface); border: 1px solid var(--border);
 }
 .footer [data-theme-set] {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.42rem;
   min-height: 1.8rem; padding: 0.25rem 0.76rem 0.25rem 0.6rem;
-  border: 1px solid transparent; border-radius: var(--radius-pill);
+  border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--secondary-ink);
   font-size: 0.8rem; font-weight: 500; line-height: 1; letter-spacing: -0.005em; cursor: pointer;
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease), color 0.16s, transform 0.16s var(--ease);
@@ -1893,11 +1893,11 @@ html.mk-modal-open { overflow: hidden; }
 .term-toggle[aria-expanded="true"] svg { rotate: 180deg; }
 .steps { margin: 1.25rem 0; padding-left: 1.25rem; display: grid; gap: 1.15rem; }
 .steps h3 { font-size: 1rem; font-weight: 600; }
-.cmd { position: relative; margin-top: 0.65rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); padding: 0.78rem 2.7rem 0.78rem 0.95rem; overflow-x: auto; }
-.cmd pre { margin: 0; font-size: 0.82rem; line-height: 1.55; color: var(--foreground); }
+.cmd { position: relative; display: flex; align-items: flex-start; gap: 0.5rem; margin-top: 0.65rem; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); padding: 0.5rem 0.5rem 0.5rem 0.95rem; }
+.cmd pre { flex: 1; min-width: 0; overflow-x: auto; margin: 0; padding: 0.28rem 0; font-size: 0.82rem; line-height: 1.55; color: var(--foreground); }
 .cmd .ps { color: var(--brand); user-select: none; }
 .cmd .c, .cmd .out { color: var(--muted-foreground); }
-.copy-btn { position: absolute; top: 0.5rem; right: 0.5rem; width: 1.9rem; height: 1.9rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--secondary-ink); display: grid; place-items: center; cursor: pointer; }
+.copy-btn { flex-shrink: 0; width: 1.9rem; height: 1.9rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--secondary-ink); display: grid; place-items: center; cursor: pointer; }
 .copy-btn svg { width: 0.9rem; height: 0.9rem; }
 .copy-btn.done { background: var(--brand); color: var(--background); border-color: transparent; }
 .side { display: flex; flex-direction: column; gap: 0.9rem; }

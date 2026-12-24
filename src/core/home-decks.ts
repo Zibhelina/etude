@@ -56,15 +56,53 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
     if (cfg.deadline) hasExamDeadline = true;
   }
 
+  // Single items JOIN cards scan computes both deck occupancy (including suspended/buried/locked cards)
+  // and active due/unseen aggregates per deck.
+  const cardAgg = db.all<{
+    deck_id: number;
+    total: number;
+    unseen: number;
+    due_new: number;
+    due_learn: number;
+    due_review: number;
+    overdue_review: number;
+    tomorrow_due: number;
+    last_created: string | null;
+    last_updated: string | null;
+  }>(
+    `SELECT i.deck_id,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) THEN 1 ELSE 0 END) AS total,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) AND c.state = 0 THEN 1 ELSE 0 END) AS unseen,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) AND c.state = 0 AND c.due <= ? THEN 1 ELSE 0 END) AS due_new,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) AND c.state IN (1, 3) AND c.due <= ? THEN 1 ELSE 0 END) AS due_learn,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) AND c.state = 2 AND c.due < ? THEN 1 ELSE 0 END) AS due_review,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) AND c.state = 2 AND c.due < ? THEN 1 ELSE 0 END) AS overdue_review,
+            SUM(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) AND c.state = 2 AND c.due >= ? AND c.due < ? THEN 1 ELSE 0 END) AS tomorrow_due,
+            MAX(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) THEN i.created END) AS last_created,
+            MAX(CASE WHEN c.suspended = 0 AND (c.buried_until IS NULL OR c.buried_until <= ?) THEN i.updated END) AS last_updated
+     FROM cards c
+     JOIN items i ON i.id = c.item_id
+     JOIN decks d ON d.id = i.deck_id
+     WHERE i.archived = 0
+       AND d.archived = 0
+     GROUP BY i.deck_id`,
+    nowIso,
+    nowIso,
+    nowIso, nowIso,
+    nowIso, aheadIso,
+    nowIso, tomorrowIso,
+    nowIso, dayStartIso,
+    nowIso, tomorrowIso, dayAfterTomorrowIso,
+    nowIso,
+    nowIso,
+  );
+
   // A quiet queue is not an empty collection. Include suspended, buried and locked
   // cards here, and don't suggest a parent whose descendants already have content.
   const occupied = new Set<string>();
   const studyNames: string[] = [];
   let watchDeck: string | null = null;
-  for (const { deck_id } of db.all<{ deck_id: number }>(
-    `SELECT DISTINCT i.deck_id FROM items i WHERE i.archived = 0
-       AND EXISTS (SELECT 1 FROM cards c WHERE c.item_id = i.id)`,
-  )) {
+  for (const { deck_id } of cardAgg) {
     const deck = deckById.get(deck_id);
     if (!deck) continue;
     if (deckMode.get(deck.name) === "study") studyNames.push(deck.name);
@@ -82,45 +120,6 @@ export function readHomeDecks(etude: Etude, window: DeckWindow) {
   const snapshot = cacheable ? withQueueSnapshot(etude, new Date(nowIso), () => etude.deckTree()) : undefined;
   const live = new Map((snapshot?.value ?? []).map((d) => [d.name, d]));
   const empty = deckRows.filter((d) => deckMode.get(d.name) === "study" && !occupied.has(d.name) && !live.get(d.name)?.examples);
-
-  const cardAgg = db.all<{
-    deck_id: number;
-    total: number;
-    unseen: number;
-    due_new: number;
-    due_learn: number;
-    due_review: number;
-    overdue_review: number;
-    tomorrow_due: number;
-    last_created: string | null;
-    last_updated: string | null;
-  }>(
-    `SELECT i.deck_id,
-            COUNT(*) AS total,
-            SUM(CASE WHEN c.state = 0 THEN 1 ELSE 0 END) AS unseen,
-            SUM(CASE WHEN c.state = 0 AND c.due <= ? THEN 1 ELSE 0 END) AS due_new,
-            SUM(CASE WHEN c.state IN (1, 3) AND c.due <= ? THEN 1 ELSE 0 END) AS due_learn,
-            SUM(CASE WHEN c.state = 2 AND c.due < ? THEN 1 ELSE 0 END) AS due_review,
-            SUM(CASE WHEN c.state = 2 AND c.due < ? THEN 1 ELSE 0 END) AS overdue_review,
-            SUM(CASE WHEN c.state = 2 AND c.due >= ? AND c.due < ? THEN 1 ELSE 0 END) AS tomorrow_due,
-            MAX(i.created) AS last_created,
-            MAX(i.updated) AS last_updated
-     FROM cards c
-     JOIN items i ON i.id = c.item_id
-     JOIN decks d ON d.id = i.deck_id
-     WHERE i.archived = 0
-       AND d.archived = 0
-       AND c.suspended = 0
-       AND (c.buried_until IS NULL OR c.buried_until <= ?)
-     GROUP BY i.deck_id`,
-    nowIso,
-    aheadIso,
-    tomorrowIso,
-    dayStartIso,
-    tomorrowIso,
-    dayAfterTomorrowIso,
-    nowIso,
-  );
 
   const todayRevByDeck = new Map<number, { doneNew: number; doneRev: number; lastTs: string | null }>();
   for (const r of db.all<{ deck_id: number; done_new: number; done_rev: number; last_ts: string | null }>(
@@ -321,13 +320,17 @@ export function homeWarmup(etude: Etude, t: Date, tomorrowIso: string, decks: Re
     if (c.state !== 2 || c.due >= tomorrowIso || deckMode.get(c.deck) === "watch") continue;
     let r = 1;
     if (c.last_review) {
-      const key = `${c.deck}\0${c.type}`;
-      let engine = engines.get(key);
-      if (!engine) {
-        engine = sched.engine(etude.cardConfig(c.deck, c.type));
-        engines.set(key, engine);
+      const last = new Date(c.last_review);
+      if (Number.isFinite(last.getTime()) && Number.isFinite(c.stability) && c.stability > 0) {
+        const key = `${c.deck}\0${c.type}`;
+        let engine = engines.get(key);
+        if (!engine) {
+          engine = sched.engine(etude.cardConfig(c.deck, c.type));
+          engines.set(key, engine);
+        }
+        const val = recallAt({ last, stability: +c.stability.toFixed(8), engine }, t);
+        r = Number.isFinite(val) ? val : 1;
       }
-      r = recallAt({ last: new Date(c.last_review), stability: +c.stability.toFixed(8), engine }, t);
     }
     // The old cards_due scan broke ties by rowid. Keep at most 15 candidates in that order.
     let i = top15.length;

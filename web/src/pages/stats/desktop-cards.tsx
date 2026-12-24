@@ -9,7 +9,7 @@ import { HomeMark } from "@/components/home-primitives";
 import { daysWords } from "@/components/item-memory";
 import { cn } from "@/lib/utils";
 import { fmtDate, fmtFixed, t, useI18n } from "@/lib/i18n";
-import { type Answers, type D, type RangeKey, type StatsTab, YEAR, answersOf, derive, num, pct, rollUp, shortName, spanOf, statesParts, studyUrl, weakDecks, weeksOf } from "./model";
+import { type Answers, type D, type RangeKey, type StatsTab, YEAR, answersOf, deckScopeQuery, derive, num, pct, rollUp, shortName, spanOf, statesParts, studyUrl, weakDecks, weeksOf } from "./model";
 import { Foot, Section, rich } from "./layout";
 import { DayBars, StrengthSection, WeakTags, habitSentence, stopSentence } from "./sections";
 import { Concepts, Schedulers, Skills } from "./learning";
@@ -125,7 +125,7 @@ function YearActivity({ s, base, d, range }: { s: Stats; base: Stats; d: D; rang
         <h2>{t("settings.privacy.activity.title")}</h2>
         <small>{copy("Last 52 weeks", `${num(52)} × ${num(7)}`)}</small>
       </div>
-      <p className="sd-answer">{copy(`You studied on ${pct(share)} of days over the last 52 weeks.`, "") || habitSentence(base, d)}</p>
+      <p className="sd-answer">{copy(`You studied on ${activeDays > 0 && share < 0.005 ? "<1%" : pct(share)} of days over the last 52 weeks.`, "") || habitSentence(base, d)}</p>
       <div className="sd-year" ref={tip.box}>
         <div className="sd-months" aria-hidden>{months.map((m) => <span key={m.column} style={{ gridColumn: `${m.column} / span 3` }}>{m.label}</span>)}</div>
         <div className="sd-weekdays" aria-hidden>{averages.map((_, i) => <span key={i}>{i % 2 ? "" : weekday(i)}</span>)}</div>
@@ -309,7 +309,7 @@ const ratingParts = (r: Stats["ratings"]): Part[] => (["again", "hard", "good", 
 /** What the cards are made of, and how they were answered. */
 function MixCard({ s, base, range, deck, kind }: { s: Stats; base: Stats; range: RangeKey; deck?: string; kind: "fsrs" | "rated" }) {
   const { t, copy, rangeName } = useCopy();
-  const scope = deck ? `deck:"${deck}" ` : "", c = base.cards;
+  const scope = deckScopeQuery(deck), c = base.cards;
   const states = statesParts({ new: c.new, learning: c.learning, young: c.review - c.mature, mature: c.mature }, (q) => navigate(`/browse?q=${encodeURIComponent(scope + q)}`))
     .map((p) => ({ ...p, color: MATURITY_INK[p.key] })).reverse();
   const order = ["mature", "young", "learning", "new"];
@@ -370,7 +370,7 @@ function RhythmCard({ s, base, d, deck, decks, kind }: { s: Stats; base: Stats; 
   }));
   const tags = weak.length ? [] : base.tagTree.filter((x) => x.direct && x.seen > 0).sort((a, b) => a.recall! - b.recall! || b.seen - a.seen).slice(0, 3).map((x) => ({
     key: x.tag, name: `#${x.tag.split("::").pop()}`, recall: x.recall!, deck: null,
-    open: () => navigate(`/browse?q=${encodeURIComponent(`${deck ? `deck:"${deck}" ` : ""}tag:${x.tag}`)}`), study: null,
+    open: () => navigate(`/browse?q=${encodeURIComponent(`${deckScopeQuery(deck)}tag:${x.tag}`)}`), study: null,
   }));
   const rows = weak.length ? weak : tags;
   return (

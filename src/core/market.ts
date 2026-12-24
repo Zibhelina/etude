@@ -12,19 +12,24 @@ import { join, resolve } from "node:path";
 import type { Etude } from "./engine.ts";
 import { BUILTIN_THEMES, THEME_ID, freeThemeId, normalizeTheme } from "./themes.ts";
 import type { CardTypeDef } from "./model.ts";
-import { ITEM_ID } from "./types.ts";
-import { deletedKeys } from "./sync/log.ts";
 import { checkPlugin, loadPluginDir, pluginHash, pluginsFor, type PluginPackage } from "./plugins.ts";
 import { courseHash, coursesFor, loadCourseSource, slugify, type CoursePackage } from "./courses.ts";
 import {
   ENTRY_ID, MARKET_KINDS, MarketError, entryPath, marketEntryIdentity, parseMarketIndex, isRecord, metaOf, prepareCourseSubmission, summarize, validateEntry,
-  type IndexEntry, type MarketFile, type MarketIndex, type MarketKind, type MarketMeta, type MarketPack,
+  type IndexEntry, type MarketFile, type MarketIndex, type MarketKind, type MarketPack,
 } from "./market-entry.ts";
+import {
+  findInstalled, forgetInstall, installGone, installedEntries, installedItems, packItemIds, readResponseBytes, recordInstall,
+} from "./market-install.ts";
 
 export {
   MARKET_KINDS, checkEntry, entryPath, metaOf, summarize,
   type IndexEntry, type MarketFile, type MarketIndex, type MarketKind, type MarketMeta, type MarketSummary,
 } from "./market-entry.ts";
+export {
+  findInstalled, forgetInstall, installGone, installKey, installState, installedEntries, installedItemIds, installedItems, packItemIds, patchInstall,
+  type InstalledEntry,
+} from "./market-install.ts";
 
 export const MARKET_REPO = "Zibhelina/etude-market";
 export const DEFAULT_MARKET = { url: `https://raw.githubusercontent.com/${MARKET_REPO}/main`, repo: MARKET_REPO };
@@ -61,11 +66,13 @@ async function pinnedUrl(url: string): Promise<string> {
 
 /** Reads one file of the market, from a URL or a folder. */
 async function readMarketFile(url: string, path: string, opts: { fresh?: boolean } = {}): Promise<{ text: string; bytes: number }> {
+  const tooLarge = `${path} is larger than ${MAX_ENTRY_BYTES} bytes`;
   if (!isRemote(url)) {
     const p = join(localDir(url), path);
     if (!existsSync(p)) throw new MarketError(`the market has no ${path}`, 404);
+    if (statSync(p).size > MAX_ENTRY_BYTES) throw new MarketError(tooLarge);
     const buf = readFileSync(p);
-    if (buf.length > MAX_ENTRY_BYTES) throw new MarketError(`${path} is larger than ${MAX_ENTRY_BYTES} bytes`);
+    if (buf.length > MAX_ENTRY_BYTES) throw new MarketError(tooLarge);
     return { text: buf.toString("utf8"), bytes: buf.length };
   }
   const full = `${(opts.fresh ? await pinnedUrl(url) : url).replace(/\/+$/, "")}/${path}`;
@@ -77,8 +84,7 @@ async function readMarketFile(url: string, path: string, opts: { fresh?: boolean
   }
   if (res.status === 404) throw new MarketError(`the market has no ${path}`, 404);
   if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${path}`, 502);
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > MAX_ENTRY_BYTES) throw new MarketError(`${path} is larger than ${MAX_ENTRY_BYTES} bytes`);
+  const buf = await readResponseBytes(res, MAX_ENTRY_BYTES, tooLarge);
   return { text: buf.toString("utf8"), bytes: buf.length };
 }
 
@@ -197,6 +203,7 @@ export async function fetchMarketMedia(url: string, path: string): Promise<{ bod
   if (!isRemote(url)) {
     const p = join(localDir(url), path);
     if (!existsSync(p)) throw new MarketError(`the market has no ${path}`, 404);
+    if (statSync(p).size > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
     const body = readFileSync(p);
     if (body.length > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
     return { body, type };
@@ -207,9 +214,7 @@ export async function fetchMarketMedia(url: string, path: string): Promise<{ bod
       throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
     });
     if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${path}`, res.status === 404 ? 404 : 502);
-    if (Number(res.headers.get("content-length")) > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
-    const body = Buffer.from(await res.arrayBuffer());
-    if (body.length > MAX_MEDIA_BYTES) throw new MarketError("media is too large");
+    const body = await readResponseBytes(res, MAX_MEDIA_BYTES, "media is too large");
     return { body, type };
   });
 }
@@ -219,11 +224,13 @@ export async function fetchCover(url: string, cover: string, revision = ""): Pro
   const m = /^covers\/(themes|decks|types|plugins|courses)\/[a-z0-9-]+\.(webp|png|jpg)$/.exec(cover);
   if (!m) throw new MarketError(`unexpected cover path ${cover}`);
   const type = COVER_TYPE[m[2]];
+  const tooLarge = `${cover} is larger than ${MAX_COVER_BYTES} bytes`;
   if (!isRemote(url)) {
     const p = join(localDir(url), cover);
     if (!existsSync(p)) throw new MarketError(`the market has no ${cover}`, 404);
+    if (statSync(p).size > MAX_COVER_BYTES) throw new MarketError(tooLarge);
     const body = readFileSync(p);
-    if (body.length > MAX_COVER_BYTES) throw new MarketError(`${cover} is larger than ${MAX_COVER_BYTES} bytes`);
+    if (body.length > MAX_COVER_BYTES) throw new MarketError(tooLarge);
     return { body, type };
   }
   const full = `${url.replace(/\/+$/, "")}/${cover}`;
@@ -232,8 +239,7 @@ export async function fetchCover(url: string, cover: string, revision = ""): Pro
       throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
     });
     if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${cover}`, res.status === 404 ? 404 : 502);
-    const body = Buffer.from(await res.arrayBuffer());
-    if (body.length > MAX_COVER_BYTES) throw new MarketError(`${cover} is larger than ${MAX_COVER_BYTES} bytes`);
+    const body = await readResponseBytes(res, MAX_COVER_BYTES, tooLarge);
     return { body, type };
   });
 }
@@ -358,14 +364,14 @@ export async function fetchComingSoonAsset(url: string, path: string): Promise<{
   if (!isRemote(url)) {
     const p = join(localDir(url), path);
     if (!existsSync(p)) throw new MarketError(`the market has no ${path}`, 404);
+    if (statSync(p).size > max) throw new MarketError(`${path} is too large`);
     body = readFileSync(p);
   } else {
     const res = await fetch(`${url.replace(/\/+$/, "")}/${path}`, { signal: AbortSignal.timeout(20_000) }).catch((e) => {
       throw new MarketError(`couldn't reach the market (${(e as Error).message})`, 502);
     });
     if (!res.ok) throw new MarketError(`the market answered ${res.status} for ${path}`, res.status === 404 ? 404 : 502);
-    if (Number(res.headers.get("content-length")) > max) throw new MarketError(`${path} is too large`);
-    body = Buffer.from(await res.arrayBuffer());
+    body = await readResponseBytes(res, max, `${path} is too large`);
   }
   if (body.length > max) throw new MarketError(`${path} is too large`);
   return { body, type: ({ ...COVER_TYPE, mp4: "video/mp4", webm: "video/webm" } as Record<string, string>)[m[2]] };
@@ -393,57 +399,6 @@ export async function fetchEntry(url: string, entry: Pick<IndexEntry, "kind" | "
 
 // ------------------------------------------------------------------ installed state
 
-export interface InstalledEntry {
-  kind: MarketKind;
-  name: string;
-  version: string;
-  updated: string;
-  at: string;
-  /** What it put in the collection: theme id, top-level deck names, or type ids. */
-  ids: string[];
-  /** Paid decks: the listing they were bought as, and the item and card type ids the pack put in the collection. */
-  listing?: string;
-  items?: string[];
-  types?: string[];
-  /** Paid decks that 3.1.2 to 3.2.0 locked after a refund or dispute: when, why, and the cards it suspended (to restore them). Newer versions take the deck out instead (`removeInstalledDeck`). */
-  locked?: { at: string; reason: string; cards: number[] };
-  /** Pack items installed under another id because Sync had deleted theirs (pack id → id here). See `packItemIds`. */
-  remap?: Record<string, string>;
-}
-
-export function installedEntries(e: Etude): Record<string, InstalledEntry> {
-  return e.db.setting<{ installed?: Record<string, InstalledEntry> }>("market", {}).installed ?? {};
-}
-
-function recordInstall(e: Etude, id: string, rec: InstalledEntry) {
-  const cur = e.db.setting<{ installed?: Record<string, InstalledEntry> }>("market", {});
-  e.db.setSetting("market", { ...cur, installed: { ...(cur.installed ?? {}), [id]: rec } });
-}
-
-/** Merges fields into an installed entry's record (`undefined` removes one). */
-export function patchInstall(e: Etude, id: string, patch: Partial<InstalledEntry>) {
-  const cur = e.db.setting<{ installed?: Record<string, InstalledEntry> }>("market", {});
-  const rec = cur.installed?.[id];
-  if (!rec) return;
-  const next = { ...rec, ...patch };
-  for (const k of Object.keys(patch) as (keyof InstalledEntry)[]) if (patch[k] === undefined) delete next[k];
-  e.db.setSetting("market", { ...cur, installed: { ...(cur.installed ?? {}), [id]: next } });
-}
-
-export function forgetInstall(e: Etude, id: string): boolean {
-  const cur = e.db.setting<{ installed?: Record<string, InstalledEntry> }>("market", {});
-  if (!cur.installed?.[id]) return false;
-  const { [id]: _gone, ...rest } = cur.installed;
-  e.db.setSetting("market", { ...cur, installed: rest });
-  return true;
-}
-
-/** The items an installed deck put here: the ones its record lists, or for records that don't list them, those in the decks it made. */
-export function installedItems(e: Etude, rec: InstalledEntry): string[] {
-  if (rec.items) return rec.items;
-  return (rec.ids ?? []).flatMap((n) => e.db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR d.name LIKE ? ESCAPE '\\'", n, n.replace(/[\\%_]/g, "\\$&") + "::%").map((r) => r.id as string));
-}
-
 /**
  * Takes a bought deck out of this collection, as after a refund or dispute: its items with their cards and history,
  * the card types it brought that nothing else uses (with their assets), the media files only its items named, the
@@ -452,7 +407,7 @@ export function installedItems(e: Etude, rec: InstalledEntry): string[] {
  * it doesn't delete media files, so a synced device may get those back, named by nothing.
  */
 export function removeInstalledDeck(e: Etude, id: string): { items: number; types: number; media: number } | null {
-  const rec = installedEntries(e)[id];
+  const rec = findInstalled(installedEntries(e), "deck", id);
   if (!rec) return null;
   const items = installedItems(e, rec).filter((i) => e.db.get("SELECT 1 FROM items WHERE id = ?", i));
   const files = new Set<string>();
@@ -479,70 +434,8 @@ export function removeInstalledDeck(e: Etude, id: string): { items: number; type
       // Already gone, or holds something of the person's: it stays.
     }
   }
-  forgetInstall(e, id);
+  forgetInstall(e, id, "deck");
   return { items: items.length, types, media };
-}
-
-/** "installed", "update" (the market has a newer version), or null (also when Sync deleted the deck: see `installGone`). */
-export function installState(e: Etude, entry: MarketMeta, installed = installedEntries(e)): "installed" | "update" | null {
-  const rec = installed[entry.id];
-  if (!rec || rec.kind !== entry.kind || installGone(e, rec)) return null;
-  return rec.version !== entry.version || (entry.updated && rec.updated !== entry.updated) ? "update" : "installed";
-}
-
-/** An id through a map, reading only the map's own keys (an item may be called "constructor"). */
-const mapped = (map: Record<string, string> | undefined, id: string) => (map && Object.hasOwn(map, id) ? map[id] : id);
-
-/**
- * Whether a synced collection has none of an installed deck's items left: deleted here or on another device, they can't
- * come back under the same ids. The Market then offers the deck again, and installing it gives the items fresh ids.
- * Always false without Sync, where a deck you deleted still reads as installed.
- */
-export function installGone(e: Etude, rec: InstalledEntry): boolean {
-  if (rec.kind === "course") {
-    const id = rec.ids?.[0];
-    return !!id && !coursesFor(e).get(id);
-  }
-  if (rec.kind !== "deck") return false;
-  const dead = deletedKeys(e.db, "items");
-  if (!dead) return false;
-  const live = (id: string) => !dead(id) && !!e.db.get("SELECT 1 FROM items WHERE id = ?", id);
-  if (Array.isArray(rec.items) && rec.items.length) return !rec.items.some((id) => live(String(id)));
-  // Records that don't list their items: whatever is in the decks they made.
-  const tops = rec.ids ?? [];
-  return tops.length > 0 && !tops.some((top) =>
-    e.db.all("SELECT i.id FROM items i JOIN decks d ON d.id = i.deck_id WHERE d.name = ? OR d.name LIKE ? ESCAPE '\\'", top, top.replace(/[\\%_]/g, "\\$&") + "::%").some((r) => !dead(r.id as string)),
-  );
-}
-
-/** The n-th id tried for an item whose id Sync deleted, cut to fit the 200 characters an item id may have. */
-const freshItemId = (id: string, n: number) => id.slice(0, 200 - `.r${n}`.length) + `.r${n}`;
-
-/**
- * The ids a pack's items get here, as the ones that differ (pack id → id here). Sync never shows an item again under
- * an id it deleted (docs/sync.md), so such an item is installed as the first of `<id>.r1`, `<id>.r2`, … that Sync
- * hasn't deleted and the pack doesn't use. That depends only on the pack and the tombstones, which every device ends up
- * with, so devices that install the same pack pick the same ids and their items merge. `prev`, the entry's earlier
- * map, is kept while its ids live, so an update writes the same items. Without Sync, or with nothing deleted, it's empty.
- */
-export function packItemIds(e: Etude, items: readonly ({ id?: unknown } | null)[] = [], prev?: Record<string, string>): Record<string, string> {
-  const dead = deletedKeys(e.db, "items") ?? (() => false);
-  const ids = [...new Set(items.map((it) => it?.id).filter((id): id is string => typeof id === "string" && ITEM_ID.test(id)))];
-  const inPack = new Set(ids);
-  const used = new Set<string>();
-  const out: Record<string, string> = {};
-  for (const id of ids) {
-    const before = mapped(prev, id);
-    const keep = before !== id && typeof before === "string" && ITEM_ID.test(before) && !dead(before) && !used.has(before);
-    let to = keep ? before : !dead(id) && !used.has(id) ? id : "";
-    for (let n = 1; !to; n++) {
-      const next = freshItemId(id, n);
-      if (!dead(next) && !used.has(next) && !inPack.has(next)) to = next;
-    }
-    used.add(to);
-    if (to !== id) out[id] = to;
-  }
-  return out;
 }
 
 // ------------------------------------------------------------------ install
@@ -580,9 +473,9 @@ export function installFile(e: Etude, file: MarketFile, opts: InstallOptions = {
 
 function installValidated(e: Etude, file: MarketFile, opts: InstallOptions) {
   const meta = metaOf(file);
-  const prev = installedEntries(e)[meta.id];
-  // A deck Sync took away is installed afresh.
-  const had = !!prev && !(prev.kind === file.kind && installGone(e, prev));
+  const prev = findInstalled(installedEntries(e), meta.kind, meta.id);
+  // A locally deleted or Sync-removed entry is installed afresh.
+  const had = !!prev && !installGone(e, prev);
   let result: "created" | "updated" | "unchanged";
   let ids: string[];
   let report: ReturnType<Etude["importPack"]>
@@ -658,13 +551,10 @@ function installValidated(e: Etude, file: MarketFile, opts: InstallOptions) {
         : [...new Set([...(pack.decks ?? []).map((d) => d.name), ...(pack.items ?? []).map((i) => i.deck)].filter(Boolean).map((n) => n.split("::")[0].trim()))];
   }
   const moved = Object.keys(remap).length > 0;
-  if (!opts.dryRun) recordInstall(e, meta.id, { kind: meta.kind, name: meta.name, version: meta.version, updated: meta.updated, at: new Date().toISOString(), ids, ...(moved ? { remap } : {}) });
+  if (!opts.dryRun) recordInstall(e, meta.kind, meta.id, { kind: meta.kind, name: meta.name, version: meta.version, updated: meta.updated, at: new Date().toISOString(), ids, ...(moved ? { remap } : {}) });
   const details = "items" in report ? report : withDefault(report, "items", { created: 0, updated: 0, unchanged: 0 });
   return { entry: meta, result, ids, dryRun: !!opts.dryRun, report: details, ...(moved ? { remap } : {}) };
 }
-
-/** The ids a pack's items have in this collection, after an install's `remap`. */
-export const installedItemIds = (items: readonly { id: string }[], remap?: Record<string, string>) => items.map((it) => mapped(remap, String(it?.id)));
 
 // ------------------------------------------------------------------ publish
 

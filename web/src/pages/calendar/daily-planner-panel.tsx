@@ -64,9 +64,22 @@ interface DailyPlannerSheetProps extends DailyPlannerCommonProps {
   onClose: () => void;
 }
 
+function formatDurationLabel(
+  durationMin: number | null | undefined,
+  t: (key: string) => string,
+): string {
+  if (!durationMin || !Number.isFinite(durationMin) || durationMin <= 0) return "";
+  if (durationMin === 30) return t("calendar.planner.duration30Short");
+  if (durationMin === 60) return t("calendar.planner.duration60Short");
+  const h = Math.floor(durationMin / 60);
+  const m = durationMin % 60;
+  if (h === 0) return `${m}m`;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
 function formatScheduledMeta(
   iso: string,
-  durationMin: PlannerScheduleDuration | null | undefined,
+  durationMin: number | null | undefined,
   locale: string,
   durationLabel: string,
   allDayLabel: string,
@@ -75,7 +88,7 @@ function formatScheduledMeta(
   const date = new Date(iso);
   if (!Number.isFinite(date.getTime())) return durationMin ? durationLabel : "";
   const time = dateFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
-  return durationMin ? `${time} · ${durationLabel}` : time;
+  return durationLabel ? `${time} · ${durationLabel}` : time;
 }
 
 function DailyPlannerBody({
@@ -205,12 +218,7 @@ function DailyPlannerBody({
         <ul className="cal-planner-list" aria-label={t("calendar.planner.taskListLabel")}>
           {tasks.map((task) => {
             const scheduled = Boolean(task.scheduledStartAt);
-            const durLabel =
-              task.scheduledDurationMin === 30
-                ? t("calendar.planner.duration30Short")
-                : task.scheduledDurationMin === 60
-                  ? t("calendar.planner.duration60Short")
-                  : "";
+            const durLabel = formatDurationLabel(task.scheduledDurationMin, t);
             const metaText = task.scheduledStartAt
               ? formatScheduledMeta(task.scheduledStartAt, task.scheduledDurationMin, locale, durLabel, t("calendar.allDay"))
               : null;
@@ -390,6 +398,7 @@ export const DailyPlannerPanel = memo(function DailyPlannerPanel({
         data-overlay={isOverlay}
         data-daily-planner
         inert={!open}
+        aria-hidden={!open || undefined}
         aria-label={t("calendar.planner.title")}
       >
         <header className="cal-planner-head">

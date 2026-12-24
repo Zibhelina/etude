@@ -34,14 +34,14 @@ html[data-device="phone"] .phone-stats {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 0 12px;
-  min-height: 36px;
+  margin: 0 0 8px;
+  min-height: 44px;
 }
 .pdr-stats-scope {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 34px;
+  min-height: 44px;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -72,8 +72,13 @@ html[data-device="phone"] .phone-stats {
   background: transparent;
 }
 .pdr-stats-range button {
-  min-height: 30px;
-  min-width: 34px;
+  position: relative;
+  z-index: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 36px;
   padding: 0 9px;
   border: 0;
   border-radius: var(--et-r-sm);
@@ -83,12 +88,23 @@ html[data-device="phone"] .phone-stats {
   font-weight: 530;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: color 140ms ease;
+}
+.pdr-stats-range button::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0;
+  z-index: -1;
+  border-radius: var(--et-r-sm);
+  background: transparent;
+  transition: background-color 140ms ease;
 }
 .pdr-stats-range button[aria-pressed="true"] {
-  background: var(--phone-wash-strong, color-mix(in oklab, var(--foreground) 11%, transparent));
   color: var(--foreground);
   font-weight: 640;
+}
+.pdr-stats-range button[aria-pressed="true"]::before {
+  background: var(--phone-wash-strong, color-mix(in oklab, var(--foreground) 11%, transparent));
 }
 
 /* Module 1: 3-column KPI band (Streak | Retention | Reviewed) */

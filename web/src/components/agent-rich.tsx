@@ -22,7 +22,6 @@ import { cn } from "@/lib/utils";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { toast } from "sonner";
 import { currentLocale, fmtFixedPercent, fmtNumber as formatNumber, t as translate, useI18n } from "@/lib/i18n";
-import { isPhone } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
 
 /** Where the reply is: its chat (for files it names) and how a widget talks back. */
@@ -1615,10 +1614,10 @@ export const RichMarkdown = memo(function RichMarkdown({ text, className, live =
 
 function decorateReply(el: HTMLElement) {
   markCitations(el);
-  if (isPhone()) addCodeCopy(el);
+  addCodeCopy(el);
 }
 
-/** A phone can't select across a code block well: each one gets a head with its language and a copy button. */
+/** Wrap every fenced code or text block in a slim header with its language and a one-click copy button. */
 function addCodeCopy(root: HTMLElement) {
   for (const code of root.querySelectorAll<HTMLElement>("pre > code")) {
     const pre = code.parentElement!;

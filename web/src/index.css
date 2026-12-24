@@ -972,6 +972,13 @@ html.dark {
 .prose-etude code { font-family: var(--font-mono); font-size: 0.88em; background: var(--muted); padding: 0.1em 0.35em; border-radius: 0.35em; }
 .prose-etude pre { background: var(--muted); padding: 0.75em 1em; border-radius: var(--radius); overflow-x: auto; line-height: 1.55; }
 .prose-etude pre code { background: none; padding: 0; }
+.m-code { margin: 0.75em 0; overflow: hidden; border-radius: 10px; border: 1px solid color-mix(in oklab, var(--border) 65%, transparent); background: var(--muted); }
+.m-code-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; padding: 0 6px 0 12px; border-bottom: 1px solid color-mix(in oklab, var(--border) 45%, transparent); font-size: 11.5px; font-weight: 500; color: var(--muted-foreground); user-select: none; }
+.m-code-head button { appearance: none; border: 0; background: transparent; cursor: pointer; min-height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 560; color: var(--muted-foreground); transition: background-color 140ms ease, color 140ms ease; }
+.m-code-head button:hover { background: color-mix(in oklab, var(--foreground) 7%, transparent); color: var(--foreground); }
+.m-code-head button:active { background: color-mix(in oklab, var(--foreground) 11%, transparent); color: var(--foreground); }
+.m-code > pre { margin: 0; padding: 0.65em 0.9em; border: 0; border-radius: 0; background: transparent; overflow-x: auto; }
+.m-code > pre::before, .m-code > pre::after { content: none; }
 .prose-etude strong { font-weight: 600; }
 .prose-etude a[href] { text-decoration: underline; text-underline-offset: 2px; }
 .prose-etude .katex-display { margin: 0.5em 0; overflow-x: auto; overflow-y: hidden; }

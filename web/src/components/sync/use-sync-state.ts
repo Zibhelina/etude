@@ -4,6 +4,7 @@ import { fmtNumber, localizedStoreSafeMessage, t as translate, translateApiError
 import { REVEAL_EVENT } from "@/components/settings-ui";
 import { jsonFetch } from "@/lib/http";
 import { shareStatus } from "@/lib/sync";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { ACCOUNT_EVENT } from "@/components/settings-account";
 import { account, AccountApiError, type AccountStatus } from "@/lib/account";
 import { DEFAULT_SERVER, syncStage, syncFlow, type Flow, type SyncStatus } from "./flow.ts";
@@ -108,8 +109,12 @@ export function useSyncState(direct: boolean, subscribe: (refresh: () => void) =
     }
   }, []);
 
+  const accountRead = useRef(0);
   const loadAccount = useCallback(async () => {
-    setAcct(await account.status().catch(() => null));
+    const read = ++accountRead.current;
+    const a = await account.status().catch(() => null);
+    if (read !== accountRead.current) return;
+    setAcct(a);
     setAcctLoaded(true);
   }, []);
 
@@ -119,12 +124,15 @@ export function useSyncState(direct: boolean, subscribe: (refresh: () => void) =
     // Signing in to the Etude account also signs Sync in when both use the same server.
     const h = () => {
       void load(true);
+      const read = ++accountRead.current;
       account.status().then((a) => {
+        if (read !== accountRead.current) return;
         setAcct(a);
         setAcctLoaded(true);
         // Not set up yet and not edited by hand: follow the account's server.
         setServer((cur) => (cur === DEFAULT_SERVER || cur === suggested.current ? (suggested.current = a.server) : cur));
       }).catch(() => {
+        if (read !== accountRead.current) return;
         setAcct(null);
         setAcctLoaded(true);
       });
@@ -153,22 +161,14 @@ export function useSyncState(direct: boolean, subscribe: (refresh: () => void) =
   // returns once the collection is in step, so without this its progress would never show.
   const mediaActive = !!status?.media?.active;
   const [started, setStarted] = useState(false);
-  useEffect(() => {
-    if (!status?.busy && !mediaActive && !started && busy !== "now") return;
-    let alive = true;
-    let inFlight = false;
-    const timer = window.setInterval(() => {
-      if (!alive || inFlight) return;
-      inFlight = true;
-      void load(true).finally(() => {
-        inFlight = false;
-      });
-    }, 1000);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
-  }, [status?.busy, mediaActive, started, busy, load]);
+  const statusInFlight = useRef(false);
+  useVisibleInterval(() => {
+    if (statusInFlight.current) return;
+    statusInFlight.current = true;
+    void load(true).finally(() => {
+      statusInFlight.current = false;
+    });
+  }, 1000, !!status?.busy || mediaActive || started || busy === "now");
 
   // Storage used changes with each sync.
   useEffect(() => {
@@ -177,10 +177,7 @@ export function useSyncState(direct: boolean, subscribe: (refresh: () => void) =
 
   // Keep "3m ago" current while the page is open.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => setTick((n) => n + 1), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  useVisibleInterval(() => setTick((n) => n + 1), 30_000);
 
   // The recovery key is shown once; warn before a reload throws it away.
   useEffect(() => {

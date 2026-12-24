@@ -39,6 +39,7 @@ import { useI18n } from "@/lib/i18n";
 import { EXIT_MS, usePresence, useRetainedValue } from "@/lib/motion-presence";
 import { prefersReducedMotion } from "@/lib/reduce-motion";
 import { usePhone } from "@/lib/phone";
+import { useScreenRefresh } from "@/lib/screen-refresh";
 import { PhoneAskButton, PhoneGlassButton, PhoneMenuButton, useSheetDetent } from "@/components/phone-shell";
 import { navigate, useLocation } from "@/lib/router";
 import { pulseShellMotion } from "@/lib/shell-motion";
@@ -55,6 +56,7 @@ import { PhoneCalendars, type PhoneCalendarsProps } from "./phone-calendars";
 import { PhoneEventSheet } from "./phone-event-sheet";
 import { PhoneSearchSheet } from "./phone-search-sheet";
 import { AgendaSweep, PhoneCheck } from "./phone-ui";
+import { usePhoneCalendarDone } from "./calendar-done";
 import {
   CalendarFormDialog,
   DeleteCalendarDialog,
@@ -69,6 +71,8 @@ import {
   calendarClockKey,
   calendarEditPatch,
   computeDialSegments,
+  createVisibilityEdits,
+  dateFormat,
   dateFromCalendarClockKey,
   dayKey,
   dialPolar,
@@ -109,7 +113,6 @@ const OVERLAY_KEY = "etude.calendar.overlays";
 const WEEKENDS_KEY = "etude.calendar.weekends";
 const RAIL_KEY = "etude.calendar.rail";
 const PHONE_MODE_KEY = "etude.calendar.phoneMode";
-const PHONE_DONE_KEY = "etude.calendar.phoneDone";
 
 type PhoneAgendaMode = "dial" | "timeline" | "list";
 type PhoneAgendaView = PhoneAgendaMode | "month";
@@ -123,21 +126,6 @@ function readPhoneMode(urlView: string | null): PhoneAgendaMode {
     if (raw === "dial" || raw === "timeline" || raw === "list") return raw;
   } catch {}
   return "dial";
-}
-
-function readPhoneDoneKeys(): Set<string> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PHONE_DONE_KEY) ?? "[]");
-    if (Array.isArray(raw)) return new Set(raw.filter((v): v is string => typeof v === "string"));
-  } catch {}
-  return new Set();
-}
-
-function persistPhoneDoneKeys(keys: ReadonlySet<string>): void {
-  try {
-    const list = [...keys].slice(-400);
-    localStorage.setItem(PHONE_DONE_KEY, JSON.stringify(list));
-  } catch {}
 }
 
 const VIEWS: { id: CalendarView; label: string; key: string }[] = [
@@ -218,7 +206,7 @@ type SearchHit =
 
 function phoneEventWhen(ev: CalendarOccurrence, locale: string, allDay: string): string {
   const start = ev.allDay ? fromDayKey(ev.startAt) : new Date(ev.startAt);
-  const day = new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(start);
+  const day = dateFormat(locale, { weekday: "short", month: "short", day: "numeric" }).format(start);
   if (ev.allDay) return `${day} · ${allDay}`;
   const end = new Date(ev.endAt);
   const clock = (d: Date) => formatClock24(d.getHours() * 60 + d.getMinutes());
@@ -1154,7 +1142,7 @@ export function CalendarPage() {
   const [phoneMode, setPhoneModeState] = useState<PhoneAgendaMode>(() => readPhoneMode(params.get("view")));
   const [phoneMonthOpen, setPhoneMonthOpen] = useState(false);
   const [phoneDialKey, setPhoneDialKey] = useState<string | null>(null);
-  const [phoneDoneKeys, setPhoneDoneKeys] = useState<Set<string>>(() => readPhoneDoneKeys());
+  const { keys: phoneDoneKeys, toggle: togglePhoneDone } = usePhoneCalendarDone();
   const phoneScrollRef = useRef<HTMLDivElement>(null);
   const phoneHeaderRef = useRef<HTMLElement>(null);
 
@@ -1164,16 +1152,6 @@ export function CalendarPage() {
     try {
       localStorage.setItem(PHONE_MODE_KEY, next);
     } catch {}
-  }, []);
-
-  const togglePhoneDone = useCallback((key: string) => {
-    setPhoneDoneKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      persistPhoneDoneKeys(next);
-      return next;
-    });
   }, []);
 
   const [calendars, setCalendars] = useState<CalendarInfo[]>([]);
@@ -1314,7 +1292,7 @@ export function CalendarPage() {
   );
   const rolloverNotice = useMemo(() => {
     if (!rolloverHourLabel) return null;
-    const studyDateStr = new Intl.DateTimeFormat(tag, { month: "short", day: "numeric" }).format(fromDayKey(studyTodayKey));
+    const studyDateStr = dateFormat(tag, { month: "short", day: "numeric" }).format(fromDayKey(studyTodayKey));
     return rolloverNoticeText(studyDateStr, rolloverHourLabel, t);
   }, [rolloverHourLabel, studyTodayKey, tag, t]);
 
@@ -1368,6 +1346,7 @@ export function CalendarPage() {
   }, []);
 
   const refresh = useCallback(() => setReloadTick((n) => n + 1), []);
+  useScreenRefresh(refresh);
 
   const calMap = useMemo(() => new Map(calendars.map((c) => [c.id, c])), [calendars]);
   const noteTitleMap = useMemo(() => new Map(notes.map((n) => [n.id, n.title])), [notes]);
@@ -1384,7 +1363,6 @@ export function CalendarPage() {
     if (!needPickerMeta) return;
     if (pickerLoadedRef.current && !editorSeed) return;
     let alive = true;
-    pickerLoadedRef.current = true;
     if (editorSeed) {
       api
         .decks()
@@ -1393,7 +1371,11 @@ export function CalendarPage() {
     }
     api
       .notes()
-      .then((list) => alive && setNotes(list.filter((n) => n.kind !== "folder").map((n) => ({ id: n.id, title: n.title }))))
+      .then((list) => {
+        if (!alive) return;
+        pickerLoadedRef.current = true;
+        setNotes(list.filter((n) => n.kind !== "folder").map((n) => ({ id: n.id, title: n.title })));
+      })
       .catch(() => {});
     return () => {
       alive = false;
@@ -1409,8 +1391,10 @@ export function CalendarPage() {
     [anchor, isPhone, view, showPastAgenda, isCompactWeek, todayKey],
   );
 
+  const visibility = useRef(createVisibilityEdits()).current;
   useEffect(() => {
     let alive = true;
+    const merge = visibility.startLoad();
     const needForecast = overlays.due && (isPhone || view === "day" || view === "week" || view === "month");
     const needPastAgenda = isPhone || view !== "agenda" || showPastAgenda;
     Promise.all([
@@ -1420,7 +1404,7 @@ export function CalendarPage() {
     ])
       .then(([cals, evRes, ag]) => {
         if (!alive) return;
-        setCalendars(cals);
+        setCalendars(merge(cals));
         setEvents(evRes.events);
         setForecast(evRes.forecast ?? {});
         setAgenda(ag);
@@ -1437,7 +1421,7 @@ export function CalendarPage() {
     return () => {
       alive = false;
     };
-  }, [win.start, win.end, win.startDay, win.endDay, isPhone, overlays.due, view, showPastAgenda, reloadTick, todayKey]);
+  }, [win.start, win.end, win.startDay, win.endDay, isPhone, overlays.due, view, showPastAgenda, reloadTick, todayKey, visibility]);
 
   // Reload on window focus so CLI/MCP/other-tab changes appear immediately.
   useEffect(() => {
@@ -1511,7 +1495,7 @@ export function CalendarPage() {
             key: item.kind === "exam" ? `exam:${item.deck}` : `task:${item.noteId}:${item.cardId}:${item.propertyId ?? ""}`,
             title: item.kind === "exam" && !isPhone ? `Exam: ${item.title}` : item.title,
             subtitle: isPhone
-              ? `${new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(fromDayKey(item.date))} · ${t(item.kind === "exam" ? "calendar.exam" : "home.upcoming.sourceTask")}`
+              ? `${dateFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(fromDayKey(item.date))} · ${t(item.kind === "exam" ? "calendar.exam" : "home.upcoming.sourceTask")}`
               : item.date,
             color: item.kind === "exam" ? EXAM_COLOR : TASK_COLOR,
             date: fromDayKey(item.date),
@@ -1616,11 +1600,14 @@ export function CalendarPage() {
 
   const handleToggleCalendar = async (cal: CalendarInfo) => {
     const next = !cal.visible;
+    const edit = visibility.edit(cal.id, cal.visible, next);
     setCalendars((prev) => prev.map((c) => (c.id === cal.id ? { ...c, visible: next } : c)));
     try {
       await api.updateCalendar(cal.id, { visible: next });
+      edit.saved();
     } catch (err) {
-      setCalendars((prev) => prev.map((c) => (c.id === cal.id ? { ...c, visible: cal.visible } : c)));
+      const back = edit.failed();
+      if (back !== null) setCalendars((prev) => prev.map((c) => (c.id === cal.id ? { ...c, visible: back } : c)));
       toast.error((err as Error).message);
     }
   };
@@ -1866,7 +1853,7 @@ export function CalendarPage() {
 
   const anchorDayKey = useMemo(() => dayKey(anchor), [anchor]);
   const phoneMonthHeading = useMemo(
-    () => new Intl.DateTimeFormat(tag, { month: phoneMonthOpen ? "short" : "long", year: "numeric" }).format(anchor),
+    () => dateFormat(tag, { month: phoneMonthOpen ? "short" : "long", year: "numeric" }).format(anchor),
     [anchor, tag, phoneMonthOpen],
   );
   const phoneDayLoaded = !!loadedDays && anchorDayKey >= loadedDays.startDay && anchorDayKey < loadedDays.endDay;

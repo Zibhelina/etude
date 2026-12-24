@@ -1,11 +1,11 @@
 // Browse: every card in an open, sortable table; the picked card opens beside it behind a single hairline.
 // Phones show a list, then the card as its own page. An empty library is one page without the table.
 import { Action, SearchField, PageTitle } from "@/components/ui/workspace";
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useScreenRefresh } from "@/lib/screen-refresh";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, CalendarSync, ChevronLeft, ChevronRight, CirclePause, Flag, Minus, ListChecks, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, CalendarSync, ChevronLeft, ChevronRight, CirclePause, Flag, Minus, SlidersHorizontal, SearchX, FolderInput, MoreHorizontal, Pause, Play, Plus, RotateCcw, Tag, Trash2, Upload, X, Archive, ArchiveRestore } from "lucide-react";
 import { toast } from "sonner";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { groupItems, ItemEditor, MoveDialog, NewItemDialog, ORDERS, TagDialog, useItemEditor, type ItemRowData } from "@/components/item-editor";
 import { daysWords } from "@/components/item-memory";
@@ -13,7 +13,7 @@ import { builtinTypeName } from "@/components/type-editor/starter";
 import { useImportPicker } from "@/pages/decks";
 import { api, relative, type DeckNode, type ItemDetail, type SearchRow, type TypeSummary } from "@/lib/api";
 import { DeckIcon } from "@/components/deck-icon";
-import { navigate, useLocation, useReplaceRoute } from "@/lib/router";
+import { useLocation, useReplaceRoute } from "@/lib/router";
 import { defaultEditorialSkin, skinUrl } from "@/lib/deck-skins";
 import { hasPicture } from "@/lib/deck-icons";
 import { useEtudeSrc } from "@/lib/local-url";
@@ -21,7 +21,7 @@ import { useLongPress, usePhone } from "@/lib/phone";
 import { useNarrow } from "@/lib/device";
 import { haptic } from "@/lib/haptics";
 import { HomeMark } from "@/components/home-primitives";
-import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav } from "@/components/flashcards-subpages";
 import { PhoneCardInspector, phoneStatusLabel } from "@/components/phone-cards";
 import { PhoneDecksTabs } from "@/components/phone-decks";
 import { PhoneListSkeleton, PhoneLoadError, PhonePickSheet } from "@/components/phone-decks-sheets";
@@ -80,6 +80,48 @@ const COLS = [
 ] as const;
 // Deck and type share the prompt's byline. Their sort orders are also in the menu.
 const DESCENDING = new Set(["lapses", "difficulty", "updated"]);
+
+/** The table's rows. Long lists draw only what's in view, so scrolling re-renders the rows and not the page around them. */
+function BrowseRows({ scroller: scrollerRef, items, rowHeight, children }: { scroller: RefObject<HTMLElement | null>; items: ItemRowData[]; rowHeight: number; children(row: ItemRowData): ReactNode }) {
+  const virtualize = items.length > VIRTUALIZE_THRESHOLD;
+  const [virtScroll, setVirtScroll] = useState({ top: 0, height: 800 });
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!virtualize || !scroller) return;
+    let raf = 0;
+    const sync = () => {
+      raf = 0;
+      const top = scroller.scrollTop;
+      const height = scroller.clientHeight || 800;
+      setVirtScroll((prev) =>
+        Math.abs(prev.top - top) < rowHeight / 2 && prev.height === height ? prev : { top, height },
+      );
+    };
+    const schedule = () => {
+      if (raf === 0) raf = requestAnimationFrame(sync);
+    };
+    sync();
+    scroller.addEventListener("scroll", schedule, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    ro?.observe(scroller);
+    return () => {
+      if (raf !== 0) cancelAnimationFrame(raf);
+      scroller.removeEventListener("scroll", schedule);
+      ro?.disconnect();
+    };
+  }, [scrollerRef, virtualize, rowHeight]);
+  const start = virtualize ? Math.max(0, Math.floor(virtScroll.top / rowHeight) - VIRTUAL_OVERSCAN) : 0;
+  const end = virtualize ? Math.min(items.length, Math.ceil((virtScroll.top + virtScroll.height) / rowHeight) + VIRTUAL_OVERSCAN) : items.length;
+  const above = start * rowHeight, below = Math.max(0, (items.length - end) * rowHeight);
+  // Spacers only set height. A colSpan would recreate columns hidden by container queries.
+  return (
+    <>
+      {above > 0 && <tr aria-hidden><td style={{ height: above }} /></tr>}
+      {(virtualize ? items.slice(start, end) : items).map(children)}
+      {below > 0 && <tr aria-hidden><td style={{ height: below }} /></tr>}
+    </>
+  );
+}
 
 const quote = (s: string) => (/[\s()"]/.test(s) ? `"${s.replace(/"/g, "")}"` : s);
 
@@ -691,32 +733,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   // Every pane keeps the same row pitch when the inspector opens, including during drag.
   const rowHeight = phone ? PHONE_ROW : DESKTOP_ROW;
   const virtualize = items.length > VIRTUALIZE_THRESHOLD;
-  const [virtScroll, setVirtScroll] = useState({ top: 0, height: 800 });
-  useEffect(() => {
-    const scroller = listRef.current;
-    if (!virtualize || !scroller) return;
-    let raf = 0;
-    const sync = () => {
-      raf = 0;
-      const top = scroller.scrollTop;
-      const height = scroller.clientHeight || 800;
-      setVirtScroll((prev) =>
-        Math.abs(prev.top - top) < rowHeight / 2 && prev.height === height ? prev : { top, height },
-      );
-    };
-    const schedule = () => {
-      if (raf === 0) raf = requestAnimationFrame(sync);
-    };
-    sync();
-    scroller.addEventListener("scroll", schedule, { passive: true });
-    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
-    ro?.observe(scroller);
-    return () => {
-      if (raf !== 0) cancelAnimationFrame(raf);
-      scroller.removeEventListener("scroll", schedule);
-      ro?.disconnect();
-    };
-  }, [virtualize, rowHeight]);
 
   // The row the arrow keys are on. The drawer opens with Enter or a click and then follows it.
 
@@ -827,16 +843,18 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       changed();
     };
     refreshAffected();
-    toast.success(msg, undo ? { action: { label: t("editor.common.undo"), onClick: async () => { try { await undo(); refreshAffected(); toast(t("editor.common.undone")); } catch (e) { toast.error((e as Error).message); } } } } : undefined);
+    toast.success(msg, undo ? { action: { label: t("editor.common.undo"), onClick: async () => { try { await undo(); refreshAffected(); toast(t("editor.common.undone")); } catch (e) { fail(e); refreshAffected(); } } } } : undefined);
   };
   const fail = (e: unknown) => toast.error((e as Error).message);
+  // A bulk action can fail part-way: show what did change.
+  const failBulk = (e: unknown) => { fail(e); editorRef.current?.refresh(ids); changed(); };
   const bulkMove = async (deck: string) => {
     const was = new Map<string, string[]>();
     for (const r of items) if (checked.has(r.itemId)) was.set(r.deck, [...(was.get(r.deck) ?? []), r.itemId]);
     try {
       await api.bulkItems("move", ids, { deck });
       after(t("editor.browse.movedToast", { count: ids.length, n: fmtNumber(ids.length), deck: deck.split("::").pop() ?? deck }), async () => { for (const [d, list] of was) await api.bulkItems("move", list, { deck: d }); });
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
   const bulkTag = async (add: string[], remove: string[]) => {
     const had = (tag: string) => items.filter((r) => checked.has(r.itemId) && r.tags.includes(tag)).map((r) => r.itemId);
@@ -851,34 +869,34 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         for (const [tag, list] of undoRemove) if (list.length) await api.bulkItems("tag", list, { add: [], remove: [tag] });
         for (const [tag, list] of undoAdd) if (list.length) await api.bulkItems("tag", list, { add: [tag], remove: [] });
       });
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
   const bulkSuspend = async (on: boolean) => {
     const cards = pickedRows.filter((r) => r.suspended !== on).map((r) => r.cardId);
     try {
       await api.bulkCards(on ? "suspend" : "unsuspend", cards);
       after(t(on ? "editor.browse.suspendedToast" : "editor.browse.unsuspendedToast", { count: ids.length, n: fmtNumber(ids.length) }), () => api.bulkCards(on ? "unsuspend" : "suspend", cards));
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
   const bulkArchive = async (on: boolean) => {
     const list = items.filter((r) => checked.has(r.itemId) && r.archived !== on).map((r) => r.itemId);
     try {
       await api.bulkItems(on ? "archive" : "unarchive", list);
       after(t(on ? "editor.browse.archivedToast" : "editor.browse.unarchivedToast", { count: ids.length, n: fmtNumber(ids.length) }), () => api.bulkItems(on ? "unarchive" : "archive", list));
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
   const bulkReset = async () => {
     try {
       await api.bulkCards("reset", pickedRows.map((r) => r.cardId));
       after(t("editor.browse.resetToast", { count: ids.length, n: fmtNumber(ids.length) }));
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
   const bulkReschedule = async () => {
     try {
       let n = 0;
       for (let i = 0; i < ids.length; i += 100) n += (await api.reschedule({ query: ids.slice(i, i + 100).map((id) => `id:${quote(id)}`).join(" OR ") })).rescheduled;
       after(t("decks.options.rescheduledToast", { count: n, n: fmtNumber(n) }));
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
   const setFlag = async (id: string, on: boolean) => {
     try {
@@ -901,7 +919,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
       endSelect();
       changed();
       toast.success(t("editor.browse.deletedToast", { count: ids.length, n: fmtNumber(ids.length) }));
-    } catch (e) { fail(e); }
+    } catch (e) { failBulk(e); }
   };
 
   // Only the current unfiltered response can prove the collection is empty. A previous
@@ -925,25 +943,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     ...COLS.filter(([, , value]) => !ORDERS.some(([v]) => v === value)).map(([, key, value]) => ({ value, label: t(key) })),
   ];
   const orderLabel = orders.find((o) => o.value === order)?.label;
-  const sortMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Action variant="ghost" className="browse-tool browse-sort" aria-label={`${t("editor.browse.sortBy")} · ${orderLabel}`} data-active={order !== "relevance" || reverse || undefined}>
-          {order === "relevance" && !reverse ? <ArrowUpDown size={16} /> : <Direction size={16} />}
-          <span className="truncate">{orderLabel}</span>
-        </Action>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="browse-menu">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">{t("editor.browse.sortBy")}</DropdownMenuLabel>
-        {orders.map(({ value, label }) => (
-          <DropdownMenuItem key={value} onSelect={() => sortBy(value)}>
-            {label}{value === order && <Direction className="ml-auto" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-
   const syntax = /(^|\s|\()-?[a-z]+:/i.test(query);
   const [searchFocused, setSearchFocused] = useState(false);
   const search = (
@@ -959,71 +958,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     next.has(key) ? next.delete(key) : next.add(key);
     return next;
   });
-  const mark = (key: string) => key === "new" || key === "learning" || key === "due"
-    ? <HomeMark kind={key === "new" ? "new" : key === "learning" ? "learn" : "review"} /> : null;
-  const filters = (
-    <div className="browse-tools">
-      {search}
-      <div className="browse-pickers">
-        {deckF ? (
-          <Action variant="ghost" className="browse-tool" data-active="true" onClick={() => setDeckF("")} aria-label={t("editor.browse.clearDeckAria", { deck: deckF })}>
-            <span className="truncate">{deckF.split("::").pop()}</span><X size={14} />
-          </Action>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Action variant="ghost" className="browse-tool"><span className="truncate">{t("editor.browse.allDecks")}</span><ChevronDown size={13} /></Action>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="browse-menu">
-              {decks.filter((d) => !d.archived).map((d) => (
-                <DropdownMenuItem key={d.name} onSelect={() => setDeckF(d.name)} style={{ paddingLeft: 10 + Math.min(6, d.depth) * 14 }}>
-                  <span className="truncate" title={d.name}>{d.name.split("::").pop()}</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {typeF ? (
-          <Action variant="ghost" className="browse-tool" data-active="true" onClick={() => setTypeF("")}>
-            <span className="truncate">{typeName.get(typeF) ?? typeF}</span><X size={14} />
-          </Action>
-        ) : (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Action variant="ghost" className="browse-tool"><span className="truncate">{t("editor.browse.anyType")}</span><ChevronDown size={13} /></Action>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="browse-menu">
-              {types.map((item) => <DropdownMenuItem key={item.id} onSelect={() => setTypeF(item.id)}>{builtinTypeName(item, t)}</DropdownMenuItem>)}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Action variant="ghost" className="browse-tool browse-filter-menu" aria-label={t("notes.database.filter")} data-active={chips.size > 0 || undefined}>
-            <SlidersHorizontal size={17} /><span>{t("notes.database.filter")}</span>
-          </Action>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="browse-menu">
-          {CHIPS.map(([key, label]) => (
-            <DropdownMenuCheckboxItem key={key} checked={chips.has(key)} onCheckedChange={() => toggleChip(key)}>
-              {mark(key)}{t(label)}
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {sortMenu}
-      <div className="browse-chips" data-filtered={filtered || undefined}>
-        {CHIPS.filter(([key]) => chips.has(key)).map(([key, label, term]) => (
-          <Action variant="ghost" key={key} className="browse-tool browse-chip" aria-pressed onClick={() => toggleChip(key)} title={term}>
-            {mark(key)}{t(label)}<X size={12} />
-          </Action>
-        ))}
-        {filtered && <Action variant="ghost" className="browse-tool browse-clear" onClick={clear} title={t("editor.browse.clearSearchAndFilters")} aria-label={t("editor.browse.clearSearchAndFilters")}><X size={14} />{t("decks.options.clear")}</Action>}
-      </div>
-    </div>
-  );
-
   const railChip = ([key, label]: (typeof FILTERS)[number]) => (
     <button key={key} type="button" className="pdr-chip" aria-pressed={chips.has(key)} onClick={() => { haptic("selection"); toggleChip(key); }}>{t(label)}</button>
   );
@@ -1063,7 +997,7 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     </>
   );
 
-  const header = phone ? (
+  const header = (
     <>
       <PhoneTitle
         title={t("editor.browse.title")}
@@ -1097,29 +1031,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
         </span>
       )}
     </>
-  ) : (
-    <header className="browse-head-bar">
-      <div className="browse-heading">
-        <PageTitle>{t("editor.browse.title")}</PageTitle>
-        {loaded && !empty && !error && (
-          <span data-browse-count aria-live="polite">
-            {library != null && total !== library ? t("editor.browse.countOfTotal", { count: fmtNumber(total), total: fmtNumber(library) }) : t("editor.common.cardCount", { count: total, n: fmtNumber(total) })}
-          </span>
-        )}
-      </div>
-      {showTools && (
-        <div className="browse-actions">
-          {(items.length > 0 || selecting) && (
-            <Action variant="ghost" className="browse-tool" aria-label={selecting ? t("editor.common.done") : t("editor.common.select")} data-active={selecting || undefined} onClick={() => selecting ? endSelect() : setSelecting(true)}>
-              <ListChecks size={17} /><span>{selecting ? t("editor.common.done") : t("editor.common.select")}</span>
-            </Action>
-          )}
-          <Action className="browse-new-btn" aria-keyshortcuts="N" onClick={() => setCreating(true)} aria-label={t("editor.browse.newCard")} title={t("editor.browse.newCardTitle")}>
-            <Plus size={18} /><span>{t("editor.browse.newCard")}</span>
-          </Action>
-        </div>
-      )}
-    </header>
   );
 
   const bulkBar = bulkPresence.mounted && (
@@ -1240,11 +1151,6 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
     return key !== "every" && key !== "missed" || order === sort;
   });
   const iconOf = (deck: string) => deckIconMap.get(deck.split("::")[0]) ?? null;
-  const virtStart = virtualize ? Math.max(0, Math.floor(virtScroll.top / rowHeight) - VIRTUAL_OVERSCAN) : 0;
-  const virtEnd = virtualize ? Math.min(items.length, Math.ceil((virtScroll.top + virtScroll.height) / rowHeight) + VIRTUAL_OVERSCAN) : items.length;
-  const visibleItems = virtualize ? items.slice(virtStart, virtEnd) : items;
-  const topSpacerH = virtStart * rowHeight;
-  const bottomSpacerH = Math.max(0, (items.length - virtEnd) * rowHeight);
 
   // Manage → Browse supplies an exact deck search rather than the filter chip.
   const scope = /^deck:(?:"([^"]+)"|([^\s()"]+))$/i.exec(query.trim());
@@ -1366,12 +1272,10 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                     </tr>
                   </thead>
                   <tbody data-rows-fade>
-                    {topSpacerH > 0 && <tr aria-hidden><td style={{ height: topSpacerH }} /></tr>}
-                    {visibleItems.map((r) => (
+                    <BrowseRows scroller={listRef} items={items} rowHeight={rowHeight}>{(r) => (
                       <DeskRow key={r.itemId} r={r} typeName={typeName.get(r.type) ?? r.type} decks={deckMap} words={words} active={(selected ?? cursor) === r.itemId}
                         checked={checked.has(r.itemId)} dirty={dirtyId === r.itemId && selected === r.itemId} order={order} flagLabels={flagLabels} onOpen={open} onToggle={toggle} onFlag={onFlag} />
-                    ))}
-                    {bottomSpacerH > 0 && <tr aria-hidden><td style={{ height: bottomSpacerH }} /></tr>}
+                    )}</BrowseRows>
                   </tbody>
                 </table>
               )}
@@ -1459,13 +1363,12 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
   return (
     <div ref={rootRef} className={cn(H, "browse-root relative flex min-w-0 overflow-hidden")}>
       <section className={cn("ui-page browse-page", phone && phoneNavDir === "pop" && "m-nav-pop")} inert={fullInspector} data-selecting={selecting || undefined} style={{ "--row-h": `${rowHeight}px` } as React.CSSProperties}>
-        {!phone && <FlashcardsSubpageNav current="browse" />}
         {header}
-        {phone && <PhoneDecksTabs active="browse" />}
+        <PhoneDecksTabs active="browse" />
         <div className="deck-entry-browse-receipt">
           <NewItemDialog open={creating} onOpenChange={setCreating} decks={deckNames} types={types} defaultDeck={defaultDeck} onCreated={changed} />
         </div>
-        {(showTools || (phone && resultQuery === null)) && (phone ? phoneFilters : filters)}
+        {(showTools || resultQuery === null) && phoneFilters}
         {error && !(phone && !items.length) && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div ref={listRef} className="browse-tw">
           {phone && error && !items.length ? (
@@ -1501,14 +1404,11 @@ export function BrowsePage({ initialQuery, openItem }: { initialQuery: string; o
                 </tr>
               </thead>
               <tbody data-rows-fade>
-                {/* Spacers only set height. A colSpan would recreate columns hidden by container queries. */}
-                {topSpacerH > 0 && <tr aria-hidden><td style={{ height: topSpacerH }} /></tr>}
-                {visibleItems.map((r) => (
+                <BrowseRows scroller={listRef} items={items} rowHeight={rowHeight}>{(r) => (
                   <TableRow key={r.itemId} r={r} typeName={typeName.get(r.type) ?? r.type} icon={iconOf(r.deck)}
                     words={words} active={(selected ?? cursor) === r.itemId} checked={checked.has(r.itemId)} selecting={selecting}
                     dirty={dirtyId === r.itemId && selected === r.itemId} order={order} phone={phone} onOpen={open} onToggle={toggle} />
-                ))}
-                {bottomSpacerH > 0 && <tr aria-hidden><td style={{ height: bottomSpacerH }} /></tr>}
+                )}</BrowseRows>
               </tbody>
             </table>
           )}

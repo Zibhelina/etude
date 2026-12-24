@@ -264,7 +264,7 @@ export function DeckHomePage({ name }: { name: string }) {
     });
   }, [data, query, tag]);
 
-  if (error) {
+  if (error && !data) {
     return (
       <Page className={canvas}>
         <EmptyState title={tr("decks.home.openErrorTitle")} action={<Button variant="outline" size="sm" onClick={() => navigate("/?library=1")}>{tr("decks.detail.backToDecks")}</Button>}>

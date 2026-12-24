@@ -44,6 +44,7 @@ import { ActionSheet, PhoneAskButton, PhoneGlassButton, PhoneMenuButton, type Sh
 import { mediaForDevice } from "@/components/market-gallery";
 import { niceDate, paragraphs, withSlot } from "@/components/market-detail";
 import { approval, Comments, useEntryStats, Votes } from "@/components/market-social";
+import { useBusyKeys } from "@/lib/use-busy-keys";
 import { compact } from "@/lib/market-social";
 import { isOfficial } from "@/components/market-official";
 import { PhonePaidSampleCards, PhoneSampleCards } from "@/components/phone-market-samples";
@@ -448,7 +449,7 @@ function AppStoreRow({
 function AppStoreShelf({
   title,
   items,
-  busyKey,
+  busyKeys,
   applePrices,
   onSeeAll,
   onOpen,
@@ -456,7 +457,7 @@ function AppStoreShelf({
 }: {
   title: string;
   items: PhoneMarketAnyItem[];
-  busyKey: string | null;
+  busyKeys: ReadonlySet<string>;
   applePrices?: Record<string, string>;
   onSeeAll?(): void;
   onOpen(it: PhoneMarketAnyItem): void;
@@ -503,7 +504,7 @@ function AppStoreShelf({
           <AppStoreRow
             key={it.key}
             it={it}
-            busy={busyKey === it.key}
+            busy={busyKeys.has(it.key)}
             applePrice={it.paid ? applePrices?.[it.e.listing] : undefined}
             onOpen={() => onOpen(it)}
             onQuickAction={() => onQuickAction(it)}
@@ -518,13 +519,13 @@ function AppStoreShelf({
 /** Tall Peeking Featured Editorial Carousel: spacious 376px poster cards with top-left title over gentle scrim + bottom-right ivory CTA. */
 function PhoneFeaturedCarousel({
   items,
-  busyKey,
+  busyKeys,
   applePrices,
   onOpen,
   onQuickAction,
 }: {
   items: PhoneMarketItem[];
-  busyKey: string | null;
+  busyKeys: ReadonlySet<string>;
   applePrices?: Record<string, string>;
   onOpen(it: PhoneMarketItem): void;
   onQuickAction(it: PhoneMarketItem): void;
@@ -603,7 +604,7 @@ function PhoneFeaturedCarousel({
               <div className="pmk-feature-cta">
                 <RowActionPill
                   it={it}
-                  busy={busyKey === it.key}
+                  busy={busyKeys.has(it.key)}
                   applePrice={it.paid ? applePrices?.[it.e.listing] : undefined}
                   tone="ivory"
                   onAction={(ev) => {
@@ -750,7 +751,7 @@ export function PhoneMarketBrowse({
   const { t } = useI18n();
   const [sortOpen, setSortOpen] = useState(false);
   const sortLabel: Record<MarketSort, string> = { popular: t("market.sort.popular"), liked: t("market.sort.liked"), new: t("market.sort.new"), name: t("market.sort.name") };
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busyKeys, whileBusy] = useBusyKeys();
   const marketRootRef = useRef<HTMLDivElement>(null);
   const [applePrices, setApplePrices] = useState<Record<string, string>>({});
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -790,34 +791,33 @@ export function PhoneMarketBrowse({
         openInstalledEntry(f);
         return;
       }
-      setBusyKey(it.key);
-      try {
-        const r = await api.marketInstall(f.id, f.kind);
-        if (f.kind === "plugin") notifyPluginsChanged();
-        if (f.kind === "deck") announceDataChange();
-        haptic("success");
-        toast.success(
-          r.result === "updated"
-            ? t("market.toast.updatedEntry", { name: f.name })
-            : t("market.toast.installedEntry", { name: f.name }),
-          {
-            description:
-              f.kind === "deck" || f.kind === "course"
-                ? t("market.toast.inLibrary")
-                : f.kind === "plugin"
-                  ? t(r.report?.pausedForPermissions ? "market.toast.pluginPaused" : "market.toast.pluginManage")
-                  : undefined,
-          },
-        );
-        onChanged();
-      } catch (err) {
-        haptic("error");
-        toast.error(t("market.toast.installFailed"), { description: (err as Error).message });
-      } finally {
-        setBusyKey(null);
-      }
+      await whileBusy(it.key, async () => {
+        try {
+          const r = await api.marketInstall(f.id, f.kind);
+          if (f.kind === "plugin") notifyPluginsChanged();
+          if (f.kind === "deck") announceDataChange();
+          haptic("success");
+          toast.success(
+            r.result === "updated"
+              ? t("market.toast.updatedEntry", { name: f.name })
+              : t("market.toast.installedEntry", { name: f.name }),
+            {
+              description:
+                f.kind === "deck" || f.kind === "course"
+                  ? t("market.toast.inLibrary")
+                  : f.kind === "plugin"
+                    ? t(r.report?.pausedForPermissions ? "market.toast.pluginPaused" : "market.toast.pluginManage")
+                    : undefined,
+            },
+          );
+          onChanged();
+        } catch (err) {
+          haptic("error");
+          toast.error(t("market.toast.installFailed"), { description: (err as Error).message });
+        }
+      });
     },
-    [onOpen, onTry, onChanged, t],
+    [onOpen, onTry, onChanged, t, whileBusy],
   );
 
   const filterKinds: PhoneMarketFilter[] = useMemo(() => {
@@ -1089,7 +1089,7 @@ export function PhoneMarketBrowse({
                       <AppStoreRow
                         key={it.key}
                         it={it}
-                        busy={busyKey === it.key}
+                        busy={busyKeys.has(it.key)}
                         applePrice={it.paid ? applePrices[it.e.listing] : undefined}
                         onOpen={() => onOpen(it)}
                         onQuickAction={() => void handleQuickAction(it)}
@@ -1104,7 +1104,7 @@ export function PhoneMarketBrowse({
             <div key="mk-all" className="m-tab-in">
               <PhoneFeaturedCarousel
                 items={visibleFeatured}
-                busyKey={busyKey}
+                busyKeys={busyKeys}
                 applePrices={applePrices}
                 onOpen={onOpen}
                 onQuickAction={(it) => void handleQuickAction(it)}
@@ -1113,7 +1113,7 @@ export function PhoneMarketBrowse({
               <AppStoreShelf
                 title={t("market.filter.decks")}
                 items={decks}
-                busyKey={busyKey}
+                busyKeys={busyKeys}
                 onSeeAll={() => setFilter("deck")}
                 onOpen={onOpen}
                 onQuickAction={(it) => void handleQuickAction(it)}
@@ -1123,7 +1123,7 @@ export function PhoneMarketBrowse({
                 <AppStoreShelf
                   title={t("market.filter.plugins")}
                   items={plugins}
-                  busyKey={busyKey}
+                  busyKeys={busyKeys}
                   onSeeAll={() => setFilter("plugin")}
                   onOpen={onOpen}
                   onQuickAction={(it) => void handleQuickAction(it)}
@@ -1134,7 +1134,7 @@ export function PhoneMarketBrowse({
                 <AppStoreShelf
                   title={t("market.filter.courses")}
                   items={courses}
-                  busyKey={busyKey}
+                  busyKeys={busyKeys}
                   onSeeAll={() => setFilter("course")}
                   onOpen={onOpen}
                   onQuickAction={(it) => void handleQuickAction(it)}
@@ -1145,7 +1145,7 @@ export function PhoneMarketBrowse({
                 <AppStoreShelf
                   title={canShowPurchases() || hasUnownedPaid ? t("market.shelf.paidDecksTitle") : t("market.shelf.yourDecksTitle")}
                   items={paidDecks}
-                  busyKey={busyKey}
+                  busyKeys={busyKeys}
                   applePrices={applePrices}
                   onOpen={onOpen}
                   onQuickAction={(it) => void handleQuickAction(it)}
@@ -1156,7 +1156,7 @@ export function PhoneMarketBrowse({
                 <AppStoreShelf
                   title={t("market.filter.types")}
                   items={cardTypes}
-                  busyKey={busyKey}
+                  busyKeys={busyKeys}
                   onSeeAll={() => setFilter("type")}
                   onOpen={onOpen}
                   onQuickAction={(it) => void handleQuickAction(it)}
@@ -1167,7 +1167,7 @@ export function PhoneMarketBrowse({
                 <AppStoreShelf
                   title={t("market.filter.themes")}
                   items={themes}
-                  busyKey={busyKey}
+                  busyKeys={busyKeys}
                   onSeeAll={() => setFilter("theme")}
                   onOpen={onOpen}
                   onQuickAction={(it) => void handleQuickAction(it)}
@@ -1178,7 +1178,7 @@ export function PhoneMarketBrowse({
                 <AppStoreShelf
                   title={t("market.shelf.comingSoonTitle")}
                   items={visibleSoon}
-                  busyKey={busyKey}
+                  busyKeys={busyKeys}
                   onOpen={onOpen}
                   onQuickAction={(it) => void handleQuickAction(it)}
                 />
@@ -2238,7 +2238,8 @@ export function PhoneFreeEntryDetail({
           <Comments
             k={sKey}
             signedIn={signedIn}
-            onCount={(d) => stats && setStats({ ...stats, comments: Math.max(0, stats.comments + d) })}
+            stats={stats}
+            setStats={setStats}
           />
         </section>
       }
@@ -2565,7 +2566,8 @@ export function PhonePaidEntryDetail({
           <Comments
             k={sKey}
             signedIn={signedIn}
-            onCount={(d) => stats && setStats({ ...stats, comments: Math.max(0, stats.comments + d) })}
+            stats={stats}
+            setStats={setStats}
           />
         </section>
       }

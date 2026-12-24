@@ -43,6 +43,21 @@ function hydrateLiveSnapshots() {
   } catch {}
 }
 
+const SNAPSHOT_TEXT = 1200;
+function trimToolItem(it: Item): Item {
+  if (it.type !== "tool") return it;
+  const longOutput = !!it.output && it.output.length > SNAPSHOT_TEXT;
+  const longDiff = it.diffs?.some((d) => d.newText.length > SNAPSHOT_TEXT || (d.oldText?.length ?? 0) > SNAPSHOT_TEXT);
+  if (!longOutput && !longDiff) return it;
+  return {
+    ...it,
+    ...(longOutput ? { output: it.output!.slice(0, SNAPSHOT_TEXT) + "…" } : {}),
+    ...(longDiff
+      ? { diffs: it.diffs!.map((d) => ({ ...d, oldText: d.oldText?.slice(0, SNAPSHOT_TEXT) ?? null, newText: d.newText.slice(0, SNAPSHOT_TEXT), cut: true })) }
+      : {}),
+  };
+}
+
 function flushLiveSnapshotsToStorage() {
   if (livePersistTimer) {
     clearTimeout(livePersistTimer);
@@ -55,8 +70,8 @@ function flushLiveSnapshotsToStorage() {
       .slice(0, 3)
       .map((s) => ({
         ...s,
-        // Keep full thoughts & text, trim bulky tool outputs in sessionStorage so quota is never hit.
-        items: s.items.map((it) => (it.type === "tool" && it.output && it.output.length > 1200 ? { ...it, output: it.output.slice(0, 1200) + "…" } : it)),
+        // Keep full thoughts & text, trim bulky tool outputs and diffs in sessionStorage so quota is never hit.
+        items: s.items.map(trimToolItem),
       }));
     sessionStorage.setItem(LIVE_CACHE_KEY, JSON.stringify(recent));
   } catch {}
@@ -96,6 +111,9 @@ function clearLiveSnapshot(turnId: string | null) {
   liveSnapshots.delete(turnId);
   flushLiveSnapshotsToStorage();
 }
+
+/** The server answered that the chat is gone, as opposed to not answering. */
+export const isMissing = (e: unknown) => !!e && typeof e === "object" && (e as { status?: number }).status === 404;
 
 function retryDelay(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {
@@ -453,7 +471,8 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     return { onEvent, cancelRefresh, syncToolIndex };
   };
 
-  const runTurn = async (id: string, body: Parameters<typeof agentApi.send>[1] & { replace?: number }) => {
+  /** False when this window let go of the send before the server confirmed it: the message may not have arrived. */
+  const runTurn = async (id: string, body: Parameters<typeof agentApi.send>[1] & { replace?: number }): Promise<boolean> => {
     const { replace } = body;
     stick.current = true;
     const state: Live = { turnId: null, user: null, items: [], changed: false, error: null, conv: id };
@@ -478,7 +497,7 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
     try {
       await agentApi.send(id, body, onEvent, ctl.signal);
     } catch (e) {
-      if (ctl.signal.aborted || !mounted.current) return;
+      if (ctl.signal.aborted || !mounted.current) return !!state.turnId;
       if (!state.turnId) {
         ended = true;
         setLocalRunningConv(id, false);
@@ -507,17 +526,22 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
       if (sendCtl.current === ctl) sendCtl.current = null;
       if (sending.current === state) sending.current = null;
     }
+    return !!state.turnId || !ctl.signal.aborted;
   };
 
   /**
    * A reply's stream broke. What it wrote stays on screen until the server answers again (it may be restarting), then
    * the chat as the server has it comes back: the reply saved as far as it got, or still running. Null when the
-   * server stayed away, or `signal` gave up.
+   * server stayed away, the chat was deleted, or `signal` gave up.
    */
   const savedAfterBreak = async (id: string, state: Live, signal: AbortSignal) => {
     for (let i = 0; i < 200 && mounted.current && !signal.aborted; i++) {
-      const c = await agentApi.get(id, true).catch(() => null);
-      if (c || signal.aborted || !mounted.current) return c;
+      let gone = false;
+      const c = await agentApi.get(id, true).catch((e) => {
+        gone = isMissing(e);
+        return null;
+      });
+      if (c || gone || signal.aborted || !mounted.current) return c;
       if (i === 1) {
         state.lost = true;
         setLive((l) => (l && l.turnId === state.turnId ? { ...l, lost: true } : l));

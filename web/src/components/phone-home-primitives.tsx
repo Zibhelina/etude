@@ -11,7 +11,6 @@ import {
   FileText,
   Mic,
   Plus,
-  Sparkles,
 } from "lucide-react";
 import countriesMarketCover from "@/assets/market-covers/countries-of-the-world.webp";
 import periodicMarketCover from "@/assets/market-covers/periodic-table.webp";
@@ -52,6 +51,7 @@ import {
   startOfWeek,
   type PhoneTimedEntry,
 } from "@/pages/calendar/calendar-utils";
+import { usePhoneCalendarDone } from "@/pages/calendar/calendar-done";
 import type { HomeDeckRow, HomeRecentItem, HomeSummary } from "@/lib/home";
 import { cn } from "@/lib/utils";
 
@@ -120,7 +120,6 @@ export interface PhoneHomeModule {
 }
 
 const PHONE_HOME_LAYOUT_KEY = "etude.phone.homeModules.v2";
-const PHONE_CAL_DONE_KEY = "etude.calendar.phoneDone";
 
 export const DEFAULT_PHONE_HOME_MODULES: PhoneHomeModule[] = [
   { id: "flashcards", enabled: true, size: "full", view: "carousel" },
@@ -286,19 +285,6 @@ export function PhoneSectionViewPicker<V extends string>({
   );
 }
 
-/** Resolves collector artwork for a deck (custom skin first, deterministic editorial cover fallback). */
-export function deckArtUrl(deck: Pick<HomeDeckRow, "skin" | "name">): string | undefined {
-  return skinUrl(deck.skin) || editorialSkinUrl(deck.name);
-}
-
-/** Resolves collector artwork via useEtudeSrc so synced /media/files/... covers load offline on mobile/web. */
-export function useDeckArtSrc(deck: Pick<HomeDeckRow, "skin" | "name"> | null | undefined): string | undefined {
-  const customRaw = deck ? skinUrl(deck.skin) : undefined;
-  const customSrc = useEtudeSrc(customRaw);
-  const fallback = deck ? editorialSkinUrl(deck.name) : undefined;
-  return customSrc || fallback;
-}
-
 export function DeckArtImage({
   deck,
   loading,
@@ -439,34 +425,6 @@ function useRelativeShort() {
   };
 }
 
-/** Quiet italic Ask whisper directly on canvas (zero chat bubble box). */
-export function HomeAskWhisper({
-  item,
-  onOpen,
-}: {
-  item: Extract<HomeRecentItem, { kind: "chat" }>;
-  onOpen(): void;
-}) {
-  const { t, fmtNumber } = useI18n();
-  const formatEdited = useRelativeEdited();
-  const metaParts = [item.title];
-  if (item.createdCardsCount && item.createdCardsCount > 0) {
-    metaParts.push(t("home.ask.madeCardsToday", { count: item.createdCardsCount, n: fmtNumber(item.createdCardsCount) }));
-  } else {
-    metaParts.push(formatEdited(item.updatedAt));
-  }
-  return (
-    <button type="button" className="home-whisper" onClick={onOpen}>
-      <span className="home-whisper-k">
-        <Sparkles className="size-3.5 text-primary" strokeWidth={1.9} aria-hidden="true" />
-        {t("home.ask.lastConversation")}
-      </span>
-      <span className="home-whisper-q">“{item.preview}”</span>
-      <span className="home-whisper-m">{metaParts.join(" · ")}</span>
-    </button>
-  );
-}
-
 export interface HomePathRow {
   id: string;
   icon: ReactNode;
@@ -493,80 +451,6 @@ export function HomePathList({ rows }: { rows: HomePathRow[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Static schematic SVG glyph for each Day-0 Showcase cell (zero iframes). */
-function ShowcaseGlyph({ kind }: { kind: keyof typeof specimens }) {
-  return (
-    <svg
-      width="42"
-      height="32"
-      viewBox="0 0 42 32"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.35"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-foreground"
-      aria-hidden="true"
-    >
-      {kind === "3d" && (
-        <>
-          <polygon points="21,3 33,10 33,22 21,29 9,22 9,10" opacity="0.88" />
-          <path d="M21 3v13l12-6M21 16 9 10M21 16v13" opacity="0.48" />
-          <circle cx="21" cy="16" r="2.2" fill="var(--primary)" stroke="none" />
-        </>
-      )}
-      {kind === "chess" && (
-        <>
-          <rect x="9" y="4" width="24" height="24" rx="2" opacity="0.75" />
-          <rect x="15" y="4" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-          <rect x="27" y="4" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-          <rect x="9" y="10" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-          <rect x="21" y="10" width="6" height="6" fill="var(--primary)" opacity="0.32" stroke="none" />
-          <rect x="15" y="16" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-          <rect x="27" y="16" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-          <rect x="9" y="22" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-          <rect x="21" y="22" width="6" height="6" fill="currentColor" opacity="0.16" stroke="none" />
-        </>
-      )}
-      {kind === "piano" && (
-        <>
-          <rect x="5" y="6" width="32" height="20" rx="2.5" opacity="0.78" />
-          <path d="M11.4 6v20M17.8 6v20M24.2 6v20M30.6 6v20" opacity="0.32" />
-          <rect x="9.6" y="6" width="3.6" height="11" rx="0.8" fill="currentColor" stroke="none" opacity="0.82" />
-          <rect x="16" y="6" width="3.6" height="11" rx="0.8" fill="currentColor" stroke="none" opacity="0.82" />
-          <rect x="28.8" y="6" width="3.6" height="11" rx="0.8" fill="currentColor" stroke="none" opacity="0.82" />
-          <circle cx="14.6" cy="21.5" r="2" fill="var(--primary)" stroke="none" />
-          <circle cx="21" cy="21.5" r="2" fill="var(--primary)" stroke="none" />
-        </>
-      )}
-      {kind === "code" && (
-        <>
-          <rect x="5" y="5" width="32" height="22" rx="3" opacity="0.45" />
-          <path d="M10 12h6" stroke="var(--primary)" strokeWidth="1.7" />
-          <path d="M19 12h9M12 16.5h14M10 21h9" opacity="0.72" />
-          <circle cx="31" cy="21" r="2" fill="var(--review)" stroke="none" />
-        </>
-      )}
-      {kind === "map" && (
-        <>
-          <path d="M6 12c4-4 10-4 15-1 5 3 10 2 15-2v12c-5 4-10 5-15 2-5-3-11-3-15 1V12Z" opacity="0.58" />
-          <path d="M21 11v12" opacity="0.28" />
-          <circle cx="26.5" cy="15.5" r="3" fill="var(--primary)" stroke="none" />
-          <circle cx="26.5" cy="15.5" r="5.5" stroke="var(--primary)" opacity="0.4" strokeWidth="1.1" />
-        </>
-      )}
-      {kind === "draw" && (
-        <>
-          <path d="M8 23c4-11 10-14 14-6 3 6 8 5 12-6" stroke="var(--primary)" strokeWidth="1.7" />
-          <circle cx="8" cy="23" r="1.8" fill="currentColor" stroke="none" />
-          <circle cx="34" cy="11" r="1.8" fill="currentColor" stroke="none" />
-          <path d="M18 11l6-3" opacity="0.45" strokeDasharray="2 2" />
-        </>
-      )}
-    </svg>
   );
 }
 
@@ -747,48 +631,26 @@ const specimens = {
 export function HomeShowcaseRibbon({
   onLaunch,
   busy,
-  mobile = false,
 }: {
   onLaunch(): void;
   busy?: boolean;
-  mobile?: boolean;
 }) {
   const { t } = useI18n();
-  if (mobile) {
-    return (
-      <div className="home-p-specimens" data-home-surface="ribbon" data-no-swipe="">
-        {Object.values(specimens).map(({ key, badge, Stage }) => (
-          <button type="button" key={key} className="home-p-specimen" data-no-liquid="" disabled={busy} onClick={onLaunch}>
-            <span className="home-p-specimen-stage" aria-hidden="true">
-              <svg viewBox="0 0 152 118" fill="none">
-                <Stage />
-              </svg>
-            </span>
-            <span className="home-p-specimen-meta">
-              <strong>{t(key)}</strong>
-              <small>{badge}</small>
-            </span>
-          </button>
-        ))}
-      </div>
-    );
-  }
-
-  const tiles = ["3d", "chess", "piano", "code", "map", "draw"] as const;
   return (
-    <div className="home-ribbon" data-home-surface="ribbon">
-      {tiles.map((kind) => (
-        <button key={kind} type="button" className="home-rb-cell" disabled={busy} onClick={onLaunch}>
-          <ShowcaseGlyph kind={kind} />
-          <span>{t(specimens[kind].key)}</span>
+    <div className="home-p-specimens" data-home-surface="ribbon" data-no-swipe="">
+      {Object.values(specimens).map(({ key, badge, Stage }) => (
+        <button type="button" key={key} className="home-p-specimen" data-no-liquid="" disabled={busy} onClick={onLaunch}>
+          <span className="home-p-specimen-stage" aria-hidden="true">
+            <svg viewBox="0 0 152 118" fill="none">
+              <Stage />
+            </svg>
+          </span>
+          <span className="home-p-specimen-meta">
+            <strong>{t(key)}</strong>
+            <small>{badge}</small>
+          </span>
         </button>
       ))}
-      <button type="button" className="home-rb-cell home-rb-more" disabled={busy} onClick={onLaunch}>
-        <span>
-          <b className="tabular-nums">+26</b>
-          {t("home.blank.moreTypesInTour")}
-        </span>
-      </button>
     </div>
   );
 }
@@ -1513,20 +1375,6 @@ const HOME_DIAL_TICKS = Array.from({ length: 60 }, (_, i) => {
   return { i, major, x0, y0, x1, y1 };
 });
 
-function readPhoneCalendarDone(): Set<string> {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PHONE_CAL_DONE_KEY) ?? "[]");
-    if (Array.isArray(raw)) return new Set(raw.filter((v): v is string => typeof v === "string"));
-  } catch {}
-  return new Set();
-}
-
-function writePhoneCalendarDone(keys: ReadonlySet<string>): void {
-  try {
-    localStorage.setItem(PHONE_CAL_DONE_KEY, JSON.stringify([...keys].slice(-400)));
-  } catch {}
-}
-
 function buildHomeTimedEntries(events: CalendarOccurrence[], targetDayKey: string): PhoneTimedEntry[] {
   const base = fromDayKey(targetDayKey);
   const dayStart = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 0, 0, 0, 0).getTime();
@@ -1583,10 +1431,19 @@ export function PhoneAgendaModule({
   onStudyDeck(deck: string): void;
 }) {
   const { t, fmtDate, fmtTime, fmtNumber } = useI18n();
-  const today = useMemo(() => dayKey(new Date()), []);
+  const today = dayKey(new Date());
   const [selected, setSelected] = useState<string>(today);
   const [monthAnchor, setMonthAnchor] = useState<Date>(() => fromDayKey(today));
-  const [doneKeys, setDoneKeys] = useState<Set<string>>(readPhoneCalendarDone);
+  // Home can stay open past midnight; a selection on today moves with it.
+  const [shownToday, setShownToday] = useState(today);
+  if (shownToday !== today) {
+    setShownToday(today);
+    if (selected === shownToday) {
+      setSelected(today);
+      setMonthAnchor(fromDayKey(today));
+    }
+  }
+  const { keys: doneKeys, toggle: markDone } = usePhoneCalendarDone();
   const [dialSelectedKey, setDialSelectedKey] = useState<string | null>(null);
 
   const playTodoPop = (box: HTMLElement | null, row: HTMLElement | null, checked: boolean) => {
@@ -1663,14 +1520,7 @@ export function PhoneAgendaModule({
 
   const toggleDone = (doneKey: string, box?: HTMLElement | null) => {
     haptic("selection");
-    const willCheck = !doneKeys.has(doneKey);
-    setDoneKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(doneKey)) next.delete(doneKey);
-      else next.add(doneKey);
-      writePhoneCalendarDone(next);
-      return next;
-    });
+    const willCheck = markDone(doneKey);
     playTodoPop(box ?? null, box?.closest<HTMLElement>(".home-p-event-row") ?? null, willCheck);
   };
 

@@ -9,6 +9,7 @@ import { chatGptSignInHere, inNativeShell } from "@/lib/native";
 import { canShowPurchases } from "@/lib/platform";
 import { t as translate, useI18n } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { cn } from "@/lib/utils";
 import { Block, CopyValue, Field, NumberField, translateSettingsError } from "@/components/settings-ui";
 import { CHATGPT_DEFAULT_MODEL, type ChatGptProvider } from "@/components/settings-model";
@@ -64,10 +65,12 @@ export function useChatGptSignIn() {
     };
   }, []);
 
+  const lastRead = useRef(0);
   const refresh = useCallback(async () => {
+    const read = ++lastRead.current;
     try {
       const s = (await api.chatgptStatus()) as ChatGptStatus;
-      if (!mounted.current) return null;
+      if (!mounted.current || read !== lastRead.current) return null;
       setStatus(s);
       if (s.login?.state === "pending") setWaitingUrl(s.login.url);
       else if (s.signedIn || s.login === null) setWaitingUrl(null);
@@ -85,7 +88,7 @@ export function useChatGptSignIn() {
       if (!s.signedIn) wasSignedIn.current = false;
       return s;
     } catch (e) {
-      if (mounted.current) setFailure((e as Error).message);
+      if (mounted.current && read === lastRead.current) setFailure((e as Error).message);
       return null;
     }
   }, []);
@@ -95,30 +98,24 @@ export function useChatGptSignIn() {
   }, [refresh]);
 
   // While a sign-in is open, follow its status until the credentials land or it errors.
-  useEffect(() => {
-    if (!waitingUrl && status?.login?.state !== "pending") return;
-    let alive = true;
-    let inFlight = false;
-    const t = setInterval(async () => {
-      if (!alive || inFlight) return;
-      inFlight = true;
-      try {
-        const s = await refresh();
-        if (!alive || !s) return;
-        if (s.signedIn) setWaitingUrl(null);
-        else if (s.login?.state === "error") {
-          setWaitingUrl(null);
-          setFailure(s.login.error);
-        }
-      } finally {
-        inFlight = false;
+  const pending = !!waitingUrl || status?.login?.state === "pending";
+  const following = useRef(pending);
+  following.current = pending;
+  const inFlight = useRef(false);
+  useVisibleInterval(() => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    void refresh().then((s) => {
+      if (!s || !following.current) return;
+      if (s.signedIn) setWaitingUrl(null);
+      else if (s.login?.state === "error") {
+        setWaitingUrl(null);
+        setFailure(s.login.error);
       }
-    }, 2000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, [waitingUrl, status?.login?.state, refresh]);
+    }).finally(() => {
+      inFlight.current = false;
+    });
+  }, 2000, pending);
 
   const start = async () => {
     const restart = !!waitingUrl || status?.login?.state === "pending";

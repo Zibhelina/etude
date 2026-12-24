@@ -12,6 +12,7 @@ import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, CornerUpR
 import { toast } from "sonner";
 import { useAgentChat } from "@/components/agent-panel";
 import { openAiSettings } from "@/components/agent/helpers";
+import { useReadAloud } from "@/components/agent/use-read-aloud";
 import { ComposerEditor, type ComposerEditorHandle } from "@/components/agent/composer-editor";
 import { fmtFixedPercent, fmtNumber, t, useI18n } from "@/lib/i18n";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
@@ -63,14 +64,11 @@ import {
   saveSttModel,
   saveTtsModel,
   saveTtsVoice,
-  startVoiceRecording,
   sttProviderId,
-  synthesizeSpeech,
-  transcribeAudio,
-  type ActiveRecording,
   type SttCatalog,
   type TtsCatalog,
 } from "@/lib/voice-dictation";
+import { useDictation, useVoiceLevels, type VoiceLevels } from "@/lib/use-dictation";
 import { permissionStore, type AssistantContent, type ChatControl, type ContextUse, type Message, type ModelGroup, type Permission, type UserContent } from "@/lib/agent";
 import { cn } from "@/lib/utils";
 import "./phone-notebook-ask-rework.css";
@@ -130,29 +128,26 @@ function ReplyActions({
   onConfirmAi: (providers: (string | null | undefined)[], action: () => void, ask?: boolean) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [speakState, setSpeakState] = useState<"idle" | "loading" | "playing">("idle");
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrlRef = useRef<string | null>(null);
   const plain = useMemo(() => messagePlainText(m), [m]);
   const c = m.content as AssistantContent;
   const canUndo = !!c.changed && !m.undone && !!m.canUndo && !!onUndo;
   const wasUndone = !!c.changed && !!m.undone;
 
-  const stopAudio = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = "";
-      audioRef.current = null;
+  const { state: speakState, speak: runSpeak, stop: stopAudio } = useReadAloud(plain, (e, model, voice) => {
+    const provider = asksAiConsent() ? consentProvider(e) : null;
+    if (provider) {
+      onConfirmAi([provider], () => void runSpeak(model, voice), true);
+      return;
     }
-    if (audioUrlRef.current) {
-      URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
+    haptic("error");
+    const err = e as Error & { needsKey?: boolean };
+    if (err.needsKey) {
+      toast.error("Add your OpenRouter API key for AI voices");
+      onConfigureTts((nextModel, nextVoice, confirmed) => speakWith(nextModel, nextVoice, confirmed));
+    } else {
+      toast.error("Read aloud failed", { description: err.message });
     }
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-    setSpeakState("idle");
-  }, []);
-
-  useEffect(() => stopAudio, [stopAudio]);
+  });
 
   if (!plain && !canUndo && !wasUndone) return null;
 
@@ -165,52 +160,6 @@ function ReplyActions({
     } catch {
       haptic("error");
       toast.error("Couldn't copy message");
-    }
-  };
-
-  const runSpeak = async (model: string, voice: string | null) => {
-    stopAudio();
-    if (model === DEVICE_TTS_ID) {
-      if (typeof speechSynthesis === "undefined") {
-        toast("Device speech isn't available here");
-        return;
-      }
-      const u = new SpeechSynthesisUtterance(plain);
-      u.onend = () => setSpeakState("idle");
-      u.onerror = () => setSpeakState("idle");
-      setSpeakState("playing");
-      speechSynthesis.speak(u);
-      return;
-    }
-    setSpeakState("loading");
-    try {
-      const blob = await synthesizeSpeech({ text: plain, model, voice });
-      const url = URL.createObjectURL(blob);
-      audioUrlRef.current = url;
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      audio.onended = () => stopAudio();
-      audio.onerror = () => {
-        stopAudio();
-        toast.error("Couldn't play audio");
-      };
-      setSpeakState("playing");
-      await audio.play();
-    } catch (e) {
-      stopAudio();
-      const provider = asksAiConsent() ? consentProvider(e) : null;
-      if (provider) {
-        onConfirmAi([provider], () => void runSpeak(model, voice), true);
-        return;
-      }
-      haptic("error");
-      const err = e as Error & { needsKey?: boolean };
-      if (err.needsKey) {
-        toast.error("Add your OpenRouter API key for AI voices");
-        onConfigureTts((nextModel, nextVoice, confirmed) => speakWith(nextModel, nextVoice, confirmed));
-      } else {
-        toast.error("Read aloud failed", { description: err.message });
-      }
     }
   };
 
@@ -1248,7 +1197,11 @@ function ControlsOverlay({
 const RECOMMENDED_STT_SET = new Set(RECOMMENDED_STT_IDS);
 const RECOMMENDED_TTS_SET = new Set(RECOMMENDED_TTS_IDS);
 const VOICE_BAR_COUNT = 36;
-const EMPTY_VOICE_BARS: number[] = Array.from({ length: VOICE_BAR_COUNT }, () => 0);
+
+/** Subscribes to the microphone levels here, so they don't redraw the whole page. */
+function LiveVoiceDeck({ levels, ...props }: Omit<React.ComponentProps<typeof PhoneVoiceDeck>, "bars"> & { levels: VoiceLevels }) {
+  return <PhoneVoiceDeck {...props} bars={useVoiceLevels(levels)} />;
+}
 
 /** Liquid Glass sheet for configuring OpenRouter Speech-to-Text model & API key. */
 function VoiceDictationSheet({
@@ -2208,11 +2161,6 @@ export function PhoneAskPage({
     pendingTtsPlayRef.current = null;
     if (playNow && cb) cb(model, voice, true);
   }, []);
-  const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
-  const [voiceAction, setVoiceAction] = useState<"stop" | "send">("stop");
-  const [voiceStartedAt, setVoiceStartedAt] = useState(0);
-  const [voiceBars, setVoiceBars] = useState<number[]>(EMPTY_VOICE_BARS);
-  const lastBarTickRef = useRef(0);
   const textRef = useRef(text);
   textRef.current = text;
   const [voiceSheetOpen, setVoiceSheetOpen] = useState(false);
@@ -2236,7 +2184,6 @@ export function PhoneAskPage({
     setAttachOpen(true);
   }, [notConfigured, unavailable]);
 
-  const activeRecRef = useRef<ActiveRecording | null>(null);
   const [pullReady, setPullReady] = useState(false);
   const pullStart = useRef<number | null>(null);
   const pullVibrated = useRef(false);
@@ -2474,50 +2421,68 @@ export function PhoneAskPage({
     resetPullCue();
   };
 
-  // Real OpenRouter speech-to-text dictation lifecycle.
-  useEffect(() => {
-    return () => {
-      activeRecRef.current?.cancel();
-      activeRecRef.current = null;
-    };
-  }, []);
-
   const handleSelectSttModel = useCallback((id: string) => {
     saveSttModel(id);
     setSttModel(id);
   }, []);
 
-  const cancelDictation = useCallback(() => {
-    haptic("soft");
-    activeRecRef.current?.cancel();
-    activeRecRef.current = null;
-    setVoiceBars(EMPTY_VOICE_BARS);
-    setVoiceState("idle");
-  }, []);
-
-  const beginRecording = useCallback(async () => {
-    if (voiceState !== "idle") return;
-    try {
-      lastBarTickRef.current = 0;
-      setVoiceBars(EMPTY_VOICE_BARS);
-      const rec = await startVoiceRecording((lvl) => {
-        const now = performance.now();
-        if (now - lastBarTickRef.current < 58) return;
-        lastBarTickRef.current = now;
-        setVoiceBars((prev) => [...prev.slice(1), lvl]);
-      });
-      activeRecRef.current = rec;
+  const voice = useDictation({
+    bars: VOICE_BAR_COUNT,
+    levelMs: 58,
+    owner: chat.dictationOwner,
+    model: () => (sttModel && !isLocalSttModel(sttModel) && !isDirectSttModel(sttModel) ? sttModel : RECOMMENDED_STT_IDS[0]),
+    onStart: () => {
       haptic("medium");
       if (!fullscreenRef.current) setFocused(false);
       editorRef.current?.blur();
-      setVoiceStartedAt(Date.now());
-      setVoiceState("recording");
-    } catch (e) {
+    },
+    onStartError: (e) => {
       haptic("error");
-      const msg = (e as Error).message || "Microphone access was denied.";
-      toast.error("Couldn't start dictation", { description: msg });
-    }
-  }, [voiceState]);
+      toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." });
+    },
+    onSilent: (what) => toast(what === "audio" ? "Didn't catch any audio" : "No speech detected"),
+    onText: (transcript, autoSend) => {
+      haptic("success");
+      const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
+      if (autoSend && !busy) {
+        setFullscreen(false);
+        setComposerOverride(null);
+        setFocused(false);
+        editorRef.current?.blur();
+        suggest(combined);
+      } else {
+        setText(combined);
+        setComposerOverride("open");
+        setFocused(true);
+        requestAnimationFrame(() => editorRef.current?.focusEnd());
+      }
+    },
+    onError: (e, retry) => {
+      const provider = asksAiConsent() ? consentProvider(e) : null;
+      if (provider) {
+        confirmAi([provider], retry, true);
+        return;
+      }
+      haptic("error");
+      const err = e as Error & { needsKey?: boolean };
+      if (err.needsKey) {
+        toast.error("Add your OpenRouter API key to dictate");
+        setVoiceStartPrompt(true);
+        setVoiceSheetOpen(true);
+      } else {
+        toast.error("Transcription failed", { description: err.message });
+      }
+    },
+  });
+  const { state: voiceState, begin: beginRecording } = voice;
+  const cancelDictation = () => {
+    haptic("soft");
+    voice.cancel();
+  };
+  const finishDictation = (autoSend: boolean) => {
+    haptic(autoSend ? "medium" : "light");
+    return voice.finish(autoSend);
+  };
 
   const startDictation = useCallback((modelOverride?: string, confirmed = false) => {
     const raw = modelOverride || sttModel;
@@ -2535,69 +2500,6 @@ export function PhoneAskPage({
     }
     void beginRecording();
   }, [sttModel, voiceState, confirmAi, beginRecording]);
-
-  const transcribePayload = useCallback(async (payload: { data: string; format: string }, chosen: string, autoSend: boolean) => {
-    setVoiceState("transcribing");
-    try {
-      const transcript = await transcribeAudio({ ...payload, model: chosen });
-      setVoiceState("idle");
-      setVoiceBars(EMPTY_VOICE_BARS);
-      if (transcript) {
-        haptic("success");
-        const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
-        if (autoSend && !busy) {
-          setFullscreen(false);
-          setComposerOverride(null);
-          setFocused(false);
-          editorRef.current?.blur();
-          suggest(combined);
-        } else {
-          setText(combined);
-          setComposerOverride("open");
-          setFocused(true);
-          requestAnimationFrame(() => editorRef.current?.focusEnd());
-        }
-      } else {
-        toast("No speech detected");
-      }
-    } catch (e) {
-      setVoiceState("idle");
-      setVoiceBars(EMPTY_VOICE_BARS);
-      const provider = asksAiConsent() ? consentProvider(e) : null;
-      if (provider) {
-        confirmAi([provider], () => void transcribePayload(payload, chosen, autoSend), true);
-        return;
-      }
-      haptic("error");
-      const err = e as Error & { needsKey?: boolean };
-      if (err.needsKey) {
-        toast.error("Add your OpenRouter API key to dictate");
-        setVoiceStartPrompt(true);
-        setVoiceSheetOpen(true);
-      } else {
-        toast.error("Transcription failed", { description: err.message });
-      }
-    }
-  }, [setText, busy, suggest, confirmAi]);
-
-  const finishDictation = useCallback(async (autoSend = false) => {
-    const rec = activeRecRef.current;
-    if (!rec) return;
-    activeRecRef.current = null;
-    haptic(autoSend ? "medium" : "light");
-    setVoiceAction(autoSend ? "send" : "stop");
-    setVoiceState("transcribing");
-    const payload = await rec.stop().catch(() => null);
-    if (!payload) {
-      setVoiceState("idle");
-      setVoiceBars(EMPTY_VOICE_BARS);
-      toast("Didn't catch any audio");
-      return;
-    }
-    const chosen =
-      sttModel && !isLocalSttModel(sttModel) && !isDirectSttModel(sttModel) ? sttModel : RECOMMENDED_STT_IDS[0];
-    await transcribePayload(payload, chosen, autoSend);
-  }, [sttModel, transcribePayload]);
 
   const toggleMic = () => {
     if (voiceState === "recording") {
@@ -2914,11 +2816,11 @@ export function PhoneAskPage({
   );
 
   const voiceDeck = (
-    <PhoneVoiceDeck
+    <LiveVoiceDeck
       transcribing={voiceState === "transcribing"}
-      action={voiceAction}
-      startedAt={voiceStartedAt}
-      bars={voiceBars}
+      action={voice.sending ? "send" : "stop"}
+      startedAt={voice.startedAt}
+      levels={voice.levels}
       sendInk={sendInk}
       onCancel={cancelDictation}
       onFinish={(send) => void finishDictation(send)}

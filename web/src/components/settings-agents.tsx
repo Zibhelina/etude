@@ -419,16 +419,31 @@ export function AskSettings({ saved, hermes }: { saved: SettingsResponse; hermes
   const [remoteHermes, setRemoteHermes] = useState<Hermes | null>(null);
   const [adding, setAdding] = useState(false);
   const effectiveHermes = remoteHermes ?? hermes;
-  const loadModels = (force = false) => agentApi.models(force).then(setModels, () => setModels({ configured: false, default: null, groups: [] }));
+  // Only the newest read of each counts: a slow earlier one must not bring back an old list.
+  const modelsRead = useRef(0);
+  const hermesRead = useRef(0);
+  const loadModels = (force = false) => {
+    const read = ++modelsRead.current;
+    const take = (m: Models) => {
+      if (read === modelsRead.current) setModels(m);
+    };
+    return agentApi.models(force).then(take, () => take({ configured: false, default: null, groups: [] }));
+  };
+  const loadRemoteHermes = () => {
+    const read = ++hermesRead.current;
+    if (remoteAgentNow().status !== "connected") return setRemoteHermes(null);
+    void profilesApi.hermes().then((h) => {
+      if (read === hermesRead.current) setRemoteHermes(h);
+    });
+  };
   const reloadAsk = () => {
     void loadModels(true);
-    if (remoteAgentNow().status === "connected") void profilesApi.hermes().then(setRemoteHermes);
-    else setRemoteHermes(null);
+    loadRemoteHermes();
   };
   useEffect(() => {
     if (saved.ai.assistantEnabled === false) return;
     void loadModels();
-    if (remoteAgentNow().status === "connected") void profilesApi.hermes().then(setRemoteHermes);
+    if (remoteAgentNow().status === "connected") loadRemoteHermes();
     const onRemote = () => {
       if (remoteAgentNow().status === "checking") return;
       reloadAsk();
@@ -524,15 +539,28 @@ function AgentCard({ p, isDefault, models, hermes, remoteConnected }: { p: Profi
   );
 }
 
+/** Text that's saved on its own: a reply is taken unless the person has typed since what it answers. */
+export function useSavedText(saved: string) {
+  const [text, setText] = useState(saved);
+  const settled = useRef(saved);
+  useEffect(() => {
+    const from = settled.current;
+    settled.current = saved;
+    setText((cur) => (cur === from ? saved : cur));
+  }, [saved]);
+  return { text, setText, submitted: () => void (settled.current = text) };
+}
+
 function CardHeader({ p, isDefault, minimi }: { p: ProfileView; isDefault: boolean; minimi: boolean }) {
   const { t } = useI18n();
-  const [name, setName] = useState(p.name);
+  const { text: name, setText: setName, submitted } = useSavedText(p.name);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => setName(p.name), [p.name]);
   const commit = () => {
     const n = name.trim();
     if (!n) return setName(p.name);
-    if (n !== p.name) void run(() => profilesApi.edit(p.id, { name: n }), t("settings.agents.renamedToast"));
+    if (n === p.name) return;
+    submitted();
+    void run(() => profilesApi.edit(p.id, { name: n }), t("settings.agents.renamedToast"));
   };
   return (
     <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
@@ -1045,8 +1073,7 @@ function ModelBrain({
 /** Personality for a model brain; for a harness, notes added in Etude. Follows the brain shown on the card. */
 function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: BrainPick }) {
   const { t } = useI18n();
-  const [text, setText] = useState(p.personality);
-  useEffect(() => setText(p.personality), [p.personality]);
+  const { text, setText, submitted } = useSavedText(p.personality);
   const external = seg === "harness";
   const where =
     !external
@@ -1079,7 +1106,11 @@ function PersonalityField({ p, seg, pick }: { p: ProfileView; seg: Seg; pick: Br
         value={text}
         maxLength={PROFILE_PERSONALITY_MAX}
         onChange={(e) => setText(e.target.value)}
-        onBlur={() => text.trim() !== p.personality.trim() && void run(() => profilesApi.edit(p.id, { personality: text.trim() }), t("settings.common.saved"))}
+        onBlur={() => {
+          if (text.trim() === p.personality.trim()) return;
+          submitted();
+          void run(() => profilesApi.edit(p.id, { personality: text.trim() }), t("settings.common.saved"));
+        }}
         placeholder={external ? t("settings.agents.personality.notesPlaceholder") : t("settings.agents.personality.placeholder")}
         className="min-h-20 text-[14px] md:text-[14px]"
       />
@@ -1152,11 +1183,21 @@ function NewAgentCard({ models, hermes, remoteConnected, onDone }: { models: Mod
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
 
+  // The agent this card already made: a retry after its brain failed to save finishes that one.
+  const created = useRef<string | null>(null);
+  const creating = useRef(false);
   const create = async () => {
     const n = name.trim();
     if (!n) return toast.error(t("settings.validation.nameRequired"));
+    if (creating.current) return;
+    creating.current = true;
     setBusy(true);
     const ok = await run(async () => {
+      if (created.current) {
+        await profilesApi.edit(created.current, { name: n, personality: personality.trim(), tutor });
+        await profilesApi.setBrain(created.current, pick);
+        return;
+      }
       const r = await profilesApi.add({
         name: n,
         personality: personality.trim(),
@@ -1174,8 +1215,10 @@ function NewAgentCard({ models, hermes, remoteConnected, onDone }: { models: Mod
             }
           : {}),
       });
+      created.current = r.created ?? null;
       if (pick.kind !== "model" && r.created) await profilesApi.setBrain(r.created, pick);
     }, t("settings.agents.readyInAskToast", { name: n }));
+    creating.current = false;
     setBusy(false);
     if (ok) onDone();
   };
@@ -1859,8 +1902,11 @@ function LocalProviderRow({ saved, models, onChanged }: { saved: SettingsRespons
     setNoneFound(false);
     try {
       const normalized = nextUrl.trim() ? normalizeChatCompletionsUrl(nextUrl) : undefined;
-      await api.saveSettings({ ai: { ...saved.ai, localUrl: normalized } });
+      // Only this field: the rest of `saved` is from when the page loaded. An empty string clears it.
+      await api.saveSettings({ ai: { localUrl: normalized ?? "" } });
       setUrl(normalized ?? "");
+      // The page's own copy of the settings takes the new address.
+      window.dispatchEvent(new CustomEvent("etude:ai-settings-changed", { detail: { localUrl: normalized ?? "" } }));
       toast.success(normalized ? t("settings.agents.providers.localSaved") : t("settings.agents.providers.localCleared"));
       onChanged();
     } catch (e) {

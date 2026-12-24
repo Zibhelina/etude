@@ -1528,9 +1528,11 @@ export function isInsideCodeOrSpecial(text: string, start: number, end: number):
   if (prevChar === "." && start >= 2 && /[a-zA-Z0-9]/.test(text[start - 2])) return true;
   if (nextChar === "." && end + 1 < text.length && /[a-zA-Z0-9]/.test(text[end + 1])) return true;
 
-  if (/(?:https?|ftp|file):\/\/\S*$/i.test(before)) return true;
-  if (/(?:^|\s)www\.\S*$/i.test(before)) return true;
-  return false;
+  // Inside an address: only the unbroken run of characters before the word can hold one.
+  let from = start;
+  while (from > 0 && !/\s/.test(text[from - 1])) from--;
+  const run = text.slice(from, start);
+  return /(?:https?|ftp|file):\/\//i.test(run) || /^www\./i.test(run);
 }
 
 function detectLocalLang(text: string, start: number, end: number): { lang: CorrectionLang | "mixed"; ptScore: number; enScore: number } {

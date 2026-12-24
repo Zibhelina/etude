@@ -1,5 +1,5 @@
 import { suppressScrollbar } from "@/lib/scrollbar";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatQuotedMessage } from "@/lib/selection-text";
 import { agentApi, agentKeptSession, btwQuestion, type Attachment, type Conversation, type Message, type UserContent } from "@/lib/agent";
@@ -13,8 +13,9 @@ import { isPhone, usePhone } from "@/lib/device";
 import { currentView } from "@/lib/screen";
 import { asksAiConsent, consentProvider, useAiConsent } from "@/components/ai-consent";
 import { useChatControls } from "./use-chat-controls";
-import { useChatDraft } from "./use-chat-draft";
-import { useTurnStream } from "./use-turn-stream";
+import { useChatDraft, type Draft } from "./use-chat-draft";
+import { isMissing, useTurnStream } from "./use-turn-stream";
+import type { DictationOwner } from "@/lib/use-dictation";
 import { announceChat } from "@/lib/agent-dock";
 import {
   ASK_EVENT,
@@ -124,7 +125,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   };
 
   const draftState = useChatDraft({ convId: conv?.id ?? null, connected, mounted, openSeq, ensureConv });
-  const { switchDraft, clearSideQuestion, nextUploadKey, forgetDraft, hasOtherDrafts, view: { text, setText, quote, setQuote, atts, setAtts, ready, input } } = draftState;
+  const { switchDraft, stashDraft, clearSideQuestion, nextUploadKey, forgetDraft, hasOtherDrafts, view: { text, setText, quote, setQuote, atts, setAtts, ready, input } } = draftState;
   const busy = !!live;
   const leaveReply = (next: string | null) => {
     if (next || convRef.current) controlsSeq.current++;
@@ -174,12 +175,13 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       setLocalRunningConv(c.id, !!c.running);
       stick.current = true;
       if (c.running) setResume({ conv: c.id, turn: c.running });
-    } catch {
+    } catch (e) {
       if (seq !== openSeq.current) return;
       leaveReply(null);
       setConv(null);
       setBgState({ convId: "", tasks: [] });
-      kept.current.set(null);
+      // Only a deleted chat is forgotten: after a passing failure the next start opens it again.
+      kept.current.set(isMissing(e) ? null : id);
       setActivePhoneConvId(null);
     } finally {
       if (seq === openSeq.current) {
@@ -221,7 +223,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         },
         (err) => {
           if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
-          if (err && typeof err === "object" && "status" in err && (err as { status?: number }).status === 404) {
+          if (isMissing(err)) {
             setConv(null);
             setBgState({ convId: "", tasks: [] });
             kept.current.set(null);
@@ -248,8 +250,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
             if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
             setConv(next);
           },
-          () => {
-            if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
+          (err) => {
+            if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current || !isMissing(err)) return;
             setConv(null);
             setBgState({ convId: "", tasks: [] });
             kept.current.set(null);
@@ -362,6 +364,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // A request handed over by another screen (askEtude): a fresh conversation, sent once a model is known.
   // A prefill handover (prefillAskEtude): opens the target conversation (or a blank chat) and fills the composer WITHOUT auto-sending.
   const autoSend = useRef(false);
+  const sendRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     if (!takeAsk) return;
     const take = () => {
@@ -394,8 +397,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (!autoSend.current || readiness.status === "loading") return;
     // An Ask handed off while disconnected remains a draft, even if the user enables AI later.
     autoSend.current = false;
-    if (connected && text.trim() && !busy) void send();
-  }, [text, readiness.status, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (connected && text.trim() && !busy) void sendRef.current();
+  }, [text, readiness.status, connected, busy]);
 
   // Steer: words typed while the reply is being written go to the model after the step it's on.
   const steerAtts = atts.filter((a): a is Attachment => !("uploading" in a));
@@ -440,12 +443,17 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const files = steerAtts;
     if ((!msg && !files.length) || !turnId || atts.some((a) => "uploading" in a)) return;
     const seq = openSeq.current;
+    const id = live?.conv ?? conv?.id;
     setText("");
     setQuote(null);
     setAtts([]);
     stick.current = true;
     const ok = await agentApi.steer(turnId, msg, files.map((a) => a.id)).then((r) => r.steered, () => false);
-    if (ok || !mounted.current || seq !== openSeq.current) return;
+    if (ok || !mounted.current) return;
+    if (seq !== openSeq.current) {
+      if (id) stashDraft(id, { text: raw, quote: quoted, files });
+      return;
+    }
     setText((current) => current && raw ? `${raw}\n${current}` : current || raw);
     if (quoted) setQuote((current) => current ?? quoted);
     setAtts((x) => [...files, ...x]);
@@ -461,9 +469,9 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if (text.trim() !== kept.text || quote !== kept.quote || atts.length !== kept.files.length || atts.some((a, i) => a !== kept.files[i])) afterReply.current = null;
     else if (!busy) {
       afterReply.current = null;
-      void send();
+      void sendRef.current();
     }
-  }, [busy, text, quote, atts]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [busy, text, quote, atts]);
 
   const sendImpl = async () => {
     if (!connectedRef.current) return;
@@ -476,7 +484,6 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     if ((!raw && !done.length) || !ready) return;
     await deliver(msg, done, { raw, quoted });
   };
-  const sendRef = useRef(sendImpl);
   sendRef.current = sendImpl;
   const send = useCallback(() => sendRef.current(), []);
 
@@ -487,15 +494,24 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const uploadsAtSend = nextUploadKey.current;
     starting.current = true;
     let id: string | null;
+    const ensured = ensureConv(true);
+    const created = conv ? null : creating.current;
     try {
-      id = await ensureConv(true);
+      id = await ensured;
     } catch (e) {
       if (mounted.current && seq === openSeq.current) toast.error((e as Error).message);
       return;
     } finally {
       if (seq === openSeq.current) starting.current = false;
     }
-    if (!id || !mounted.current || seq !== openSeq.current) return;
+    if (!mounted.current) return;
+    const unsent: Draft = { text: draft?.raw ?? msg, quote: draft?.quoted ?? null, files: done };
+    if (!id || seq !== openSeq.current) {
+      // Left while the first message was creating its chat: the words wait in that chat.
+      const made = await created?.catch(() => null);
+      if (made && mounted.current && replace === undefined) stashDraft(made.id, unsent);
+      return;
+    }
     if (replace === undefined) {
       // A slow first-chat creation can finish after the user has started the next draft.
       setText((current) => current.trim() === (draft?.raw ?? msg) ? "" : current);
@@ -505,7 +521,7 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     const sentPicks = profile.brain.kind === "external" && Object.keys(picksRef.current).length ? { ...picksRef.current } : null;
     if (sentPicks) setPicks({});
     try {
-      await stream.runTurn(id, {
+      const confirmed = await stream.runTurn(id, {
         text: msg,
         attachments: done.map((a) => a.id),
         model: profile.brain.kind === "model" ? model : null,
@@ -514,8 +530,13 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
         view: currentView(),
         ...(replace !== undefined ? { replace } : {}),
       });
+      if (!confirmed && replace === undefined && !(await reached(id, msg, conv?.messages ?? EMPTY_MESSAGES, done)) && mounted.current) stashDraft(id, unsent);
     } catch (e) {
-      if (!mounted.current || seq !== openSeq.current) return;
+      if (!mounted.current) return;
+      if (seq !== openSeq.current) {
+        if (replace === undefined) stashDraft(id, unsent);
+        return;
+      }
       if (replace === undefined) {
         const unsent = draft?.raw ?? msg;
         setText((current) => current && unsent && current.trim() !== unsent ? `${unsent}\n${current}` : current || unsent);
@@ -534,6 +555,27 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       toast.error(t("agent.error.couldNotStart"), { description: (e as Error).message });
       return;
     }
+  };
+
+  /** Whether a message whose send was let go of (another chat opened before the server answered) got there anyway. */
+  const reached = async (id: string, msg: string, before: Message[], files: Attachment[]) => {
+    const known = before.reduce((max, m) => Math.max(max, m.id), 0);
+    // The server may still be taking it in; PDFs are read before the message is saved.
+    const tries = files.length ? 6 : 2;
+    for (let i = 0; i < tries && mounted.current; i++) {
+      if (i) await new Promise((resolve) => setTimeout(resolve, 700));
+      try {
+        const c = await agentApi.get(id, true);
+        const there = c.messages.some((m) => m.id > known && m.role === "user" && (m.content as UserContent).text === msg);
+        if (!there && !c.running && i < tries - 1) continue;
+        if (convRef.current?.id !== id && !c.running) setLocalRunningConv(id, false);
+        if (there) return true;
+      } catch (e) {
+        // Unknown: keeping the words is safer than losing them.
+        if (isMissing(e)) return true;
+      }
+    }
+    return false;
   };
 
   const editRef = useRef<(m: Message, msg: string) => boolean>(() => false);
@@ -572,10 +614,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   }, []);
 
   /** A chat renamed or pinned somewhere else (the sidebar): this chat and the list catch up. */
-  const touchConv = (c: Conversation) => {
+  const touchConv = useCallback((c: Conversation) => {
     setConv((cur) => (cur && cur.id === c.id ? { ...cur, title: c.title, autoTitle: c.autoTitle, pinned: c.pinned } : cur));
     setConvs((cs) => cs.map((x) => (x.id === c.id ? c : x)));
-  };
+  }, []);
 
   const removeConv = async (id: string) => {
     try {
@@ -643,11 +685,19 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
     };
   }, [active, conv?.id, empty, scrollToBottom]);
 
+  const dictationOwner = useMemo<DictationOwner>(() => ({
+    seq: openSeq,
+    conv: () => convRef.current?.id ?? null,
+    stash: (id, words) => {
+      if (mounted.current) stashDraft(id, { text: words }, "after");
+    },
+  }), [stashDraft]);
+
   // A side chat (/btw): where it was asked.
   const sideOf = (conv?.messages[0]?.content as UserContent | undefined)?.btw ?? (live?.user?.content as UserContent | undefined)?.btw ?? null;
   return {
     ...settings.view, ...draftState.view, sideQuestion, sideOf, phone, convs, conv, convLoading, pickProfile, live, busy, bgTasks,
     scroller, logRef, stick, lastScrollTop, scrollToBottom, openConv, send, stop, steer, canSteer, answer, answerQuestion, undo, edit,
-    rename, removeConv, touchConv, messages, empty, canSend, suggest, prefill, loadList, consentDialog: connected ? consent.dialog : null,
+    rename, removeConv, touchConv, dictationOwner, messages, empty, canSend, suggest, prefill, loadList, consentDialog: connected ? consent.dialog : null,
   };
 }

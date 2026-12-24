@@ -315,9 +315,9 @@ export function formatViewHeading(
   const compactHeading = Boolean(opts?.compactHeading);
   if (view === "day") {
     if (compactHeading) {
-      return new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(anchor);
+      return dateFormat(tag, { weekday: "short", month: "short", day: "numeric" }).format(anchor);
     }
-    return new Intl.DateTimeFormat(tag, { weekday: "short", month: "long", day: "numeric", year: "numeric" }).format(anchor);
+    return dateFormat(tag, { weekday: "short", month: "long", day: "numeric", year: "numeric" }).format(anchor);
   }
   if (view === "week") {
     if (opts?.compactWeek) {
@@ -325,43 +325,93 @@ export function formatViewHeading(
       const a = days[0];
       const b = days[2];
       if (a.getMonth() === b.getMonth()) {
-        const mon = new Intl.DateTimeFormat(tag, { month: "short" }).format(a);
+        const mon = dateFormat(tag, { month: "short" }).format(a);
         return compactHeading ? `${mon} ${a.getDate()}–${b.getDate()}` : `${mon} ${a.getDate()}–${b.getDate()}, ${a.getFullYear()}`;
       }
-      const f = new Intl.DateTimeFormat(tag, { month: "short", day: "numeric" });
+      const f = dateFormat(tag, { month: "short", day: "numeric" });
       return `${f.format(a)} – ${f.format(b)}`;
     }
     const days = weekDaysOf(anchor, 0);
     const a = days[0];
     const b = days[6];
     if (a.getFullYear() !== b.getFullYear()) {
-      const f = new Intl.DateTimeFormat(tag, { month: "short", year: "numeric" });
+      const f = dateFormat(tag, { month: "short", year: "numeric" });
       return `${f.format(a)} – ${f.format(b)}`;
     }
     if (a.getMonth() !== b.getMonth()) {
-      const ma = new Intl.DateTimeFormat(tag, { month: "short" }).format(a);
-      const mb = new Intl.DateTimeFormat(tag, { month: "short", year: "numeric" }).format(b);
+      const ma = dateFormat(tag, { month: "short" }).format(a);
+      const mb = dateFormat(tag, { month: "short", year: "numeric" }).format(b);
       return `${ma} – ${mb}`;
     }
-    return new Intl.DateTimeFormat(tag, { month: compactHeading ? "short" : "long", year: "numeric" }).format(a);
+    return dateFormat(tag, { month: compactHeading ? "short" : "long", year: "numeric" }).format(a);
   }
   if (view === "month") {
-    return new Intl.DateTimeFormat(tag, { month: compactHeading ? "short" : "long", year: "numeric" }).format(anchor);
+    return dateFormat(tag, { month: compactHeading ? "short" : "long", year: "numeric" }).format(anchor);
   }
   if (view === "year") {
-    return new Intl.DateTimeFormat(tag, { year: "numeric" }).format(anchor);
+    return dateFormat(tag, { year: "numeric" }).format(anchor);
   }
   return "Schedule";
 }
 
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** One formatter per locale and options: making one costs far more than using it. */
+export function dateFormat(tag: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  // A formatter keeps the time zone it was made in, and the device can move to another.
+  const key = `${tag}|${new Date(2026, 0, 1).getTimezoneOffset()}|${new Date(2026, 6, 1).getTimezoneOffset()}|${JSON.stringify(options)}`;
+  let format = dateFormats.get(key);
+  if (!format) dateFormats.set(key, (format = new Intl.DateTimeFormat(tag, options)));
+  return format;
+}
+
+/** Calendars shown or hidden here, kept over loads that asked the server before the change was saved. */
+export function createVisibilityEdits() {
+  type Edit = { before: boolean; visible: boolean; savedAt: number };
+  const edits = new Map<string, Edit>();
+  let loads = 0;
+  return {
+    /** Call when a load starts, then pass its calendars through the result. */
+    startLoad() {
+      const mine = ++loads;
+      return <T extends { id: string; visible: boolean }>(calendars: T[]): T[] => calendars.map((c) => {
+        const edit = edits.get(c.id);
+        if (!edit) return c;
+        if (mine > edit.savedAt) {
+          edits.delete(c.id);
+          return c;
+        }
+        return { ...c, visible: edit.visible };
+      });
+    },
+    edit(id: string, before: boolean, visible: boolean) {
+      const edit: Edit = { before: edits.get(id)?.savedAt === Infinity ? edits.get(id)!.before : before, visible, savedAt: Infinity };
+      edits.set(id, edit);
+      return {
+        saved() {
+          const now = edits.get(id);
+          if (now === edit) edit.savedAt = loads;
+          else if (now) now.before = visible;
+        },
+        /** What to go back to, or null when a newer change is showing. */
+        failed(): boolean | null {
+          if (edits.get(id) !== edit) return null;
+          edits.delete(id);
+          return edit.before;
+        },
+      };
+    },
+  };
+}
+
 export function formatHourLabel(hour: number, locale: string): string {
   const d = new Date(2026, 0, 1, hour, 0, 0);
-  return new Intl.DateTimeFormat(safeTag(locale), { hour: "numeric" }).format(d);
+  return dateFormat(safeTag(locale), { hour: "numeric" }).format(d);
 }
 
 export function formatShortTime(d: Date | string, locale: string): string {
   const dt = typeof d === "string" ? new Date(d) : d;
-  return new Intl.DateTimeFormat(safeTag(locale), { hour: "numeric", minute: "2-digit" }).format(dt);
+  return dateFormat(safeTag(locale), { hour: "numeric", minute: "2-digit" }).format(dt);
 }
 
 export function formatMinutesTime(totalMinutes: number, locale: string): string {
@@ -373,8 +423,8 @@ export function formatMinutesTime(totalMinutes: number, locale: string): string 
 
 export function formatEventWhen(ev: Pick<CalendarOccurrence, "allDay" | "startAt" | "endAt">, locale: string): string {
   const tag = safeTag(locale);
-  const dateFmt = new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  const shortDateFmt = new Intl.DateTimeFormat(tag, { weekday: "short", month: "short", day: "numeric" });
+  const dateFmt = dateFormat(tag, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  const shortDateFmt = dateFormat(tag, { weekday: "short", month: "short", day: "numeric" });
   if (ev.allDay) {
     const start = fromDayKey(ev.startAt);
     const incEndKey = addDaysKey(ev.endAt, -1);
@@ -402,7 +452,7 @@ export function formatSyncStamp(iso: string | null, locale: string): string {
   const diffMin = Math.round((Date.now() - d.getTime()) / 60_000);
   if (diffMin < 1) return "Synced just now";
   if (diffMin < 60) return `Synced ${diffMin}m ago`;
-  return `Synced ${new Intl.DateTimeFormat(safeTag(locale), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d)}`;
+  return `Synced ${dateFormat(safeTag(locale), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(d)}`;
 }
 
 export function formatReminderLabel(mins: number): string {
@@ -439,7 +489,7 @@ export function localTimezoneName(): string {
 /** Short local timezone offset badge such as `GMT-8` or `GMT+1`, via Intl.DateTimeFormat. */
 export function formatGmtOffset(d: Date, locale: string): string {
   try {
-    const parts = new Intl.DateTimeFormat(safeTag(locale), { timeZoneName: "shortOffset" }).formatToParts(d);
+    const parts = dateFormat(safeTag(locale), { timeZoneName: "shortOffset" }).formatToParts(d);
     const tz = parts.find((p) => p.type === "timeZoneName")?.value;
     if (tz) return tz.replace(/^GMT([+-])0(\d)$/, "GMT$1$2");
   } catch {
@@ -1037,10 +1087,10 @@ export function describeRRule(rrule: string | null | undefined, locale: string):
           Number(utcMatch[6]),
         ),
       );
-      text += `, until ${new Intl.DateTimeFormat(safeTag(locale), { month: "short", day: "numeric", year: "numeric" }).format(d)}`;
+      text += `, until ${dateFormat(safeTag(locale), { month: "short", day: "numeric", year: "numeric" }).format(d)}`;
     } else if (/^\d{8}/.test(u)) {
       const d = fromDayKey(`${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`);
-      text += `, until ${new Intl.DateTimeFormat(safeTag(locale), { month: "short", day: "numeric", year: "numeric" }).format(d)}`;
+      text += `, until ${dateFormat(safeTag(locale), { month: "short", day: "numeric", year: "numeric" }).format(d)}`;
     }
   }
   return text;

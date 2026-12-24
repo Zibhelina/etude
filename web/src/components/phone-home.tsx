@@ -6,7 +6,6 @@ import {
   FileText,
   History,
   Play,
-  Plus,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
@@ -32,7 +31,6 @@ import { EXIT_MS, usePresence } from "@/lib/motion-presence";
 import {
   clearOpenedFromMore,
   markOpenedFromHub,
-  openPhoneDrawer,
   setPhoneNavDir,
 } from "@/lib/phone-nav";
 import {
@@ -417,16 +415,19 @@ export function PhoneHome() {
     };
   }, [loading, summaryState]);
 
+  const request = useRef(0);
   const load = useCallback(async () => {
+    const current = ++request.current;
     try {
       const data = await homeApi.summary();
+      if (current !== request.current) return;
       setSummary(data);
       setError(null);
       publishHomeSummary(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (current === request.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLoading(false);
+      if (current === request.current) setLoading(false);
     }
   }, []);
 
@@ -460,7 +461,10 @@ export function PhoneHome() {
     }
   }, [t]);
 
+  const creatingNote = useRef(false);
   const createQuickNote = useCallback(async () => {
+    if (creatingNote.current) return;
+    creatingNote.current = true;
     haptic("light");
     try {
       const note = await api.createNote({ title: "" });
@@ -469,6 +473,8 @@ export function PhoneHome() {
       navigate(`/notes?id=${enc(note.id)}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t("home.error.title"));
+    } finally {
+      creatingNote.current = false;
     }
   }, [t]);
 
@@ -535,7 +541,7 @@ export function PhoneHome() {
           });
         }
       } finally {
-        setInstallingSlug(null);
+        setInstallingSlug((cur) => (cur === deck.slug ? null : cur));
       }
     },
     [load, t],
@@ -555,7 +561,11 @@ export function PhoneHome() {
             void load();
             toast.success(t("home.returning.spreadUndoneToast"));
           })
-          .catch((e) => toast.error(e instanceof Error ? e.message : t("sync.action.tryAgain")));
+          .catch((e) => {
+            // Still spread: the undo stays on offer, unless a newer one took its place.
+            setSpreadUndo((cur) => cur ?? undo);
+            toast.error(e instanceof Error ? e.message : t("sync.action.tryAgain"));
+          });
       };
       setSpreadUndo(() => undo);
       setSpreadOpen(false);
@@ -1239,7 +1249,7 @@ export function PhoneHome() {
               {t("home.blank.headline")}
             </h2>
           </section>
-          <HomeShowcaseRibbon onLaunch={() => void launchShowcaseTour()} busy={tourBusy} mobile />
+          <HomeShowcaseRibbon onLaunch={() => void launchShowcaseTour()} busy={tourBusy} />
           <div className="home-p-pad">
             <button
               type="button"

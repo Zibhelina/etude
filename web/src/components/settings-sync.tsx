@@ -1,7 +1,7 @@
 // Settings → Sync: one card that walks through email → plan (where Sync is bought) → start (a Sync password is
 // optional where the server can keep the vault key), then shows what Sync is doing: last sync, plan, storage,
 // encryption, and Sync now / Manage / Sign out.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Cloud, ExternalLink, HardDrive, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { isLocal } from "@/lib/transport";
 import { usePhone } from "@/lib/phone";
 import { haptic } from "@/lib/haptics";
 import { decorateCloudUrl } from "@/lib/traffic";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { cn } from "@/lib/utils";
 import { navigate } from "@/lib/router";
 import { ACCOUNT_EVENT, AccountSection } from "@/components/settings-account";
@@ -782,6 +783,14 @@ function StorePlansEntry({ st, tiers, suggested, onActive }: { st: AccountStatus
   );
 }
 
+/** What a purchase changes about an active plan; empty without one. */
+function planSignature(a: AccountStatus): string {
+  const sync = a.me?.sync;
+  if (!sync?.active) return "";
+  const b = a.billing;
+  return JSON.stringify([sync.plan, sync.quotaBytes, b?.plan, b?.source, b?.status, b?.expires]);
+}
+
 /**
  * Buying Sync: on the desktop and the web, the two plans and a checkout on etude.study that this card
  * waits for; in the store apps, the App Store or Google Play plans; anywhere else, just that it isn't on.
@@ -809,35 +818,35 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
     return () => window.removeEventListener(STOREKIT_EVENT, h);
   }, [appStore, onRefresh]);
 
+  // The plan before checkout: an existing subscription isn't mistaken for the new one.
+  const planBefore = useRef("");
+  const bought = (a: AccountStatus | null) => !!a?.me?.sync.active && planSignature(a) !== planBefore.current;
+
   // While the checkout is open in the browser, look for the subscription every few seconds and on return.
+  const waitingRef = useRef(waiting);
+  waitingRef.current = waiting;
+  const checking = useRef(false);
+  const check = useCallback(async () => {
+    if (!waitingRef.current || checking.current) return;
+    checking.current = true;
+    try {
+      const a = await account.status().catch(() => null);
+      if (!waitingRef.current || !bought(a)) return;
+      waitingRef.current = false;
+      setWaiting(false);
+      toast.success(translate("sync.plan.toastActive"));
+      onActive();
+    } finally {
+      checking.current = false;
+    }
+  }, [onActive]);
+  useVisibleInterval(() => void check(), 3000, waiting);
   useEffect(() => {
     if (!waiting) return;
-    let alive = true;
-    let inFlight = false;
-    const check = async () => {
-      if (!alive || inFlight) return;
-      inFlight = true;
-      try {
-        const a = await account.status().catch(() => null);
-        if (!alive) return;
-        if (a?.me?.sync.active) {
-          alive = false;
-          setWaiting(false);
-          toast.success(translate("sync.plan.toastActive"));
-          onActive();
-        }
-      } finally {
-        inFlight = false;
-      }
-    };
-    const timer = window.setInterval(() => void check(), 3000);
     window.addEventListener("focus", check);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", check);
-    };
-  }, [waiting, onActive]);
+    return () => window.removeEventListener("focus", check);
+  }, [waiting, check]);
+  useEffect(() => () => void (waitingRef.current = false), []);
 
   if (appStore) return <StorePlansEntry st={st} tiers={tiers} suggested={suggestedTier} onActive={onActive} />;
   if (!purchases)
@@ -878,9 +887,9 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              const a = await account.status().catch(() => null);
+              const a = await account.status({ fresh: true }).catch(() => null);
               setBusy(false);
-              if (a?.me?.sync.active) {
+              if (bought(a)) {
                 setWaiting(false);
                 onActive();
               } else setNote(t("sync.plan.notActiveYet"));
@@ -951,7 +960,11 @@ function PlanChooser({ st, onActive, onRefresh }: { st: AccountStatus; onActive(
             onClick={async () => {
               setBusy(true);
               try {
-                const { url, opened } = await openOutsideAsync(async () => decorateCloudUrl((await account.checkout(plan, tier)).url));
+                const { url, opened } = await openOutsideAsync(async () => {
+                  const [checkout, now] = await Promise.all([account.checkout(plan, tier), account.status({ fresh: true }).catch(() => st)]);
+                  planBefore.current = planSignature(now);
+                  return decorateCloudUrl(checkout.url);
+                });
                 setCheckoutUrl(url);
                 setBlocked(!opened);
                 setNote(null);

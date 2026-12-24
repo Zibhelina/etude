@@ -2,7 +2,7 @@
 // Selling (creator onboarding, listings, sales) and Review for admins.
 // Store rule: the iOS and Android apps never sell. They show no prices, no buy buttons and no links
 // to buy; only the Library of decks the account already owns.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Download, ExternalLink, Layers, Loader2, ShoppingBag, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { GalleryLoading, MediaGallery, mediaForDevice, prefetchMediaUrls } from "@/components/market-gallery";
 import { About, AGE_CELL, ALL_PLATFORMS, copy, DetailLayout, specRows, withSlot, type InfoCell } from "@/components/market-detail";
 import { Reviews, socialCells, useEntryStats, Votes } from "@/components/market-social";
+import { useBusyKeys } from "@/lib/use-busy-keys";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { appleDecks, buyDeck, restore, STOREKIT_EVENT, type AppleDeck } from "@/lib/storekit";
 import { account, bytes, IMMEDIATE_ACCESS_TEXT, money, openOutside, openOutsideAsync, type Creator, type LibraryItem, type Listing, type PaidEntry, type RevokedItem, type Sales } from "@/lib/account";
@@ -354,20 +355,24 @@ export function usePaidIndex() {
   const [signedIn, setSignedIn] = useState(false);
   const [available, setAvailable] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const read = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++read.current;
     try {
       const st = await account.status();
+      if (mine !== read.current) return;
       setSignedIn(!!st.me);
       if (!st.offering?.market) return setAvailable(false), setEntries([]);
       setAvailable(true);
       const r = await account.market();
       // The iPhone app sells the decks Etude also sells on the App Store; elsewhere in the store apps only owned decks show.
       const ios = canShowPurchases() ? [] : await appleDecks().catch(() => []);
+      if (mine !== read.current) return;
       setEntries(canShowPurchases() ? r.entries : r.entries.filter((e) => e.owned || ios.some((d) => d.listing === e.listing && d.product)));
     } catch {
-      setEntries([]);
+      if (mine === read.current) setEntries([]);
     } finally {
-      setLoaded(true);
+      if (mine === read.current) setLoaded(true);
     }
   }, []);
   useEffect(() => {
@@ -390,20 +395,25 @@ export function LibraryView() {
   const [lib, setLib] = useState<LibraryItem[] | null>(null);
   const [revoked, setRevoked] = useState<RevokedItem[]>([]);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, whileBusy] = useBusyKeys();
   const [error, setError] = useState<string | null>(null);
+  const read = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++read.current;
     try {
       const st = await account.status();
+      if (mine !== read.current) return;
       setSignedIn(!!st.me);
       if (!st.me) return;
       const r = await account.library();
+      // Each refund is reported only once, whichever read it arrives with.
+      for (const name of r.changes?.removed ?? []) toast(t("market.library.refundedToast", { name }), { description: t("market.library.refundedToastDesc") });
+      if (mine !== read.current) return;
       setLib(r.library);
       setRevoked(r.revoked ?? []);
-      for (const name of r.changes?.removed ?? []) toast(t("market.library.refundedToast", { name }), { description: t("market.library.refundedToastDesc") });
       setError(null);
     } catch (e) {
-      setError(msg(e));
+      if (mine === read.current) setError(msg(e));
     }
   }, [t]);
   useEffect(() => {
@@ -423,47 +433,45 @@ export function LibraryView() {
       navigate("/settings#account");
       return;
     }
-    setBusy("restore");
-    try {
-      const r = await restore();
-      if (r.cancelled) return;
-      if (r.restoredDecks > 0) {
-        toast.success(t("sync.plans.restore.decksRestored", { count: r.restoredDecks, n: fmtNumber(r.restoredDecks) }));
-        await load();
-      } else if (r.active) {
-        toast.success(t("sync.plans.toast.active"));
-        await load();
-      } else if (r.errors.length) {
-        toast.error(t("sync.plans.error.restore"), { description: r.errors[0] });
-      } else {
-        toast(t("market.paid.restoreNone"));
+    await whileBusy("restore", async () => {
+      try {
+        const r = await restore();
+        if (r.cancelled) return;
+        if (r.restoredDecks > 0) {
+          toast.success(t("sync.plans.restore.decksRestored", { count: r.restoredDecks, n: fmtNumber(r.restoredDecks) }));
+          await load();
+        } else if (r.active) {
+          toast.success(t("sync.plans.toast.active"));
+          await load();
+        } else if (r.errors.length) {
+          toast.error(t("sync.plans.error.restore"), { description: r.errors[0] });
+        } else {
+          toast(t("market.paid.restoreNone"));
+        }
+      } catch (e) {
+        toast.error(t("sync.plans.error.restore"), { description: msg(e) });
       }
-    } catch (e) {
-      toast.error(t("sync.plans.error.restore"), { description: msg(e) });
-    } finally {
-      setBusy(null);
-    }
+    });
   };
   const install = async (l: LibraryItem, immediateAccess = false) => {
     if (l.needsDeliveryConfirmation && !immediateAccess) return setConfirming(l);
     setConfirming(null);
-    setBusy(l.listing);
-    try {
-      const r = await account.install(l.listing, immediateAccess);
-      toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: l.name }) : r.result === "unchanged" ? t("market.library.alreadyUpToDate", { name: l.name }) : t("market.toast.installedEntry", { name: l.name }), { description: t("market.paid.installReport", { created: fmtNumber(r.report.items.created), updated: fmtNumber(r.report.items.updated) }) });
-      await load();
-    } catch (e) {
-      toast.error(t("market.toast.installFailed"), { description: msg(e) });
-    } finally {
-      setBusy(null);
-    }
+    await whileBusy(l.listing, async () => {
+      try {
+        const r = await account.install(l.listing, immediateAccess);
+        toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: l.name }) : r.result === "unchanged" ? t("market.library.alreadyUpToDate", { name: l.name }) : t("market.toast.installedEntry", { name: l.name }), { description: t("market.paid.installReport", { created: fmtNumber(r.report.items.created), updated: fmtNumber(r.report.items.updated) }) });
+        await load();
+      } catch (e) {
+        toast.error(t("market.toast.installFailed"), { description: msg(e) });
+      }
+    });
   };
   const head = (
     <div className="mk-shelf-head">
       <h2>{t("market.library.boughtHeading")}{lib && lib.length > 0 && <i>{fmtNumber(lib.length)}</i>}</h2>
       {isIOSApp() ? (
-        <button type="button" className="mk-pill is-quiet is-sm" disabled={busy === "restore"} onClick={() => void restorePurchases()} data-restore-purchases>
-          {busy === "restore" && <Loader2 className="size-3.5 animate-spin" />}
+        <button type="button" className="mk-pill is-quiet is-sm" disabled={busy.has("restore")} onClick={() => void restorePurchases()} data-restore-purchases>
+          {busy.has("restore") && <Loader2 className="size-3.5 animate-spin" />}
           {t("sync.plans.restorePurchases")}
         </button>
       ) : (
@@ -504,8 +512,8 @@ export function LibraryView() {
         <div className="mk-row-acts">
           {l.installed && <button type="button" className="mk-pill is-sm is-tonal" onClick={() => navigate("/?library=1")}>{t("market.action.open")}</button>}
           {l.installed !== "installed" && (
-            <button type="button" className="mk-pill is-sm is-primary" disabled={busy === l.listing} onClick={() => void install(l)} data-install={l.slug}>
-              {busy === l.listing && <Loader2 className="size-3.5 animate-spin" />}
+            <button type="button" className="mk-pill is-sm is-primary" disabled={busy.has(l.listing)} onClick={() => void install(l)} data-install={l.slug}>
+              {busy.has(l.listing) && <Loader2 className="size-3.5 animate-spin" />}
               {l.installed === "update" ? t("market.action.update") : t("market.action.install")}
             </button>
           )}

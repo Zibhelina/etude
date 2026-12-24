@@ -278,6 +278,7 @@ test("only the visible active local composer polls and interpolates, including a
   });
   const { Composer } = await load("components/agent/composer", {
     useLocalProgress, useComposerSnow: () => [false], useSlashMenu: () => ({}), useAiConsent: () => ({}),
+    useDictation: () => ({ state: "idle", bars: [], start: () => {}, finish: () => {}, cancel: () => {} }),
     ComposerControlsBar: ({ right }: { right: React.ReactNode }) => right,
     ContextRing: ({ localProgress }: { localProgress: { elapsedSec: number } | null }) => h("output", null, localProgress?.elapsedSec),
   });

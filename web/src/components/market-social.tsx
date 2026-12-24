@@ -29,12 +29,22 @@ const EMPTY: EntryStats = { likes: 0, dislikes: 0, downloads: 0, comments: 0, my
 
 /** An entry's live numbers, for its page. `null` until the first answer; zeros when the server can't be reached. */
 export function useEntryStats(k: string) {
-  const [stats, setStats] = useState<EntryStats | null>(null);
+  const [stats, show] = useState<EntryStats | null>(null);
+  const changes = useRef(0);
   useEffect(() => {
     let live = true;
-    social.entry(k).then((s) => live && setStats(s)).catch(() => live && setStats(EMPTY));
+    const from = changes.current;
+    // A vote made while this loads is newer than its answer.
+    const take = (s: EntryStats) => {
+      if (live && from === changes.current) show(s);
+    };
+    social.entry(k).then(take, () => take(EMPTY));
     return () => void (live = false);
   }, [k]);
+  const setStats = useCallback((s: EntryStats) => {
+    changes.current++;
+    show(s);
+  }, []);
   return [stats, setStats] as const;
 }
 
@@ -63,7 +73,8 @@ export function Votes({ k, stats, setStats, signedIn }: { k: string; stats: Entr
     try {
       setStats(await social.vote(k, value));
     } catch (e) {
-      setStats(prev);
+      // Voted before the numbers arrived: they were passed over, so ask again.
+      setStats(stats ? prev : await social.entry(k).catch(() => prev));
       toast.error(t("market.social.voteFailed"), { description: msg(e) });
     } finally {
       setBusy(false);
@@ -98,11 +109,10 @@ export function socialCells(s: EntryStats | null) {
 // ------------------------------------------------------------------ ratings & reviews
 
 type ReviewsProps = { k: string; stats: EntryStats | null; setStats(s: EntryStats): void; signedIn: boolean };
-type CommentsProps = { k: string; signedIn: boolean; onCount?(d: number): void };
 
 /** Comments list for surfaces (e.g. phone Market) that render ratings separately. */
-export function Comments(props: CommentsProps) {
-  return showComments() ? <CommentList k={props.k} signedIn={props.signedIn} onCountProp={props.onCount} /> : null;
+export function Comments(props: ReviewsProps) {
+  return showComments() ? <CommentList {...props} bare /> : null;
 }
 
 /** Votes summed up as a score, then the comments. The iPhone app gets the score alone. */
@@ -147,15 +157,7 @@ function Score({ stats }: { stats: EntryStats | null }) {
   );
 }
 
-type CommentListProps = {
-  k: string;
-  stats?: EntryStats | null;
-  setStats?: (s: EntryStats) => void;
-  signedIn: boolean;
-  onCountProp?: (d: number) => void;
-};
-
-function CommentList({ k, stats, setStats, signedIn, onCountProp }: CommentListProps) {
+function CommentList({ k, stats, setStats, signedIn, bare = false }: ReviewsProps & { /** Without the score. */ bare?: boolean }) {
   const { t, fmtNumber } = useI18n();
   const [list, setList] = useState<MarketComment[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
@@ -173,23 +175,38 @@ function CommentList({ k, stats, setStats, signedIn, onCountProp }: CommentListP
   const latest = useRef(stats);
   latest.current = stats;
   const onCount = (d: number) => {
-    onCountProp?.(d);
     const now = latest.current;
-    if (now && setStats) setStats({ ...now, comments: Math.max(0, now.comments + d) });
+    if (now) setStats({ ...now, comments: Math.max(0, now.comments + d) });
   };
 
-  const load = useCallback(async (before?: string) => {
+  const reading = useRef<object | null>(null);
+  const load = useCallback(async (before?: string): Promise<void> => {
+    // One page at a time; starting over replaces whatever is on its way.
+    if (before && reading.current) return;
+    const mine = {};
+    reading.current = mine;
     try {
       const r = await social.comments(k, before);
-      setList((l) => (before && l ? [...l, ...r.comments] : r.comments));
+      if (reading.current !== mine) return;
+      setList((l) => {
+        if (!before || !l) return r.comments;
+        const seen = new Set(l.map((c: MarketComment) => c.id));
+        return [...l, ...r.comments.filter((c: MarketComment) => !seen.has(c.id))];
+      });
       setNext(r.next);
       setError(false);
     } catch {
+      if (reading.current !== mine) return;
       setError(true);
       setList((l) => l ?? []);
+    } finally {
+      if (reading.current === mine) reading.current = null;
     }
   }, [k]);
-  useEffect(() => void load(), [load]);
+  useEffect(() => {
+    void load();
+    return () => void (reading.current = null);
+  }, [load]);
 
   const send = async () => {
     const body = text.trim();
@@ -243,14 +260,14 @@ function CommentList({ k, stats, setStats, signedIn, onCountProp }: CommentListP
   };
 
   return (
-    <section id="market-comments" className={setStats ? "mk-section" : "mt-4"} data-comments>
+    <section id="market-comments" className={bare ? "mt-4" : "mk-section"} data-comments>
       <div className="mk-sec-head">
-        <h2>{setStats ? copy("market.reviews.title", "market.social.comments") : t("market.social.comments")}</h2>
+        <h2>{bare ? t("market.social.comments") : copy("market.reviews.title", "market.social.comments")}</h2>
         <button type="button" className="mk-pill is-sm is-tonal" aria-expanded={writing} onClick={() => (setWriting(!writing), setAskName(false))} data-write-review>
           {writing ? t("market.action.cancel") : copy("market.reviews.write", "market.social.writeCommentAria")}
         </button>
       </div>
-      {setStats && <Score stats={stats ?? null} />}
+      {!bare && <Score stats={stats} />}
       {writing && (signedIn ? (
         <div className="mk-compose mk-review-form">
           <Textarea
@@ -271,7 +288,7 @@ function CommentList({ k, stats, setStats, signedIn, onCountProp }: CommentListP
             </div>
           )}
           <div className="mk-compose-bar">
-            {setStats && <Votes k={k} stats={stats ?? null} setStats={setStats} signedIn={signedIn} />}
+            {!bare && <Votes k={k} stats={stats} setStats={setStats} signedIn={signedIn} />}
             <span>{text.length > 1800 ? t("market.social.charsLeft", { count: 2000 - text.length, n: fmtNumber(2000 - text.length) }) : t("market.social.shortcutToPost")}</span>
             <button type="button" className="mk-pill is-primary" disabled={sending || !text.trim() || (askName && !name.trim())} onClick={() => void send()} data-post>{sending && <Loader2 className="size-3.5 animate-spin" />}{askName ? t("market.social.saveNameAndPost") : t("market.social.post")}</button>
           </div>

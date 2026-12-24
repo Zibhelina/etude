@@ -4,16 +4,11 @@ import {
   ArrowRight,
   Calendar,
   ChevronDown,
-  CircleCheck,
-  Clock3,
-  FilePlus2,
   FileText,
   Layers,
   ListFilter,
   MoreHorizontal,
   Play,
-  Plus,
-  Search,
   SlidersHorizontal,
   Store,
   Settings2,
@@ -42,11 +37,9 @@ import {
   type HomeSummary,
 } from "@/lib/home";
 import { HomeCalendar } from "@/components/home-calendar";
-import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
 import { isNativeApp } from "@/lib/platform";
 import { useI18n } from "@/lib/i18n";
-import { openDeckFinder } from "@/components/deck-finder";
 import { announceDataChange } from "@/lib/agent-events";
 import { studyRemainingCounts } from "@/lib/study-counts";
 
@@ -68,15 +61,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  HomeBreakdown,
   HomeCoverShelf,
   HomeErrorBlock,
   HomeLoadingSkeleton,
-  HomeHand,
   HomePathList,
-  HomeProgress,
   HomeSection,
-  HomeRings,
   type HomePathRow,
 } from "@/components/home-primitives";
 
@@ -93,9 +82,8 @@ function isTypingTarget(t: EventTarget | null): boolean {
 }
 
 export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEntry?(entry: boolean): void }) {
-  const { t, fmtDate, fmtNumber } = useI18n();
+  const { t, fmtNumber } = useI18n();
   const native = isNativeApp();
-  const phone = usePhone();
 
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -345,10 +333,10 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [native, active, summary, triggerPrimaryAction, createQuickNote, openQuickCard]);
 
-  if (loading && !summary) return <HomeLoadingSkeleton phone={phone} />;
+  if (loading && !summary) return <HomeLoadingSkeleton />;
   if (error && !summary) {
     return (
-      <HomeErrorBlock phone={phone}
+      <HomeErrorBlock
         onRetry={() => {
           setLoading(true);
           void load();
@@ -366,11 +354,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
     </div>
   );
   const { today, progress, state: st, lead, watchDeck, course, studyDeck } = summary;
-  const date = fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" });
   const returning = st === "returning";
   const caughtUp = st === "caught_up";
   const studying = lead === "study" && !returning && !caughtUp;
-  const latest = progress.latestNote;
   const openNote = (id: string) => navigate(`/notes?id=${enc(id)}`);
   const openMarket = () => navigate("/market?kind=deck&filter=free");
   const openDeck = (deck: HomeDeckRow) => {
@@ -419,25 +405,15 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       : (st === "seasoned" || st === "caught_up") && showSeasonedDiscovery;
 
   const decks = returning ? today.warmupDecks : caughtUp ? today.tomorrowDecks : today.topDecks;
-  const deckTitle = returning ? t("home.returning.warmupLabel") : caughtUp ? t("home.caughtUp.tomorrowLabel") : t("home.hero.upNext");
   const quiet = caughtUp && !summary.canStudyAhead;
   const primaryLabel = lead === "notes" ? t("home.entry.continue")
     : lead === "agenda" ? t("home.entry.agenda")
     : lead === "archive" ? t("home.entry.archive")
     : lead === "course" ? t("home.entry.course")
     : lead === "watch" ? t("decks.common.watch")
-    : returning ? (phone ? t("home.returning.cta") : t("home.desktop.warmUp") + " · " + fmtNumber(15))
+    : returning ? t("home.desktop.warmUp") + " · " + fmtNumber(15)
     : quiet ? t(studyDeck ? "notes.editor.cards.openDeck" : "decks.common.decks")
     : caughtUp ? t("home.caughtUp.practiceAhead") : t(today.done ? "home.hero.continueCta" : "home.hero.startCta");
-  const deckCount = returning ? today.warmupDeckCount : decks.length + (studying ? today.extraDueDecksCount : 0);
-  const minutes = returning ? 4 : today.estimatedMinutes;
-  const duration = `≈ ${t("stats.duration.minutes", { count: minutes, n: fmtNumber(minutes) })}`;
-  const studyTitle = returning ? t("home.returning.headlineB")
-    : studying && today.dueTotal > 0 ? t("home.upcoming.cardsTotal", { count: today.dueTotal, n: fmtNumber(today.dueTotal) })
-    : undefined;
-  const warmupTotal = returning ? today.warmupDecks.reduce((sum, d) => sum + d.due, 0) : 0;
-  const progressDue = returning ? Math.max(0, warmupTotal - today.done) : today.dueTotal;
-  const showProgress = (studying || returning) && today.done + progressDue > 0;
   const primaryAction = (
     <button type="button" className="home-cta" onClick={triggerPrimaryAction}
       aria-keyshortcuts={native ? undefined : "R"}>
@@ -475,7 +451,7 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
       <div className="home-col">
         {refreshError}
         {dialog}
-        <HomeEntry summary={summary} phone={phone} composer={composer} onSessionChange={setInSession}
+        <HomeEntry summary={summary} phone={false} composer={composer} onSessionChange={setInSession}
           onNote={createQuickNote} onFinish={(saved) => {
             setInSession(false);
             if (saved.length) {
@@ -565,115 +541,9 @@ export function DesktopHome({ active = true, onEntry }: { active?: boolean; onEn
   </>;
   return (
     <div ref={root} className="home-root" data-home-state={st} data-home-lead={lead}>
-      {!phone ? <DesktopCanvas summary={summary} decks={decks} primary={launch} menu={menu}
+      <DesktopCanvas summary={summary} decks={decks} primary={launch} menu={menu}
         notices={notices} suggestions={suggestions} onPrimary={triggerPrimaryAction} onDeck={openDeck}
-        onNote={openNote} onCreate={createQuickNote} onAdd={() => openQuickCard()} /> :
-      <div className="home-col">
-        <header className="home-head">
-          <div className="home-day">
-            <div className="home-greeting">{t("home.returning.headlineA")}</div>
-            <button type="button" className="home-date" onClick={() => navigate("/agenda")} title={t("shell.nav.agenda")}>
-              {date.charAt(0).toUpperCase() + date.slice(1)}
-            </button>
-          </div>
-          <div className="home-tools">
-            {!native && (
-              <Action variant="ghost" className="home-tool home-search" onClick={() => openDeckFinder()}
-                aria-label={t("home.header.search")} title={t("home.header.search")}>
-                <Search size={17} /><span>{t("home.header.search")}</span>
-              </Action>
-            )}
-            <Action variant="ghost" className="home-tool" onClick={() => void createQuickNote()}
-              aria-label={t("home.notesOnly.newNote")} title={t("home.notesOnly.newNote")} aria-keyshortcuts={native ? undefined : "N"}>
-              <FilePlus2 size={17} /><span>{t("home.actions.note")}</span>
-            </Action>
-            {menu}
-          </div>
-        </header>
-
-        {notices}
-        <div className="home-desk">
-          <div className="home-focus" data-studying={studying}>
-            {lead === "study" && decks.length > 0 && (
-              <HomeHand decks={decks} deckCount={deckCount} title={deckTitle} reviews={returning} tomorrow={caughtUp} onSelect={openDeck} />
-            )}
-            {studying && (
-              <>
-                <div className="home-session">
-                  <h1>
-                    <span className="sr-only">{t(st === "early" ? "home.hero.earlyKicker" : "home.hero.seasonedKicker")} </span>
-                    <HomeRings today={today} />
-                    <span>{studyTitle}</span>
-                  </h1>
-                  <span className="home-duration"><Clock3 size={16} />{duration}</span>
-                </div>
-                <HomeBreakdown review={today.dueReview} learning={today.dueLearning} news={today.dueNew} />
-              </>
-            )}
-            {returning && (
-              <>
-                <div className="home-session">
-                  <h1>
-                    <HomeRings today={today} />
-                    <span>{studyTitle}</span>
-                  </h1>
-                  <span className="home-duration"><Clock3 size={16} />{duration}</span>
-                </div>
-                <p className="home-copy home-brief">
-                  <span>{t("editor.common.deckCount", { count: deckCount, n: fmtNumber(deckCount) })}</span>
-                  <span>{t("home.returning.noNew")}</span>
-                </p>
-              </>
-            )}
-            {caughtUp && (
-              <>
-                <h1 className="home-complete">
-                  <CircleCheck size={34} strokeWidth={1.6} className="text-review" />
-                  {t(today.done ? "home.caughtUp.headlineDone" : "home.caughtUp.headlineIdle")}
-                </h1>
-                <p className="home-copy">
-                  {today.done > 0 && t("home.caughtUp.reviewedCount", { count: today.done, n: fmtNumber(today.done) })}{" "}
-                  {today.tomorrowDue > 0
-                    ? t("home.caughtUp.tomorrowScheduled", { count: today.tomorrowDue, n: fmtNumber(today.tomorrowDue) })
-                    : t("home.caughtUp.tomorrowEmpty")}
-                </p>
-              </>
-            )}
-            {lead !== "study" && <h1>{lead === "notes" ? latest ? latest.title || t("notes.untitled.page") : t("shell.nav.notebook")
-              : lead === "agenda" ? t("shell.nav.agenda") : lead === "archive" ? t("shell.nav.archive")
-              : lead === "watch" ? watchDeck : course?.name}</h1>}
-            {lead === "study" && !decks.length && studyDeck && (
-              <button type="button" className="home-tool home-deck-name" onClick={() => navigate(`/deck?name=${enc(studyDeck)}`)}>{studyDeck}</button>
-            )}
-            <div className="home-launch">
-              {launch}
-              {showProgress && <HomeProgress done={today.done} due={progressDue} />}
-              <button type="button" className="home-tool home-add" onClick={() => openQuickCard()} aria-keyshortcuts={native ? undefined : "C"}>
-                <Plus size={16} />{t(lead === "study" ? "decks.detail.addCards" : "wave1.makeCard")}
-              </button>
-              {caughtUp && latest && <button type="button" className="home-tool" onClick={() => openNote(latest.id)}>
-                <FileText size={16} />{t("home.caughtUp.openRecentNote")}
-              </button>}
-              {tinyCollection && (
-                <button
-                  type="button"
-                  data-home-market-shortcut
-                  onClick={openMarket}
-                  className="mt-1 inline-flex min-h-11 max-w-full items-center gap-2.5 rounded-[10px] border border-[var(--home-line)] bg-transparent px-3.5 py-2 text-left text-[13.5px] font-medium text-foreground hover:bg-[var(--home-hover)]"
-                >
-                  <Store size={15} className="text-[var(--home-muted)]" aria-hidden="true" />
-                  <span className="truncate">{t("home.footer.exploreFreeMarket")}</span>
-                  <ArrowRight size={14} className="text-[var(--home-muted)]" aria-hidden="true" />
-                </button>
-              )}
-            </div>
-          </div>
-          <HomeCalendar summary={summary} />
-        </div>
-
-        {suggestions}
-        {shelf}
-      </div>}
+        onNote={openNote} onCreate={createQuickNote} onAdd={() => openQuickCard()} />
 
       {/* Spread Backlog Confirmation Dialog */}
       <Dialog open={spreadOpen} onOpenChange={setSpreadOpen}>

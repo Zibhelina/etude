@@ -23,6 +23,7 @@ import {
   clearOpenedFromMore,
   getActivePhoneConvId,
   getLocalRunningConvs,
+  settleLocalRunningConvs,
   HUB_ITEMS,
   LAST_NOTES_KEY,
   markOpenedFromHub,
@@ -601,15 +602,19 @@ export function PhoneDrawerHost({
     setLocalRunningIds((cur) =>
       cur.length === nextRunning.length && cur.every((id, i) => id === nextRunning[i]) ? cur : nextRunning,
     );
-    const loadChats = () =>
+    const loadChats = () => {
+      const askedAt = Date.now();
       void agentApi.list().then(
         (r) => {
           if (!live) return;
           setChats([...r.conversations].sort((a, b) => b.updated.localeCompare(a.updated)));
-          setServerRunningIds(Array.isArray(r.running) ? r.running : []);
+          const running = Array.isArray(r.running) ? r.running : [];
+          setServerRunningIds(running);
+          settleLocalRunningConvs(running, askedAt);
         },
-        () => live && setChats([]),
+        () => live && setChats((prev) => prev ?? []),
       );
+    };
     let accountRevision = 0;
     let syncRevision = 0;
     const loadSync = (fresh = false) => {
@@ -686,11 +691,14 @@ export function PhoneDrawerHost({
     let live = true;
     const poll = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
+      const askedAt = Date.now();
       void agentApi.list().then(
         (r) => {
           if (!live) return;
           setChats([...r.conversations].sort((a, b) => b.updated.localeCompare(a.updated)));
-          setServerRunningIds(Array.isArray(r.running) ? r.running : []);
+          const running = Array.isArray(r.running) ? r.running : [];
+          setServerRunningIds(running);
+          settleLocalRunningConvs(running, askedAt);
         },
         () => {},
       );

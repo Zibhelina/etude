@@ -9,7 +9,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -18,10 +17,6 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { CodeEditor } from "@/components/code-editor";
 import { AccentWheel } from "@/components/accent-wheel";
 import { BigSwitch, Block, Card, Group, GroupLabel, Section, rich } from "@/components/settings-ui";
-import { HolidayBlock } from "@/components/holiday";
-import { useMinimiFaces } from "@/components/minimi-faces";
-import { useMinimiFace } from "@/lib/minimi-face";
-import { setFunMode, useFunMode } from "@/lib/fun";
 import { usePhone } from "@/lib/phone";
 import { haptic } from "@/lib/haptics";
 import { getPhoneDeckHeaderStyle, setPhoneDeckHeaderStyle, type PhoneDeckHeaderStyle } from "@/lib/deck-skins";
@@ -71,13 +66,10 @@ import {
   useSpellPrefs,
 } from "@/lib/spell-prefs";
 import type { PlannedLocale } from "../../../src/i18n/locales.ts";
-import { setMinimiHidden, useMinimiHidden } from "@/lib/minimi-hidden";
 import { PHONE_THEMES, PhoneThemeSample, ThemePlate, ThemeSample, phoneThemeLabel } from "@/components/settings-theme-preview";
 import { api } from "@/lib/api";
 import { ACCENTS, accentColor, applyTheme, currentTheme, resolveTheme, setAccent, setPreviewing, toHex, useAccent, useScheme, type Theme } from "@/lib/theme";
 import { themeLabel } from "@/lib/theme-label";
-import { MINIMI_MAX } from "../../../src/core/minimi.ts";
-import { profilesApi } from "@/lib/agent-profiles";
 import { BUILTIN_THEMES, MAX_THEME_CSS, accentText, THEME_GROUPS, exportTheme, freeThemeId, normalizeTheme, parseThemeFile, sanitizeCss } from "../../../src/core/themes.ts";
 import { cn } from "@/lib/utils";
 import { saveBlobFile } from "@/lib/local-url";
@@ -211,6 +203,12 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
     load();
   }, [load]);
 
+  const themeSaver = useRevertibleSave(selected, (id) => {
+    const theme = themes?.find((x) => x.id === id);
+    if (theme) applyTheme(theme);
+    setSelected(id);
+  });
+
   // Fetch the catalog up front so a search can land directly on a theme row.
   if (deferred) return null;
 
@@ -219,14 +217,11 @@ export function AppearanceSection({ deferred = false }: { deferred?: boolean }) 
 
   const pick = async (theme: ListedTheme) => {
     if (theme.id === selected) return;
-    const before = themes?.find((x) => x.id === selected);
     applyTheme(theme);
     setSelected(theme.id);
     try {
-      await api.selectTheme(theme.id);
+      await themeSaver.save(theme.id, () => api.selectTheme(theme.id));
     } catch (e) {
-      if (before) applyTheme(before);
-      setSelected(before?.id ?? selected);
       toast.error(t("settings.appearance.switchFailed"), { description: (e as Error).message });
     }
   };
@@ -609,6 +604,46 @@ function ThemeTile({ theme, selected, onUse, onCustomize, onDuplicate, onExport,
   );
 }
 
+/** Saves a choice that already shows. If it fails, the last saved one comes back, unless a newer choice was made since. */
+export function useRevertibleSave<T>(value: T, show: (saved: T) => void) {
+  const latest = useRef({ show });
+  latest.current = { show };
+  const s = useRef({ confirmed: value, seq: 0, savedSeq: 0, open: 0, held: false, reverted: false }).current;
+  if (!s.open && !s.held) s.confirmed = value;
+  return useMemo(() => ({
+    /** A choice is showing that isn't being saved yet. */
+    hold() {
+      s.held = true;
+      s.seq++;
+    },
+    /** Resolves once saved; rejects with the reason after putting things back. */
+    async save(next: T, write: () => unknown) {
+      const mine = ++s.seq;
+      s.open++;
+      s.reverted = false;
+      try {
+        const writing = write();
+        s.held = false;
+        await writing;
+        if (mine < s.savedSeq) return;
+        s.savedSeq = mine;
+        s.confirmed = next;
+        // A newer choice failed first and went back to what was saved before this one.
+        if (s.reverted) latest.current.show(next);
+      } catch (e) {
+        s.held = false;
+        if (mine === s.seq) {
+          s.reverted = true;
+          latest.current.show(s.confirmed);
+        }
+        throw e;
+      } finally {
+        s.open--;
+      }
+    },
+  }), [s]);
+}
+
 /** Accent color: one tap repaints buttons, the selected tab, links and charts over any theme. Synced. */
 function AccentGroup({ theme }: { theme: Theme }) {
   const { t } = useI18n();
@@ -622,19 +657,19 @@ function AccentGroup({ theme }: { theme: Theme }) {
   const preset = ACCENTS.find((a) => a.id === accent);
   const caption = preset ? accentLabel(preset) : custom ?? t("settings.appearance.accent.themeOwn");
   const timer = useRef<number | undefined>(undefined);
+  const saver = useRevertibleSave(accent, (v) => void setAccent(v, { save: false }));
   const pick = (v: string | null, opts: { debounce?: boolean } = {}) => {
-    const before = accent;
     const save = () =>
-      setAccent(v)?.catch((e: Error) => {
-        setAccent(before, { save: false });
+      saver.save(v, () => setAccent(v)).catch((e: Error) => {
         toast.error(t("settings.appearance.accent.saveFailed"), { description: e.message });
       });
     window.clearTimeout(timer.current);
     if (opts.debounce) {
+      saver.hold();
       // Dragging in the color picker repaints live; it's saved once the hand stops.
       setAccent(v, { save: false });
       timer.current = window.setTimeout(save, 400);
-    } else save();
+    } else void save();
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const wheel = <AccentWheel value={custom} fallback={accentColor(accent && !custom ? accent : "blue", scheme)!} onChange={(h) => pick(h, { debounce: true })} onCommit={(h) => pick(h)} />;
@@ -710,47 +745,6 @@ function PhoneSwatch({ label, color, selected, onSelect }: { label: string; colo
 
 function Swatch({ label, hint, color, selected, onSelect }: { label: string; hint?: string; color: string; selected: boolean; onSelect(): void }) {
   return <button type="button" role="radio" aria-checked={selected} aria-label={label} title={hint ?? label} onClick={onSelect} className="settings-swatch" style={{ background: color }} />;
-}
-
-/** Fun mode: Minimi in the corner instead of the plain ε. Saved with the collection. */
-function FunBlock() {
-  const phone = usePhone();
-  const { t } = useI18n();
-  const on = useFunMode();
-  const face = useMinimiFace();
-  const faces = useMinimiFaces();
-  const hidden = useMinimiHidden();
-  if (phone) return null;
-  const flip = async (v: boolean) => {
-    try {
-      await setFunMode(v);
-    } catch (e) {
-      setFunMode(!v, { save: false });
-      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
-    }
-  };
-  return (
-    <Block
-      title={t("settings.appearance.fun.title")}
-      description={t("settings.appearance.fun.description")}
-      aside={
-        <div className="flex items-center gap-3">
-          {on && hidden && (
-            <Button variant="outline" size="sm" onClick={() => setMinimiHidden(false)} className="phone:hidden">
-              {t("settings.appearance.fun.showMinimi")}
-            </Button>
-          )}
-          {on && (
-            <button type="button" aria-label={t("settings.appearance.fun.changeFaceAria")} title={t("settings.appearance.fun.changeFaceTitle")} onClick={(e) => faces.openAt(e.currentTarget)} className="rounded-full outline-ring transition-transform hover:scale-105 focus-visible:outline-2 active:scale-95">
-              <img src={face} alt="" className="size-9 rounded-full bg-muted object-cover" draggable={false} />
-            </button>
-          )}
-          {faces.node}
-          <BigSwitch id="fun-mode" checked={on} onCheckedChange={flip} aria-label={t("settings.appearance.fun.title")} />
-        </div>
-      }
-    />
-  );
 }
 
 const SIDEBAR_ROUTE_ICON: Record<SidebarRoute, React.ComponentType<{ className?: string }>> = {
@@ -978,12 +972,12 @@ function WinterComposerSnowBlock() {
 function SoundsBlock() {
   const { t } = useI18n();
   const on = useSounds();
+  const saver = useRevertibleSave(on, (v) => void setSounds(v, { save: false }));
   const flip = async (v: boolean) => {
     try {
-      await setSounds(v);
+      await saver.save(v, () => setSounds(v));
       if (v) playSound("tick");
     } catch (e) {
-      setSounds(!v, { save: false });
       toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     }
   };
@@ -1001,13 +995,12 @@ function ReduceMotionBlock() {
   const { t } = useI18n();
   const phone = usePhone();
   const pref = useReduceMotion();
+  const saver = useRevertibleSave(pref, (v) => void setReduceMotion(v, { save: false }));
   const pick = async (next: ReduceMotionPref) => {
     if (next === pref) return;
-    const prev = pref;
     try {
-      await setReduceMotion(next);
+      await saver.save(next, () => setReduceMotion(next));
     } catch (e) {
-      setReduceMotion(prev, { save: false });
       toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     }
   };
@@ -1588,67 +1581,6 @@ function ZoomBlock() {
               </button>
             );
           })}
-        </div>
-      </div>
-    </Block>
-  );
-}
-
-/** Minimi's personality: empty keeps his usual one (hidden); text here replaces it. Saved with the collection. */
-function PersonalityBlock() {
-  const { t } = useI18n();
-  const on = useFunMode();
-  const [saved, setSaved] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    api.settings().then((s: { minimi?: string }) => {
-      setSaved(s.minimi ?? "");
-      setText(s.minimi ?? "");
-    }, () => setSaved(""));
-  }, []);
-  if (!on || saved === null) return null;
-  const dirty = text.trim() !== saved.trim();
-  const save = async (v: string) => {
-    setBusy(true);
-    try {
-      const r = await api.saveSettings({ minimi: v.trim() });
-      setSaved(r.minimi ?? v.trim());
-      setText(r.minimi ?? v.trim());
-      // The same text as Minimi's profile in AI → Agents.
-      void profilesApi.load().catch(() => {});
-      toast.success(v.trim() ? t("settings.appearance.personality.savedNew") : t("settings.appearance.personality.savedUsual"));
-    } catch (e) {
-      toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Block
-      title={t("settings.appearance.personality.title")}
-      description={saved.trim() ? t("settings.appearance.personality.descriptionCustom") : t("settings.appearance.personality.descriptionDefault")}
-    >
-      <Textarea
-        id="minimi-personality"
-        value={text}
-        maxLength={MINIMI_MAX}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={t("settings.appearance.personality.placeholder")}
-        className="min-h-24 text-[14px] md:text-[14px]"
-        aria-label={t("settings.appearance.personality.title")}
-      />
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[12px] text-muted-foreground tabular-nums">{text.length > MINIMI_MAX * 0.8 ? `${text.length} / ${MINIMI_MAX}` : ""}</span>
-        <div className="flex gap-2">
-          {saved.trim() && (
-            <Button variant="ghost" size="sm" className="phone:h-10 gap-1.5 h-8" disabled={busy} onClick={() => save("")}>
-              <RotateCcw className="size-4" />{t("settings.appearance.personality.usualButton")}
-            </Button>
-          )}
-          <Button size="sm" className="phone:h-10 gap-1.5 h-8" disabled={!dirty || busy} onClick={() => save(text)}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}{t("settings.common.save")}
-          </Button>
         </div>
       </div>
     </Block>

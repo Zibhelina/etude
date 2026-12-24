@@ -24,6 +24,7 @@ import { About, AGE_CELL, ALL_PLATFORMS, copy, DetailLayout, EntryMenu, HiddenNo
 import { sameAuthor } from "../../../src/core/util.ts";
 import { DEFAULT_MARKET_SORT, isMarketSort, MARKET_SORTS, sortMarket, type MarketSort } from "../../../src/core/market-sort.ts";
 import { Reviews, socialCells, useEntryStats, Votes } from "@/components/market-social";
+import { useBusyKeys } from "@/lib/use-busy-keys";
 import { useMarketStats } from "@/lib/market-social";
 import { useHScroll } from "@/lib/hscroll";
 import { applyTheme, currentTheme, setPreviewing, type Theme } from "@/lib/theme";
@@ -175,18 +176,22 @@ export function MarketPage() {
   const [query, setQuery] = useState("");
   const [publishing, setPublishing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [busyKeys, whileBusy] = useBusyKeys();
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const loadVersion = useRef(0);
+  /** Hiding and showing authors: the newest change asked for, and the newest one shown. */
+  const authorEdits = useRef({ asked: 0, shown: 0 });
 
   const load = useCallback(async (refresh = false) => {
     const version = ++loadVersion.current;
+    const authorsFrom = authorEdits.current.shown;
     setRefreshing(refresh);
     try {
       const d = await api.market(refresh);
       if (version !== loadVersion.current) return null;
-      setData(d);
+      // An author hidden meanwhile isn't in this answer yet.
+      setData((now) => (now && authorEdits.current.shown !== authorsFrom ? { ...d, hiddenAuthors: now.hiddenAuthors } : d));
       setError(null);
       return d;
     } catch (e) {
@@ -268,17 +273,23 @@ export function MarketPage() {
   // ---- authors you hid: left out of every list here (Discover, shelves, search); Yours and a direct link still reach them.
   const hiddenAuthors = data?.hiddenAuthors ?? [];
   const isHidden = (author: string) => hiddenAuthors.some((a) => sameAuthor(a, author));
-  const setHidden = (list: string[]) => setData((d) => (d ? { ...d, hiddenAuthors: list } : d));
+  const changeHidden = async (ask: () => Promise<{ hiddenAuthors: string[] }>) => {
+    const mine = ++authorEdits.current.asked;
+    const { hiddenAuthors: list } = await ask();
+    if (mine < authorEdits.current.shown) return;
+    authorEdits.current.shown = mine;
+    setData((d) => (d ? { ...d, hiddenAuthors: list } : d));
+  };
   const showAuthor = async (author: string) => {
     try {
-      setHidden((await api.showAuthor(author)).hiddenAuthors);
+      await changeHidden(() => api.showAuthor(author));
     } catch (e) {
       toast.error(t("market.toast.showAuthorFailed"), { description: (e as Error).message });
     }
   };
   const hideAuthor = async (author: string) => {
     try {
-      setHidden((await api.hideAuthor(author)).hiddenAuthors);
+      await changeHidden(() => api.hideAuthor(author));
       toast(t("market.toast.authorHidden", { author }), { description: t("market.toast.authorHiddenDesc"), action: { label: t("market.action.undo"), onClick: () => void showAuthor(author) } });
       leaveDetail();
     } catch (e) {
@@ -394,26 +405,25 @@ export function MarketPage() {
       return;
     }
     if (f.installed === "installed") return void openInstalledEntry(f);
-    setBusyKey(it.key);
-    try {
-      const r = await api.marketInstall(f.id, f.kind);
-      if (f.kind === "plugin") notifyPluginsChanged();
-      if (f.kind === "deck") announceDataChange();
-      toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: f.name }) : t("market.toast.installedEntry", { name: f.name }), {
-        description: f.kind === "deck" && r.report?.items
-          ? installDescription("deck", r.report, false)
-          : f.kind === "deck" || f.kind === "course"
-            ? t("market.toast.inLibrary")
-            : undefined,
-      });
-      void load(true);
-      void reloadStats();
-    } catch (err) {
-      toast.error(t("market.toast.installFailed"), { description: (err as Error).message });
-    } finally {
-      setBusyKey(null);
-    }
-  }, [load, reloadStats, t, open, trying?.id, takeOff]);
+    await whileBusy(it.key, async () => {
+      try {
+        const r = await api.marketInstall(f.id, f.kind);
+        if (f.kind === "plugin") notifyPluginsChanged();
+        if (f.kind === "deck") announceDataChange();
+        toast.success(r.result === "updated" ? t("market.toast.updatedEntry", { name: f.name }) : t("market.toast.installedEntry", { name: f.name }), {
+          description: f.kind === "deck" && r.report?.items
+            ? installDescription("deck", r.report, false)
+            : f.kind === "deck" || f.kind === "course"
+              ? t("market.toast.inLibrary")
+              : undefined,
+        });
+        void load(true);
+        void reloadStats();
+      } catch (err) {
+        toast.error(t("market.toast.installFailed"), { description: (err as Error).message });
+      }
+    });
+  }, [load, reloadStats, t, open, trying?.id, takeOff, whileBusy]);
 
   // "/" searches; Esc takes a theme off, then leaves an entry's page.
   useEffect(() => {
@@ -451,8 +461,8 @@ export function MarketPage() {
   );
 
   const act = (it: AnyItem) => void handleQuickAction(it);
-  const row = (it: AnyItem) => <Row key={it.key} it={it} busy={busyKey === it.key} onOpen={() => open(it)} onAct={freeOnly && kindOf(it) === "deck" ? undefined : () => act(it)} />;
-  const themeCard = (it: AnyItem) => <ThemeCard key={it.key} it={it} busy={busyKey === it.key} trying={trying?.id === it.e.id} onOpen={() => open(it)} onAct={() => act(it)} />;
+  const row = (it: AnyItem) => <Row key={it.key} it={it} busy={busyKeys.has(it.key)} onOpen={() => open(it)} onAct={freeOnly && kindOf(it) === "deck" ? undefined : () => act(it)} />;
+  const themeCard = (it: AnyItem) => <ThemeCard key={it.key} it={it} busy={busyKeys.has(it.key)} trying={trying?.id === it.e.id} onOpen={() => open(it)} onAct={() => act(it)} />;
 
   const repo = data?.repo ?? "";
   let body: React.ReactNode;
@@ -684,7 +694,7 @@ export function MarketPage() {
           </div>
         ) : (
           <div key="home" className="mk-tab-in">
-            <Featured items={featured} busyKey={busyKey} onOpen={open} onAct={act} />
+            <Featured items={featured} busyKeys={busyKeys} onOpen={open} onAct={act} />
             <Shelf title={t("market.filter.decks")} items={shelves.decks} rows={3} card={row} onAll={() => setFilter("deck")} data-decks-grid />
             <Shelf title={t("market.filter.themes")} items={shelves.themes} rows={1} card={themeCard} onAll={() => setFilter("theme")} />
             <Shelf title={shelves.plugins.length ? `${t("market.filter.types")} & ${t("market.filter.plugins")}` : t("market.filter.types")} items={[...shelves.types, ...shelves.plugins]} rows={2} card={row} onAll={() => setFilter("type")} />
@@ -890,7 +900,7 @@ function slideStops(track: HTMLElement): number[] {
 }
 
 /** The featured carousel: one wide slide with the next peeking in. The art follows the scroll, so the next cover already fills the peek. */
-function Featured({ items, busyKey, onOpen, onAct }: { items: Item[]; busyKey: string | null; onOpen(it: Item): void; onAct(it: Item): void }) {
+function Featured({ items, busyKeys, onOpen, onAct }: { items: Item[]; busyKeys: ReadonlySet<string>; onOpen(it: Item): void; onAct(it: Item): void }) {
   const { t } = useI18n();
   const track = useRef<HTMLDivElement>(null);
   const userScrolled = useRef(false);
@@ -925,6 +935,17 @@ function Featured({ items, busyKey, onOpen, onAct }: { items: Item[]; busyKey: s
     ro.observe(el);
     return () => ro.disconnect();
   }, [firstKey, items.length, sync]);
+  const frame = useRef(0);
+  const onScroll = useCallback(() => {
+    frame.current ||= requestAnimationFrame(() => {
+      frame.current = 0;
+      sync();
+    });
+  }, [sync]);
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
+  }, []);
   if (!items.length) return null;
   const moved = () => { userScrolled.current = true; };
   const go = (i: number) => {
@@ -943,7 +964,7 @@ function Featured({ items, busyKey, onOpen, onAct }: { items: Item[]; busyKey: s
           {...hs.rowProps}
           onPointerDown={moved}
           onWheel={moved}
-          onScroll={sync}
+          onScroll={onScroll}
           // Before the shared row handler, which pages by left edges; these slides rest centered.
           onKeyDownCapture={(e) => {
             if (e.target !== e.currentTarget || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
@@ -978,8 +999,8 @@ function Featured({ items, busyKey, onOpen, onAct }: { items: Item[]; busyKey: s
                   <p>{firstSentence(e.description, 190) || e.name}</p>
                   <span className="mk-fcard-meta">{it.paid ? meta : `${meta} · ${by}`}</span>
                   <div className="mk-fcard-actions">
-                    <button type="button" className="mk-fcta" disabled={busyKey === it.key} onClick={(ev) => (ev.stopPropagation(), onAct(it))}>
-                      {busyKey === it.key && <Loader2 className="size-4 animate-spin" />}{cta}
+                    <button type="button" className="mk-fcta" disabled={busyKeys.has(it.key)} onClick={(ev) => (ev.stopPropagation(), onAct(it))}>
+                      {busyKeys.has(it.key) && <Loader2 className="size-4 animate-spin" />}{cta}
                     </button>
                     <button type="button" className="mk-ftext" onClick={(ev) => (ev.stopPropagation(), onOpen(it))}>{t("market.action.details")}</button>
                   </div>

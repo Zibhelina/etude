@@ -533,9 +533,10 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     assert.match(chat, /\[data-voice-bar\]/);
     assert.match(composer, /\bdata-voice-bar\b/);
     // P1-28
-    assert.match(composer, /startingRecRef/);
-    assert.match(composer, /recMountedRef/);
-    assert.match(composer, /rec\.cancel\(\)/);
+    const dictation = readWeb("lib/use-dictation.ts");
+    for (const source of [composer, readWeb("components/phone-ask.tsx")]) assert.match(source, /useDictation\(\{[\s\S]*?owner: chat\.dictationOwner/);
+    assert.match(dictation, /if \(active\.current\) return;/);
+    assert.match(dictation, /if \(active\.current !== run \|\| left\(run\)\) \{\s*rec\.cancel\(\);/);
     // P2-37
     assert.match(chat, /holdReload\(\(\) => reloadBusyRef\.current\)/);
     // P2-43
@@ -555,8 +556,10 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
 
     const msgList = readWeb("components/agent/message-list.tsx");
     assert.match(msgList, /if \(e\.key === "Escape"\) \{\s*e\.preventDefault\(\);\s*setOpen\(false\);/);
-    assert.match(msgList, /speakSeqRef/);
-    assert.match(msgList, /speakAbortRef/);
+    const readAloud = readWeb("components/agent/use-read-aloud.ts");
+    for (const source of [msgList, readWeb("components/phone-ask.tsx")]) assert.match(source, /useReadAloud\(plain,/);
+    assert.match(readAloud, /seqRef/);
+    assert.match(readAloud, /abortRef/);
   });
 
   it("P1-30: slash menu resets closedFor when text changes", () => {
@@ -626,7 +629,9 @@ describe("Frontend regression invariants across Home v2, Ask, Study, Calendar, P
     assert.equal((stats.match(/alive = false;/g) ?? []).length, 3);
 
     const deck = readWeb("pages/deck.tsx");
-    assert.match(deck, /const runSeq = useRef\(0\);/);
+    // A newer list request makes every older answer stale.
+    assert.match(deck, /const pending = useRef<CardsRequest \| null>\(null\);/);
+    assert.ok((deck.match(/if \(pending\.current !== request\) return;/g) ?? []).length >= 4);
 
     const sv = readWeb("components/screen-view.tsx");
     assert.match(sv, /safeDecodeURIComponent/);

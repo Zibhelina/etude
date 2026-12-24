@@ -337,9 +337,11 @@ export function AgentPanel({
   }, [tab]);
 
   const withNow = meta?.profile;
+  const onProfileRef = useRef(onProfile);
+  onProfileRef.current = onProfile;
   useEffect(() => {
-    if (withNow) onProfile?.(withNow);
-  }, [withNow]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (withNow) onProfileRef.current?.(withNow);
+  }, [withNow]);
 
   const startFreshChat = useCallback((ask = false, conv: string | null = null) => {
     setTab((cur) => {
@@ -653,7 +655,11 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
 }) {
   const { t } = useI18n();
   const interactive = active && !closing;
-  const store = useMemo<ConvStore>(() => ({ get: () => tab.conv, set: (id) => onConv(tab.key, id) }), [tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const convNow = useRef(tab.conv);
+  convNow.current = tab.conv;
+  const onConvRef = useRef(onConv);
+  onConvRef.current = onConv;
+  const store = useMemo<ConvStore>(() => ({ get: () => convNow.current, set: (id) => onConvRef.current(tab.key, id) }), [tab.key]);
   // A side chat (/btw): in Etudex, a tab beside this chat (a new pane on its right when it's alone); in the panel, a tab of its own.
   const onSide = useCallback(
     (side: Conversation, from: string) => {
@@ -703,12 +709,15 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
   }, [running, chatId, title, last?.id, last?.role]);
   const bell = running && chatId ? <CompletionBell id={chatId} /> : null;
   const isReady = chat.readiness.status === "ready";
-  useEffect(() => onMeta(tab.key, { title, profile: profile.id, busy: busy || chat.bgTasks.length > 0, ready: isReady }), [tab.key, title, profile.id, busy, chat.bgTasks.length, isReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onMetaRef = useRef(onMeta);
+  onMetaRef.current = onMeta;
+  const bgCount = chat.bgTasks.length;
+  useEffect(() => onMetaRef.current(tab.key, { title, profile: profile.id, busy: busy || bgCount > 0, ready: isReady }), [tab.key, title, profile.id, busy, bgCount, isReady]);
   // Coming to the front: its history catches up with the other tabs (composer stays passive unless it has a draft).
   useEffect(() => {
     if (!active) return;
     loadList();
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, loadList]);
   // Prefill routed to this already-open conversation tab from another screen (e.g. Home -> Ask card).
   useEffect(() => {
     const onTabPrefill = (e: Event) => {
@@ -737,7 +746,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
     };
     window.addEventListener(CHAT_CHANGED_EVENT, h);
     return () => window.removeEventListener(CHAT_CHANGED_EVENT, h);
-  }, [conv?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [conv?.id, openConv, touchConv, loadList]);
   // In the Notebook, the app sidebar's list of chats asks this tab to show a chat or start one.
   useEffect(() => {
     if (!docked) return;
@@ -751,7 +760,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
     const h = (e: Event) => (e as CustomEvent<string>).detail === tab.key && take();
     window.addEventListener(CHAT_REQUEST_EVENT, h);
     return () => window.removeEventListener(CHAT_REQUEST_EVENT, h);
-  }, [docked, tab.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [docked, tab.key, pickProfile, openConv]);
   const [dragging, setDragging] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
@@ -797,7 +806,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
   }, [sideOpen]);
   useEffect(() => {
     if (sideOpen) loadList();
-  }, [sideOpen, conv?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sideOpen, conv?.id, loadList]);
   // Ctrl+Shift+S opens and closes it from inside this chat.
   useEffect(() => {
     if (!interactive && !docked) return;
@@ -814,7 +823,7 @@ const ChatTab = memo(function ChatTab({ tab, header, focused, active, closing = 
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [interactive, side, docked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [interactive, side, setSide, docked, phone]);
 
   const bgPresence = usePresence(chat.bgTasks.length > 0, EXIT_MS.bar);
   const shownBgTasks = useRetainedValue(chat.bgTasks.length > 0 ? chat.bgTasks : null, bgPresence.mounted) ?? [];

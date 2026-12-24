@@ -165,7 +165,8 @@ export function peekPendingPhoneChat(): { conv: string | null; fresh?: boolean }
 
 /** Live active & locally running conversation tracking for the phone drawer (instant highlight + spinners). */
 let activePhoneConvId: string | null | undefined = undefined;
-const localRunningConvs = new Set<string>();
+/** When each was marked here. */
+const localRunningConvs = new Map<string, number>();
 
 export function getActivePhoneConvId(): string | null {
   if (activePhoneConvId !== undefined) return activePhoneConvId;
@@ -186,13 +187,25 @@ export function setLocalRunningConv(id: string | null, running: boolean) {
   if (!id) return;
   const had = localRunningConvs.has(id);
   if (running === had) return;
-  if (running) localRunningConvs.add(id);
+  if (running) localRunningConvs.set(id, Date.now());
   else localRunningConvs.delete(id);
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(PHONE_CHAT_STATE_EVENT));
 }
 
 export function getLocalRunningConvs(): string[] {
-  return [...localRunningConvs];
+  return [...localRunningConvs.keys()];
+}
+
+/** Drops marks for replies that ended while nobody here was following them. A turn just started may not be listed yet. */
+export function settleLocalRunningConvs(serverRunning: string[], askedAt: number, grace = 10_000) {
+  const running = new Set(serverRunning);
+  let changed = false;
+  for (const [id, at] of localRunningConvs) {
+    if (running.has(id) || at > askedAt - grace) continue;
+    localRunningConvs.delete(id);
+    changed = true;
+  }
+  if (changed && typeof window !== "undefined") window.dispatchEvent(new CustomEvent(PHONE_CHAT_STATE_EVENT));
 }
 
 /** Records a tapped tile/row's viewport center so the next phone screen zooms smoothly out of it. */

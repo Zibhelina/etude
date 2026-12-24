@@ -7,11 +7,9 @@ import {
   getSavedSttModel,
   RECOMMENDED_STT_IDS,
   saveSttModel,
-  startVoiceRecording,
   sttProviderId,
-  transcribeAudio,
-  type ActiveRecording,
 } from "@/lib/voice-dictation";
+import { useDictation, useVoiceLevels, type VoiceLevels } from "@/lib/use-dictation";
 import { localizedModelControl } from "@/lib/agent-control-labels";
 import { ArrowUp, CornerDownRight, CornerUpRight, Loader2, Maximize2, Mic, Minimize2, Paperclip, Plus, Square, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -45,7 +43,20 @@ import type { useAgentChat } from "./use-agent-chat";
 const NATIVE_ATTACH = isNativeApp() ? "image/*,application/pdf,text/*,.md,.csv,.json,.apkg" : undefined;
 
 const EMPTY_CONTROLS: ChatControls["controls"] = [];
-const EMPTY_VOICE_BARS = new Array<number>(96).fill(0);
+
+/** The microphone levels, on their own so they don't redraw the composer. */
+function VoiceBars({ levels, transcribing }: { levels: VoiceLevels; transcribing: boolean }) {
+  return useVoiceLevels(levels).map((lvl, idx) => (
+    <span
+      key={idx}
+      className={cn(
+        "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
+        transcribing ? "animate-pulse bg-foreground/55" : lvl > 0.08 ? "bg-foreground/90" : "bg-foreground/45",
+      )}
+      style={{ height: transcribing ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5) : Math.max(4, Math.min(20, Math.round(4 + lvl * 18))) }}
+    />
+  ));
+}
 
 /** The message box: clean input pill with attachments, mic and send inside, and a scrollable faded control strip below. */
 export function Composer(props: React.ComponentProps<typeof ReadyComposer>) {
@@ -66,143 +77,31 @@ function ReadyComposer({ chat, phone, compactSidebar = false, compact = false, b
   const sendText = useReadableOn("--highlight");
   const fun = useFunMode();
   const [sttModel, setSttModel] = useState<string | null>(() => getSavedSttModel());
-  const [voiceState, setVoiceState] = useState<"idle" | "recording" | "transcribing">("idle");
   const [expanded, setExpanded] = useState(false);
   const [composerSnow, setComposerSnow] = useComposerSnow();
   const handleHideWinterSnow = useCallback(() => setComposerSnow(false), [setComposerSnow]);
-  const showWinterSnow = composerSnow && !expanded && voiceState === "idle";
-  const [canExpand, setCanExpand] = useState(false);
-  const [fsHost, setFsHost] = useState<HTMLDivElement | null>(null);
-  const [fsDragging, setFsDragging] = useState(false);
-  const fsVv = useVisualViewport(phone && expanded);
-  const fsKbOpen = Boolean(phone && fsVv && typeof window !== "undefined" && fsVv.h < window.innerHeight - 100);
-  const spelling = useComposerSpelling(chat, !!notConfigured || voiceState !== "idle" || slash.open);
-  useEffect(() => {
-    if (!_active) setExpanded(false);
-  }, [_active]);
-  const [voiceAction, setVoiceAction] = useState<"stop" | "send">("stop");
-  const [voiceBars, setVoiceBars] = useState<number[]>(EMPTY_VOICE_BARS);
-  const [voiceDialogOpen, setVoiceDialogOpen] = useState(false);
-  const [voiceStartOnPick, setVoiceStartOnPick] = useState(false);
-  const voiceConsent = useAiConsent();
-  const activeRecRef = useRef<ActiveRecording | null>(null);
-  const startingRecRef = useRef(false);
-  const recMountedRef = useRef(true);
-  const recGenRef = useRef(0);
-  const lastBarTickRef = useRef(0);
-  const textRef = useRef(text);
-  textRef.current = text;
-
-  const handleSelectSttModel = useCallback((id: string) => {
-    saveSttModel(id);
-    setSttModel(id);
-  }, []);
-
-  const cancelDictation = useCallback(() => {
-    recGenRef.current += 1;
-    startingRecRef.current = false;
-    activeRecRef.current?.cancel();
-    activeRecRef.current = null;
-    setVoiceBars(EMPTY_VOICE_BARS);
-    setVoiceState("idle");
-  }, []);
-
-  useEffect(() => {
-    recMountedRef.current = true;
-    return () => {
-      recMountedRef.current = false;
-      recGenRef.current += 1;
-      startingRecRef.current = false;
-      activeRecRef.current?.cancel();
-      activeRecRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (voiceState !== "recording") return;
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
-        cancelDictation();
-      }
-    };
-    window.addEventListener("keydown", onEsc);
-    return () => window.removeEventListener("keydown", onEsc);
-  }, [voiceState, cancelDictation]);
-
-  const beginRecording = useCallback(async () => {
-    if (voiceState !== "idle" || startingRecRef.current || activeRecRef.current) return;
-    startingRecRef.current = true;
-    const gen = ++recGenRef.current;
-    try {
-      lastBarTickRef.current = 0;
-      setVoiceBars(EMPTY_VOICE_BARS);
-      const rec = await startVoiceRecording((lvl) => {
-        if (!recMountedRef.current || recGenRef.current !== gen) return;
-        const now = performance.now();
-        if (now - lastBarTickRef.current < 58) return;
-        lastBarTickRef.current = now;
-        setVoiceBars((prev) => [...prev.slice(1), lvl]);
-      });
-      if (!recMountedRef.current || recGenRef.current !== gen) {
-        rec.cancel();
-        return;
-      }
-      activeRecRef.current = rec;
-      input.current?.blur();
-      setVoiceState("recording");
-    } catch (e) {
-      if (recMountedRef.current && recGenRef.current === gen) {
-        toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." });
-      }
-    } finally {
-      if (recGenRef.current === gen) {
-        startingRecRef.current = false;
-      }
-    }
-  }, [voiceState, input]);
-
-  const startDictation = useCallback((modelOverride?: string, confirmed = false) => {
-    const chosen = modelOverride || sttModel;
-    if (!chosen) {
-      setVoiceStartOnPick(true);
-      setVoiceDialogOpen(true);
-      return;
-    }
-    if (voiceState !== "idle") return;
-    const provider = confirmed ? null : sttProviderId(chosen, getSavedLocalSttUrl());
-    if (provider) {
-      voiceConsent.confirm([provider], () => void beginRecording());
-      return;
-    }
-    void beginRecording();
-  }, [sttModel, voiceState, voiceConsent, beginRecording]);
-
-  const transcribePayload = useCallback(async (payload: { data: string; format: string }, chosen: string, autoSend: boolean) => {
-    setVoiceState("transcribing");
-    try {
-      const transcript = await transcribeAudio({ ...payload, model: chosen });
-      setVoiceState("idle");
-      setVoiceBars(EMPTY_VOICE_BARS);
-      if (transcript) {
-        const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
-        if (autoSend && !busy) {
-          setExpanded(false);
-          suggest(combined);
-        } else {
-          setText(combined);
-          requestAnimationFrame(() => input.current?.focus());
-        }
+  const voice = useDictation({
+    bars: 96,
+    levelMs: 58,
+    owner: chat.dictationOwner,
+    model: () => sttModel || RECOMMENDED_STT_IDS[0],
+    onStart: () => input.current?.blur(),
+    onStartError: (e) => toast.error("Couldn't start dictation", { description: (e as Error).message || "Microphone access was denied." }),
+    onSilent: (what) => toast(what === "audio" ? "Didn't catch any audio" : "No speech detected"),
+    onText: (transcript, autoSend) => {
+      const combined = textRef.current.trim() ? `${textRef.current.trimEnd()} ${transcript}` : transcript;
+      if (autoSend && !busy) {
+        setExpanded(false);
+        suggest(combined);
       } else {
-        toast("No speech detected");
+        setText(combined);
+        requestAnimationFrame(() => input.current?.focus());
       }
-    } catch (e) {
-      setVoiceState("idle");
-      setVoiceBars(EMPTY_VOICE_BARS);
+    },
+    onError: (e, retry) => {
       const provider = asksAiConsent() ? consentProvider(e) : null;
       if (provider) {
-        voiceConsent.confirm([provider], () => void transcribePayload(payload, chosen, autoSend), true);
+        voiceConsent.confirm([provider], retry, true);
         return;
       }
       const err = e as Error & { needsKey?: boolean };
@@ -222,25 +121,59 @@ function ReadyComposer({ chat, phone, compactSidebar = false, compact = false, b
           },
         });
       }
-    }
-  }, [setText, input, busy, suggest, voiceConsent]);
+    },
+  });
+  const { state: voiceState, begin: beginRecording, cancel: cancelDictation, finish: finishDictation } = voice;
+  const voiceAction = voice.sending ? "send" : "stop";
+  const showWinterSnow = composerSnow && !expanded && voiceState === "idle";
+  const [canExpand, setCanExpand] = useState(false);
+  const [fsHost, setFsHost] = useState<HTMLDivElement | null>(null);
+  const [fsDragging, setFsDragging] = useState(false);
+  const fsVv = useVisualViewport(phone && expanded);
+  const fsKbOpen = Boolean(phone && fsVv && typeof window !== "undefined" && fsVv.h < window.innerHeight - 100);
+  const spelling = useComposerSpelling(chat, !!notConfigured || voiceState !== "idle" || slash.open);
+  useEffect(() => {
+    if (!_active) setExpanded(false);
+  }, [_active]);
+  const [voiceDialogOpen, setVoiceDialogOpen] = useState(false);
+  const [voiceStartOnPick, setVoiceStartOnPick] = useState(false);
+  const voiceConsent = useAiConsent();
+  const textRef = useRef(text);
+  textRef.current = text;
 
-  const finishDictation = useCallback(async (autoSend = false) => {
-    const rec = activeRecRef.current;
-    if (!rec) return;
-    activeRecRef.current = null;
-    setVoiceAction(autoSend ? "send" : "stop");
-    setVoiceState("transcribing");
-    const payload = await rec.stop().catch(() => null);
-    if (!payload) {
-      setVoiceState("idle");
-      setVoiceBars(EMPTY_VOICE_BARS);
-      toast("Didn't catch any audio");
+  const handleSelectSttModel = useCallback((id: string) => {
+    saveSttModel(id);
+    setSttModel(id);
+  }, []);
+
+  useEffect(() => {
+    if (voiceState !== "recording") return;
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        cancelDictation();
+      }
+    };
+    window.addEventListener("keydown", onEsc);
+    return () => window.removeEventListener("keydown", onEsc);
+  }, [voiceState, cancelDictation]);
+
+  const startDictation = useCallback((modelOverride?: string, confirmed = false) => {
+    const chosen = modelOverride || sttModel;
+    if (!chosen) {
+      setVoiceStartOnPick(true);
+      setVoiceDialogOpen(true);
       return;
     }
-    const chosen = sttModel || RECOMMENDED_STT_IDS[0];
-    await transcribePayload(payload, chosen, autoSend);
-  }, [sttModel, transcribePayload]);
+    if (voiceState !== "idle") return;
+    const provider = confirmed ? null : sttProviderId(chosen, getSavedLocalSttUrl());
+    if (provider) {
+      voiceConsent.confirm([provider], () => void beginRecording());
+      return;
+    }
+    void beginRecording();
+  }, [sttModel, voiceState, voiceConsent, beginRecording]);
 
   const toggleDictation = useCallback(() => {
     if (voiceState === "recording") {
@@ -591,26 +524,7 @@ function ReadyComposer({ chat, phone, compactSidebar = false, compact = false, b
         }}
         aria-hidden="true"
       >
-        {voiceBars.map((lvl, idx) => {
-          const h =
-            voiceState === "transcribing"
-              ? 4 + Math.round((Math.sin(idx * 0.6) + 1) * 2.5)
-              : Math.max(4, Math.min(20, Math.round(4 + lvl * 18)));
-          return (
-            <span
-              key={idx}
-              className={cn(
-                "w-[2.5px] shrink-0 rounded-full transition-[height,opacity] duration-75",
-                voiceState === "transcribing"
-                  ? "animate-pulse bg-foreground/55"
-                  : lvl > 0.08
-                    ? "bg-foreground/90"
-                    : "bg-foreground/45",
-              )}
-              style={{ height: h }}
-            />
-          );
-        })}
+        <VoiceBars levels={voice.levels} transcribing={voiceState === "transcribing"} />
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <button

@@ -161,6 +161,11 @@ export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
 
   const all = decks ?? [];
   const names = new Set(all.map((d) => d.name));
+  const subCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const d of decks ?? []) counts.set(parentOf(d.name), (counts.get(parentOf(d.name)) ?? 0) + 1);
+    return counts;
+  }, [decks]);
   const top = all.filter((d) => !names.has(parentOf(d.name)));
   const due = top.filter((d) => d.mode !== "watch").reduce((a, d) => a + work(d), 0);
   const cards = top.reduce((a, d) => a + d.cards, 0);
@@ -197,7 +202,7 @@ export function PhoneDecks({ archiveOpen }: { archiveOpen: boolean }) {
         <div className="px-5" role="list" aria-label={t("decks.common.decks")}>
           {hits.map((d, i) => (
             <div key={d.name} role="listitem">
-              <DeckRow d={d} decks={all} near subs={all.filter((x) => parentOf(x.name) === d.name).length} first={i === 0} crumb onHold={() => {}} />
+              <DeckRow d={d} decks={all} near subs={subCounts.get(d.name) ?? 0} first={i === 0} crumb onHold={() => {}} />
             </div>
           ))}
         </div>
@@ -650,8 +655,17 @@ function summary(d: DeckNode) {
   return tr("decks.common.cardsCount", { count: d.cards, n: fmtNumber(d.cards) });
 }
 
+const deckNames = new WeakMap<readonly DeckNode[], Map<string, DeckNode>>();
+/** A deck and the decks above it: all that its cover can come from. */
+function lineage(name: string, decks: readonly DeckNode[]): DeckNode[] {
+  let named = deckNames.get(decks);
+  if (!named) deckNames.set(decks, named = new Map(decks.map((d) => [d.name, d])));
+  const parts = name.trim().split("::");
+  return parts.flatMap((_, i) => named.get(parts.slice(0, i + 1).join("::")) ?? []);
+}
+
 function DeckCoverThumb({ d, decks, near }: { d: DeckNode; decks?: readonly DeckNode[]; near: boolean }) {
-  const resolvedRaw = resolveDeckCover(d.name, decks);
+  const resolvedRaw = resolveDeckCover(d.name, decks && lineage(d.name, decks));
   const resolvedSrc = useEtudeSrc(near ? resolvedRaw : undefined);
   const fallback = editorialSkinUrl(d.name);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);

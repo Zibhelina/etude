@@ -9,12 +9,10 @@ import { PickerSearch, SmoothFold, ThoughtRow } from "@/components/agent-control
 import { ReadAloudDialog } from "@/components/voice-dictation-dialog";
 import { asksAiConsent, consentProvider } from "@/components/ai-consent";
 import {
-  DEVICE_TTS_ID,
   getSavedTtsModel,
   getSavedTtsVoice,
   saveTtsModel,
   saveTtsVoice,
-  synthesizeSpeech,
 } from "@/lib/voice-dictation";
 import { Button } from "@/components/ui/button";
 import { SmoothFold as UiSmoothFold } from "@/components/ui/smooth-fold";
@@ -55,6 +53,7 @@ import { foldWorkBlocks, type DisplaySegment } from "./work-fold";
 import { AttachmentChip } from "./attachment-chip";
 import { QuestionCard, type AnswerQuestion } from "./question-card";
 import { Chevron, PlanCard, RowShell, ToolGroup } from "./tool-rows";
+import { useReadAloud } from "./use-read-aloud";
 import { useReadableOn } from "@/lib/readable-on";
 
 export { AttachmentChip };
@@ -370,21 +369,26 @@ export const EmptyStateLinks = memo(function EmptyStateLinks({ onPick, onFile, t
 });
 
 const launchedOnce = new Set<string>();
+const MAX_LAUNCHED = 128;
+function markLaunched(key: string) {
+  launchedOnce.delete(key);
+  launchedOnce.add(key);
+  if (launchedOnce.size > MAX_LAUNCHED) launchedOnce.delete(launchedOnce.values().next().value!);
+}
 const TTS_CHANGED_EVENT = "etude:tts-changed";
-let stopActiveSpeech: (() => void) | null = null;
 
 function useOneShotLaunch(enabled: boolean, key: string): [boolean, () => void] {
   const [anim, setAnim] = useState(() => enabled && !launchedOnce.has(key));
   useEffect(() => {
     if (!anim) return;
     const t = window.setTimeout(() => {
-      launchedOnce.add(key);
+      markLaunched(key);
       setAnim(false);
     }, 480);
     return () => window.clearTimeout(t);
   }, [anim, key]);
   const done = useCallback(() => {
-    launchedOnce.add(key);
+    markLaunched(key);
     setAnim(false);
   }, [key]);
   return [anim, done];
@@ -601,15 +605,10 @@ function ReplyActionsRow({
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
-  const [speakState, setSpeakState] = useState<"idle" | "loading" | "playing">("idle");
   const [ttsModel, setTtsModel] = useState<string | null>(() => getSavedTtsModel());
   const [ttsVoice, setTtsVoice] = useState<string | null>(() => getSavedTtsVoice());
   const [ttsOpen, setTtsOpen] = useState(false);
   const [speakOnSave, setSpeakOnSave] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioUrlRef = useRef<string | null>(null);
-  const speakSeqRef = useRef(0);
-  const speakAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -619,32 +618,6 @@ function ReplyActionsRow({
     window.addEventListener(TTS_CHANGED_EVENT, sync);
     return () => window.removeEventListener(TTS_CHANGED_EVENT, sync);
   }, []);
-
-  const stopAudio = useCallback(() => {
-    speakSeqRef.current += 1;
-    speakAbortRef.current?.abort();
-    speakAbortRef.current = null;
-    if (audioRef.current) {
-      audioRef.current.onended = null;
-      audioRef.current.onerror = null;
-      audioRef.current.pause();
-      audioRef.current.src = "";
-      audioRef.current = null;
-    }
-    if (audioUrlRef.current) {
-      URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = null;
-    }
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-    setSpeakState("idle");
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (stopActiveSpeech === stopAudio) stopActiveSpeech = null;
-      stopAudio();
-    };
-  }, [stopAudio]);
 
   const handleCopy = async () => {
     try {
@@ -656,86 +629,16 @@ function ReplyActionsRow({
     }
   };
 
-  const speakWith = useCallback(
-    async (model: string, voice: string | null) => {
-      if (stopActiveSpeech && stopActiveSpeech !== stopAudio) stopActiveSpeech();
-      stopAudio();
-      const seq = ++speakSeqRef.current;
-      stopActiveSpeech = stopAudio;
-      if (model === DEVICE_TTS_ID) {
-        if (typeof speechSynthesis === "undefined") {
-          toast("Device speech isn't available here");
-          return;
-        }
-        const u = new SpeechSynthesisUtterance(plain);
-        u.onend = () => {
-          if (seq === speakSeqRef.current) setSpeakState("idle");
-        };
-        u.onerror = () => {
-          if (seq === speakSeqRef.current) setSpeakState("idle");
-        };
-        setSpeakState("playing");
-        speechSynthesis.speak(u);
-        return;
-      }
-      const ctl = new AbortController();
-      speakAbortRef.current = ctl;
-      setSpeakState("loading");
-      try {
-        const req: Parameters<typeof synthesizeSpeech>[0] & { signal?: AbortSignal } = {
-          text: plain,
-          model,
-          voice,
-          signal: ctl.signal,
-        };
-        const blob = await synthesizeSpeech(req);
-        if (seq !== speakSeqRef.current || ctl.signal.aborted) return;
-        const url = URL.createObjectURL(blob);
-        audioUrlRef.current = url;
-        const audio = new Audio(url);
-        audioRef.current = audio;
-        audio.onended = () => {
-          if (seq === speakSeqRef.current) stopAudio();
-        };
-        audio.onerror = () => {
-          if (seq !== speakSeqRef.current) return;
-          stopAudio();
-          toast.error("Couldn't play audio");
-        };
-        setSpeakState("playing");
-        await audio.play();
-        if (seq !== speakSeqRef.current) {
-          audio.onended = null;
-          audio.onerror = null;
-          audio.pause();
-          audio.src = "";
-          if (audioRef.current === audio) audioRef.current = null;
-          if (audioUrlRef.current === url) {
-            URL.revokeObjectURL(url);
-            audioUrlRef.current = null;
-          }
-        }
-      } catch (e) {
-        if (seq !== speakSeqRef.current || ctl.signal.aborted) return;
-        stopAudio();
-        const err = e as Error & { needsKey?: boolean };
-        if (err.name === "AbortError") return;
-        if (err.needsKey) {
-          toast.error("Add your OpenRouter API key for AI voices");
-          setSpeakOnSave(true);
-          setTtsOpen(true);
-        } else if (asksAiConsent() && consentProvider(e)) {
-          setSpeakOnSave(true);
-          setTtsOpen(true);
-        } else {
-          toast.error("Read aloud failed", { description: err.message });
-        }
-      } finally {
-        if (speakAbortRef.current === ctl) speakAbortRef.current = null;
-      }
-    },
-    [plain, stopAudio],
-  );
+  const { state: speakState, speak: speakWith, stop: stopAudio } = useReadAloud(plain, (e) => {
+    const err = e as Error & { needsKey?: boolean };
+    if (err.needsKey) toast.error("Add your OpenRouter API key for AI voices");
+    if (err.needsKey || (asksAiConsent() && consentProvider(e))) {
+      setSpeakOnSave(true);
+      setTtsOpen(true);
+    } else {
+      toast.error("Read aloud failed", { description: err.message });
+    }
+  });
 
   const toggleSpeak = () => {
     if (speakState !== "idle") {

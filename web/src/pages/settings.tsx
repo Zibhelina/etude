@@ -1,6 +1,6 @@
 import { Action, ChoiceContent, ChoiceTrigger, SearchField, PageTitle } from "@/components/ui/workspace";
 import { currentLocale, fmtHour, fmtPercent, t as tr, useI18n } from "@/lib/i18n";
-import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ArrowRight, BookOpen, Bug, ChevronLeft, ChevronRight, Clock, Cloud, Database, Globe, Info, Keyboard, Lightbulb, Loader2, Mail, MessageSquareCheck, Palette, Puzzle, RotateCcw, Save, SearchX, Shield, Volume2, WifiOff } from "lucide-react";
 import { toast } from "sonner";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
 import { settingsChanges } from "@/components/settings-changes";
 import { AiSection } from "@/components/settings-ai";
-import { AppearanceSection } from "@/components/settings-appearance";
+import { AppearanceSection, useRevertibleSave } from "@/components/settings-appearance";
 import { DataSection } from "@/components/settings-data";
 import { CleanupSection } from "@/components/settings-cleanup";
 import { ShortcutsSection } from "@/components/settings-shortcuts";
@@ -313,16 +313,30 @@ function findRow(page: HTMLElement | null, g: GroupId, label: string): Element |
 function mergeSettingsDraft(fresh: SettingsResponse, baseline: SettingsDraft | null, current: SettingsDraft | null) {
   const next = draftOf(fresh);
   if (!current || !baseline) return next;
-  for (const key of Object.keys(next) as (keyof SettingsDraft)[]) {
-    if (JSON.stringify(current[key]) !== JSON.stringify(baseline[key])) {
-      Object.assign(next, { [key]: current[key] });
+  const keepEdits = <T extends object>(into: T, now: T, before: T) => {
+    for (const key of new Set([...Object.keys(into), ...Object.keys(now)]) as Set<keyof T>) {
+      if (JSON.stringify(now[key]) !== JSON.stringify(before[key])) into[key] = now[key];
     }
-  }
-  return next;
+    return into;
+  };
+  // The AI address and the assistant switch save on their own, so its fields merge one by one.
+  const ai = next.ai && current.ai && baseline.ai && keepEdits({ ...next.ai }, current.ai, baseline.ai);
+  const merged = keepEdits(next, current, baseline);
+  return ai ? { ...merged, ai } : merged;
 }
 
+const NO_ERRORS: ReturnType<typeof settingsChanges>["errors"] = {};
+
+/** A section's content, drawn again only when something it reads changes (not for each letter of a search). */
+const SectionBody = memo(
+  function SectionBody({ render }: { reads: readonly unknown[]; render(): React.ReactNode }) {
+    return render();
+  },
+  (a, b) => a.reads.length === b.reads.length && a.reads.every((v, i) => Object.is(v, b.reads[i])),
+);
+
 export function SettingsPage() {
-  useI18n();
+  const { locale } = useI18n();
   const initialSettings = useMemo(() => peekSettings<SettingsResponse>(), []);
   const [saved, setSaved] = useState<SettingsResponse | null>(initialSettings);
   const [draft, setDraft] = useState<SettingsDraft | null>(() => (initialSettings ? draftOf(initialSettings) : null));
@@ -366,6 +380,9 @@ export function SettingsPage() {
     if (grid) window.scrollTo(0, Math.min(y, Math.max(0, grid.getBoundingClientRect().top + window.scrollY - 20)));
   }, [searching]);
   const loadVersion = useRef(0);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
+  const openSignInRef = useRef(() => {});
 
   // Mount through the destination, never back out: earlier sections must have
   // their real heights before a jump, and visited editors keep their drafts.
@@ -396,25 +413,45 @@ export function SettingsPage() {
     try {
       const s = (await api.settings({ fresh: true })) as SettingsResponse;
       if (version !== loadVersion.current) return;
+      const baseline = savedRef.current && draftOf(savedRef.current);
       setSaved(s);
-      setDraft((current) => mergeSettingsDraft(s, initialSettings && draftOf(initialSettings), current));
+      setDraft((current) => mergeSettingsDraft(s, baseline, current));
       setLoadError(null);
     } catch (e) {
-      if (version === loadVersion.current && !initialSettings) setLoadError((e as Error).message);
+      if (version === loadVersion.current && !savedRef.current) setLoadError((e as Error).message);
     }
-  }, [initialSettings]);
+  }, []);
   useEffect(() => {
     load();
+  }, [load]);
+  useEffect(() => {
+    const h = (e: Event) => {
+      const localUrl = (e as CustomEvent<{ localUrl?: string } | null>).detail?.localUrl;
+      if (localUrl === undefined) return;
+      setSaved((s) => s && { ...s, ai: { ...s.ai, localUrl } });
+      setDraft((d) => d && { ...d, ai: { ...d.ai, localUrl } });
+      void load();
+    };
+    window.addEventListener("etude:ai-settings-changed", h);
+    return () => window.removeEventListener("etude:ai-settings-changed", h);
   }, [load]);
 
   // Only for the opening sentence and the phone's account row; the Account section loads its own.
   useEffect(() => {
-    const get = (fresh = false) => account.status({ fresh }).then(setAcct, () => setAcct(null));
+    let read = 0;
+    const get = (fresh = false) => {
+      const mine = ++read;
+      const take = (st: AccountStatus | null) => {
+        if (mine === read) setAcct(st);
+      };
+      return account.status({ fresh }).then(take, () => take(null));
+    };
     void get(false);
     const onChange = () => void get(true);
     window.addEventListener(ACCOUNT_EVENT, onChange);
     window.addEventListener(STOREKIT_EVENT, onChange);
     return () => {
+      read++;
       window.removeEventListener(ACCOUNT_EVENT, onChange);
       window.removeEventListener(STOREKIT_EVENT, onChange);
     };
@@ -438,8 +475,9 @@ export function SettingsPage() {
     setSaving(true);
     try {
       await api.saveSettings(changes.patch);
-      // Reload so key status covers any new variable names.
-      const s = (await api.settings()) as SettingsResponse;
+      // Reload so key status covers any new variable names. It's saved either way.
+      const { ai, ...rest } = changes.patch;
+      const s = await (api.settings() as Promise<SettingsResponse>).catch((): SettingsResponse => ({ ...saved, ...rest, ai: { ...saved.ai, ...ai } }));
       setSaved(s);
       const submitted = studyOnly ? { ...draftOf(saved), ...changes.patch } : draft;
       setDraft((current) => mergeSettingsDraft(s, submitted, current));
@@ -596,7 +634,7 @@ export function SettingsPage() {
   const jumping = useRef<number | null>(null);
   useEffect(() => {
     if (!saved || mode !== "page") return;
-    const onScroll = () => {
+    const measure = () => {
       if (jumping.current || rootRef.current?.querySelector("[data-settings-results]")) return;
       let cur: GroupId = GROUPS[0].id;
       for (const g of GROUPS) {
@@ -606,9 +644,19 @@ export function SettingsPage() {
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = GROUPS[GROUPS.length - 1].id;
       setSpy(cur);
     };
-    onScroll();
+    let frame = 0;
+    const onScroll = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
+    measure();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [saved, mode]);
 
   // /settings#sync or /settings#ai-agents: open that section and scroll to it once rendered. Sections above it load on
@@ -648,7 +696,7 @@ export function SettingsPage() {
   }, [!!saved, initial, mode]);
 
   // Older providers can be incomplete. Only flag errors in edits being saved.
-  const shown = dirty ? errors : {};
+  const shown = dirty ? errors : NO_ERRORS;
 
   if (!saved || !draft) {
     if (mode === "phone") {
@@ -715,7 +763,8 @@ export function SettingsPage() {
   const day = draft.dayStartHour;
   const dayOk = typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 23;
 
-  const openSignIn = () => goHit({ g: "account", label: "Sign in or create an account", words: "", fold: "signin" });
+  openSignInRef.current = () => goHit({ g: "account", label: "Sign in or create an account", words: "", fold: "signin" });
+  const openSignIn = () => openSignInRef.current();
 
   const intro: Record<GroupId, React.ReactNode> = {
     account: null,
@@ -1071,7 +1120,7 @@ export function SettingsPage() {
             ai={draft.ai}
             saved={saved}
             errors={shown}
-            onChange={(ai) => setDraft({ ...draft, ai })}
+            onChange={(ai) => setDraft((d) => d && { ...d, ai })}
             onConnected={() => {
               // The connection is already saved. Keep unsaved grading and study edits in the draft.
               setSaved((s) => s && { ...s, ai: { ...s.ai, assistantEnabled: true } });
@@ -1201,6 +1250,12 @@ export function SettingsPage() {
     }
   };
 
+  /** Everything `body` takes from this page. */
+  const reads = (g: GroupId, deferred: boolean): unknown[] => [
+    g, deferred, mode, locale, saved,
+    ...(g === "study" || g === "ai" ? [draft, shown] : g === "account" ? [acct, directAccount] : []),
+  ];
+
   const sectionView = (g: GroupId, headingLevel: "h1" | "h2" = "h2") => {
     const H = headingLevel === "h1" ? PageTitle : "h2";
     const height = defer && groupIndex(g) > through ? DEFERRED_HEIGHT[g] : undefined;
@@ -1232,7 +1287,7 @@ export function SettingsPage() {
           </p>
         )}
         <SettingsPageContext.Provider value={g}>
-          <div className="flex flex-col gap-6" style={height ? { height } : undefined}>{body(g, !!height)}</div>
+          <div className="flex flex-col gap-6" style={height ? { height } : undefined}><SectionBody reads={reads(g, !!height)} render={() => body(g, !!height)} /></div>
         </SettingsPageContext.Provider>
       </section>
     );
@@ -1445,12 +1500,12 @@ function PhoneSettingsView({
     [],
   );
 
+  const soundSaver = useRevertibleSave(soundsOn, (v) => void setSounds(v, { save: false }));
   const toggleSounds = async (v: boolean) => {
     try {
-      await setSounds(v);
+      await soundSaver.save(v, () => setSounds(v));
       if (v) playSound("tick");
     } catch (e) {
-      setSounds(!v, { save: false });
       toast.error(t("settings.common.couldNotSave"), { description: (e as Error).message });
     }
   };

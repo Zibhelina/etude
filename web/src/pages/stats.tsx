@@ -5,10 +5,10 @@
 // Desktop is one open page (figures, a year of activity, charts, decks) with the deeper sections in tabs under it;
 // phones keep the tabbed questions.
 import { Action, ChoiceContent, ChoiceTrigger, PageTitle } from "@/components/ui/workspace";
-import { FlashcardsDesktopNav, FlashcardsSubpageNav } from "@/components/flashcards-subpages";
+import { FlashcardsDesktopNav } from "@/components/flashcards-subpages";
 import { Fragment, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import { studyRemainingCounts } from "@/lib/study-counts";
-import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, ChevronRight, Clock3, Database, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Search, Shapes, SquareKanban, Target, Timer, TrendingDown, X, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, CalendarDays, ChartColumn, ChartLine, Check, ChevronDown, ChevronRight, Clock3, Database, FileCode, FileText, Globe, Layers, Library, MessageCircle, Play, Plus, Shapes, SquareKanban, Target, Timer, type LucideIcon } from "lucide-react";
 import { useDeckComposer } from "./deck-helpers";
 import "./collection-empty.css";
 import "./stats-ui.css";
@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem, SelectSeparator, SelectValue } from "@/components/ui/select";
 import { Bars, ChartTip, Gauge, Heatmap, Keys, StackBar, TargetBar, dayKey, fmtDay, fmtDuration, hourName, parseDay, type Part } from "@/components/stats-charts";
-import { ForgettingCurve, Histogram, ProgressChart, crossing, spanWord } from "@/components/stats-viz";
+import { Histogram, ProgressChart, crossing, spanWord } from "@/components/stats-viz";
 import { api, type ActivityKind, type ActivitySummary, type ConceptMap, type DeckNode, type LearnerSummary, type PracticeCard, type StatsScheduler, type Stats, type StatsDeck } from "@/lib/api";
 import { navigate } from "@/lib/router";
 import { DeckIcon } from "@/components/deck-icon";
@@ -136,22 +136,17 @@ export function StatsPage({ deck, embedded = false }: { deck?: string; embedded?
     </div>
   );
   return (
-    <div className={cn("ui-page stats-page @container mx-auto w-full max-w-[1104px] px-[clamp(18px,4vw,52px)] pb-24", phone && "phone-stats")}>
-      {!phone && <FlashcardsSubpageNav current="stats" deck={deck} />}
+    <div className={cn("ui-page stats-page @container mx-auto w-full max-w-[1104px] px-[clamp(18px,4vw,52px)] pb-24 phone-stats")}>
       <Header deck={deck} decks={decks} hideScope={!deck && !hasCards} phoneRange={phoneRange} onPhoneRangeChange={setPhoneRange} />
       {composer}
-      {error && phone ? (
+      {error ? (
         <PhoneLoadError title={t("stats.phone.loadErrorTitle")} message={error} onRetry={reload} />
-      ) : error ? (
-        <div role="alert" className="border-t px-6 py-12 text-center text-muted-foreground">
-          {error} <Action variant="outline" onClick={reload}>{t("compose.retry")}</Action>
-        </div>
-      ) : !stats ? (phone ? <PhoneLoading /> : <Loading />) : empty ? (
+      ) : !stats ? <PhoneLoading /> : empty ? (
         <Stack>
           <EmptyState hasCards={hasCards} paused={suspendedHistory} studyDeck={ready?.name} onMake={() => start()} />
           {!deck && <div className="stats-flow !py-0" data-activity-stats><ActivityStats onlyRecorded /></div>}
         </Stack>
-      ) : <Body stats={stats} deck={deck} canStudy={!!ready} phoneRange={phoneRange} />}
+      ) : <Body stats={stats} deck={deck} phoneRange={phoneRange} />}
     </div>
   );
 }
@@ -170,94 +165,64 @@ function Header({
   onPhoneRangeChange(range: PhoneStatsRange): void;
 }) {
   const { t } = useI18n();
-  const phone = usePhone();
   const [sheetOpen, setSheetOpen] = useState(false);
   const scope = (v: string) => navigate(v === "__all" ? "/stats" : `/stats?deck=${encodeURIComponent(v)}`, { replace: true });
   const live = decks.filter((d) => !d.archived);
   const label = deck ? (deck.split("::").pop() || deck) : t("stats.scope.allDecks");
 
-  if (phone) {
-    return (
-      <div className="mb-1">
-        <PhoneTitle
-          title={t("stats.title")}
-          className="lib-phone-title px-0 pb-2"
-        />
-        <PhoneDecksTabs active="stats" />
-        {!hideScope && (
-          <div className="pdr-stats-bar">
-            <button
-              type="button"
-              aria-label={t("stats.scope.aria")}
-              aria-expanded={sheetOpen}
-              onClick={() => {
-                haptic("light");
-                setSheetOpen(true);
-              }}
-              className="pdr-stats-scope"
-            >
-              <span className="min-w-0 truncate">{label}</span>
-              <ChevronDown className="size-[15px]" strokeWidth={2.2} />
-            </button>
-            <div className="pdr-stats-range" role="group" aria-label={t("stats.activity.rangeAria")}>
-              {PHONE_STATS_RANGES.map(([id, key]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={phoneRange === id}
-                  onClick={() => {
-                    haptic("selection");
-                    onPhoneRangeChange(id);
-                  }}
-                >
-                  {t(key)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <PhonePickSheet
-          open={sheetOpen}
-          onClose={() => setSheetOpen(false)}
-          title={t("stats.scope.aria")}
-          value={deck ?? "__all"}
-          onPick={scope}
-          searchLabel={t("home.header.search")}
-          options={[
-            { value: "__all", label: t("stats.scope.allDecks") },
-            ...live.map((d) => ({ value: d.name, label: d.name.split("::").pop() || d.name, depth: d.depth })),
-            ...(deck && !live.some((d) => d.name === deck) ? [{ value: deck, label: deck.split("::").pop() || deck }] : []),
-          ]}
-        />
-      </div>
-    );
-  }
-
   return (
-    <header className="mb-5 flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
-        <PageTitle>{t("stats.title")}</PageTitle>
-        <span className="text-[13px] text-muted-foreground">{fmtDate(new Date(), { weekday: "long", month: "short", day: "numeric" })}</span>
-      </div>
+    <div className="mb-1">
+      <PhoneTitle
+        title={t("stats.title")}
+        className="lib-phone-title px-0 pb-2"
+      />
+      <PhoneDecksTabs active="stats" />
       {!hideScope && (
-        <Select value={deck ?? "__all"} onValueChange={scope}>
-          <ChoiceTrigger aria-label={t("stats.scope.aria")} className="shrink-0" style={{ maxWidth: "min(44%, 300px)" }}>
-            <Library aria-hidden />
-            <SelectValue />
-          </ChoiceTrigger>
-          <ChoiceContent align="end">
-            <SelectItem value="__all">{t("stats.scope.allDecks")}</SelectItem>
-            {live.length > 0 && <SelectSeparator />}
-            {live.map((d) => (
-              <SelectItem key={d.id} value={d.name}>
-                <span style={{ paddingLeft: d.depth * 14 }}>{d.name.split("::").pop()}</span>
-              </SelectItem>
+        <div className="pdr-stats-bar">
+          <button
+            type="button"
+            aria-label={t("stats.scope.aria")}
+            aria-expanded={sheetOpen}
+            onClick={() => {
+              haptic("light");
+              setSheetOpen(true);
+            }}
+            className="pdr-stats-scope"
+          >
+            <span className="min-w-0 truncate">{label}</span>
+            <ChevronDown className="size-[15px]" strokeWidth={2.2} />
+          </button>
+          <div className="pdr-stats-range" role="group" aria-label={t("stats.activity.rangeAria")}>
+            {PHONE_STATS_RANGES.map(([id, key]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={phoneRange === id}
+                onClick={() => {
+                  haptic("selection");
+                  onPhoneRangeChange(id);
+                }}
+              >
+                {t(key)}
+              </button>
             ))}
-            {deck && !live.some((d) => d.name === deck) && <SelectItem value={deck}>{deck}</SelectItem>}
-          </ChoiceContent>
-        </Select>
+          </div>
+        </div>
       )}
-    </header>
+      <PhonePickSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        title={t("stats.scope.aria")}
+        value={deck ?? "__all"}
+        onPick={scope}
+        searchLabel={t("home.header.search")}
+        options={[
+          { value: "__all", label: t("stats.scope.allDecks") },
+          ...live.map((d) => ({ value: d.name, label: d.name.split("::").pop() || d.name, depth: d.depth })),
+          ...(deck && !live.some((d) => d.name === deck) ? [{ value: deck, label: deck.split("::").pop() || deck }] : []),
+        ]}
+      />
+    </div>
   );
 }
 
@@ -287,22 +252,6 @@ function PhoneLoading() {
       </div>
       <div className={cn(line, "mt-8 h-4 w-28")} />
       <div className="m-shimmer mt-3 h-[7px] w-full rounded-full" />
-    </div>
-  );
-}
-
-function Loading() {
-  return (
-    <div aria-busy className="stats-flow">
-      <div className="flex gap-6 py-4">{[68, 56, 44].map((width) => <span key={width} className="et-shimmer h-3 rounded-full" style={{ width }} />)}</div>
-      <div className="stats-pair items-center">
-        <div className="grid gap-6">
-          <div className="et-shimmer h-14 w-36 rounded-xl" />
-          <div className="et-shimmer h-3 w-4/5 rounded-full" />
-          <div className="et-shimmer h-11 w-44 rounded-full" />
-        </div>
-        <div className="grid gap-10">{[95, 80, 90].map((width) => <div key={width} className="et-shimmer h-3 rounded-full" style={{ width: `${width}%` }} />)}</div>
-      </div>
     </div>
   );
 }
@@ -441,25 +390,37 @@ interface DeckRoll {
   scripted: number;
 }
 
-/** Add each deck's own rows up into the deck itself plus everything under it. */
-function rollUp(rows: StatsDeck[], name: string): DeckRoll {
-  const out: DeckRoll = { deck: name, cards: 0, new: 0, learning: 0, young: 0, mature: 0, seen: 0, recall: null, due: 0, scripted: 0 };
-  let rs = 0;
+const rollsOf = new WeakMap<StatsDeck[], Map<string, DeckRoll>>();
+
+/** Every deck's own rows added up into itself and each deck above it, in one pass per stats read. */
+function rollAll(rows: StatsDeck[]): Map<string, DeckRoll> {
+  const known = rollsOf.get(rows);
+  if (known) return known;
+  const rolls = new Map<string, DeckRoll>();
+  const sums = new Map<string, number>();
   for (const r of rows) {
-    if (r.deck !== name && !r.deck.startsWith(name + "::")) continue;
-    out.cards += r.cards;
-    out.new += r.new;
-    out.learning += r.learning;
-    out.young += r.review - r.mature;
-    out.mature += r.mature;
-    out.seen += r.seen;
-    out.due += r.due;
-    out.scripted += r.scripted;
-    if (r.recall != null) rs += r.recall * r.seen;
+    for (let name = r.deck; ; name = name.slice(0, name.lastIndexOf("::"))) {
+      let out = rolls.get(name);
+      if (!out) rolls.set(name, out = emptyRoll(name));
+      out.cards += r.cards;
+      out.new += r.new;
+      out.learning += r.learning;
+      out.young += r.review - r.mature;
+      out.mature += r.mature;
+      out.seen += r.seen;
+      out.due += r.due;
+      out.scripted += r.scripted;
+      if (r.recall != null) sums.set(name, (sums.get(name) ?? 0) + r.recall * r.seen);
+      if (!name.includes("::")) break;
+    }
   }
-  out.recall = out.seen ? rs / out.seen : null;
-  return out;
+  for (const [name, out] of rolls) out.recall = out.seen ? (sums.get(name) ?? 0) / out.seen : null;
+  rollsOf.set(rows, rolls);
+  return rolls;
 }
+
+const emptyRoll = (deck: string): DeckRoll => ({ deck, cards: 0, new: 0, learning: 0, young: 0, mature: 0, seen: 0, recall: null, due: 0, scripted: 0 });
+const rollUp = (rows: StatsDeck[], name: string): DeckRoll => rollAll(rows).get(name) ?? emptyRoll(name);
 
 function derive(s: Stats) {
   const act = (d: { reviews: number; runs?: number }) => d.reviews + (d.runs ?? 0);
@@ -496,14 +457,12 @@ type D = ReturnType<typeof derive>;
 
 type StatsTab = "overview" | "memory" | "drills" | "activity";
 
-function Body({ stats: s, deck, canStudy, phoneRange }: { stats: Stats; deck?: string; canStudy: boolean; phoneRange: PhoneStatsRange }) {
-  const phone = usePhone();
+function Body({ stats: s, deck, phoneRange }: { stats: Stats; deck?: string; phoneRange: PhoneStatsRange }) {
   const d = useMemo(() => derive(s), [s]);
   const kind = s.scheduler ? (s.schedulers.find((x) => x.id === s.scheduler)?.kind ?? (s.scheduler === "fsrs" ? "fsrs" : null)) : null;
   if (kind === "rated") return <RatedBody stats={s} d={d} deck={deck!} summary={s.schedulers[0]} />;
   if (s.scheduler && s.scheduler !== "fsrs") return <DrillBody stats={s} d={d} deck={deck!} />;
-  if (phone) return <PhoneStatsBody stats={s} d={d} deck={deck} phoneRange={phoneRange} />;
-  return <FsrsBody stats={s} d={d} deck={deck} canStudy={canStudy} />;
+  return <PhoneStatsBody stats={s} d={d} deck={deck} phoneRange={phoneRange} />;
 }
 
 function EmptyState({ hasCards, paused, studyDeck, onMake }: { hasCards: boolean; paused: boolean; studyDeck?: string; onMake(): void }) {
@@ -828,251 +787,6 @@ function PhoneStatsBody({ stats: s, d, deck, phoneRange }: { stats: Stats; d: D;
   );
 }
 
-function FsrsBody({ stats: s, d, deck, canStudy }: { stats: Stats; d: D; deck?: string; canStudy: boolean }) {
-  const { t, locale } = useI18n();
-  const phone = useNarrow();
-  const [tab, setTab] = useState<StatsTab>("overview");
-  const [drillIdx, setDrillIdx] = useState(0);
-
-  useEffect(() => {
-    setTab("overview");
-    setDrillIdx(0);
-  }, [deck]);
-
-  const others = s.schedulers.filter((x) => x.kind !== "fsrs");
-  const studied = s.cards.total - s.cards.new;
-  const early = studied > 0 && d.activeDays < 4;
-  const weak = weakDecks(s, d, deck);
-  const due = s.forecast[0]?.due ?? 0;
-  const done = s.today.reviews;
-  const tomorrow = s.forecast[1]?.due ?? 0;
-  const canLearn = s.cards.new > 0;
-  const target = d.target;
-  const recall = s.recall ?? 0;
-  const under = Math.round((target - recall) * 100);
-  const tr = s.trueRetention;
-  const hasDrills = s.practice.length > 0;
-
-  const tabs: { id: StatsTab; label: string }[] = [
-    { id: "overview", label: t("decks.detail.tabOverview") },
-    { id: "memory", label: t("editor.item.tabMemory") },
-    ...(hasDrills ? [{ id: "drills" as const, label: locale === "en" ? "Drills" : t("stats.action.practice") }] : []),
-    ...(!deck ? [{ id: "activity" as const, label: t("settings.privacy.activity.title") }] : []),
-  ];
-  const activeTab = tabs.some((item) => item.id === tab) ? tab : "overview";
-  const activeDrill = s.practice[Math.min(drillIdx, Math.max(0, s.practice.length - 1))];
-
-  const todayIdx = (parseDay(s.today.day).getDay() + 6) % 7;
-  const daysThisWeek = Array.from({ length: 7 }, (_, i) => {
-    const k = i <= todayIdx ? d.back(todayIdx - i) : null;
-    const e = k ? d.byDay.get(k) : undefined;
-    return !!e && d.act(e) > 0;
-  }).filter(Boolean).length;
-
-  const left = d.minutes(due);
-  const heatWeeks = phone ? 12 : 18;
-  const tomorrowNote = tomorrow > 0 && (
-    <span>
-      {t("stats.today.tomorrow")}: {rich(t("stats.today.tomorrowCards", { count: tomorrow, n: num(tomorrow), duration: fmtDuration(d.minutes(tomorrow) * 60000) }))}
-    </span>
-  );
-
-  return (
-    <div>
-      <div role="tablist" aria-label={t("stats.title")} className="stats-tabs">
-        {tabs.map((item, i) => (
-          <button
-            key={item.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === item.id}
-            tabIndex={activeTab === item.id ? 0 : -1}
-            onClick={() => setTab(item.id)}
-            onKeyDown={(e) => {
-              const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
-              if (next == null) return;
-              e.preventDefault();
-              const index = (next + tabs.length) % tabs.length;
-              setTab(tabs[index].id);
-              e.currentTarget.parentElement?.querySelectorAll("button")[index].focus();
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === "overview" && (
-        <div key="tab-overview" className="stats-flow">
-          <section className="stats-pair items-center">
-            <div>
-              <Q icon={Target}>{locale === "en" ? "Readiness" : t("stats.memory.question")}</Q>
-              <button type="button" className="stats-readout" onClick={() => setTab("memory")}>
-                <span>{studied ? pct(recall) : "—"}</span>
-                <em>{t("editor.browse.col.recall")}</em>
-              </button>
-              {studied > 0 && (
-                <>
-                  <p className="mb-5 text-[17px] leading-snug tracking-[-.02em]">
-                    {under > 0
-                      ? rich(t("stats.memory.belowTarget", { target: num(target * 100), n: num(under), count: under }), { warn: (c) => <span className="text-[var(--stats-accent)]">{c}</span> })
-                      : under < 0 ? t("stats.memory.aboveTarget", { target: num(target * 100) }) : t("stats.chart.target") + " · " + pct(target)}
-                  </p>
-                  <Gauge value={recall} target={target} />
-                </>
-              )}
-              <div className="stats-today-action mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] leading-normal text-muted-foreground">
-                {canStudy && (due > 0 || canLearn) ? (
-                  <button type="button" className="stats-cta" onClick={() => navigate(studyUrl(deck))}>
-                    <Play className="size-[15px] fill-current" />
-                    {due ? t("stats.action.reviewCount", { n: num(due) }) : t("stats.today.learnNewCards")}
-                  </button>
-                ) : studied > 0 && <span className="font-medium text-foreground">{done ? t("stats.today.allDone") : t("stats.today.nothingWaiting")}</span>}
-                {canStudy && due > 0 ? (
-                  <span className="max-w-[18em] flex-1 basis-40 text-pretty">
-                    {left < 60 ? t("stats.today.leftMinutes", { count: left, n: num(left) }) : t("stats.today.leftDuration", { duration: fmtDuration(left * 60000) })}
-                  </span>
-                ) : tomorrowNote}
-              </div>
-            </div>
-            <div className="stats-vitals">
-              <div title={t("stats.today.progressAria", { done: num(done), total: num(done + due) })}>
-                <span>{t("editor.memory.dueToday")}</span>
-                {(s.overdue > 0 || done > 0) && <small>{s.overdue > 0 ? `${num(s.overdue)} ${t("decks.agenda.groupOverdue").toLocaleLowerCase(locale)}` : `${num(done)} ${t("stats.today.doneToday")}`}</small>}
-                <strong>{num(due)}</strong>
-              </div>
-              <div>
-                <span>{locale === "en" ? "Streak" : t("stats.habits.dayStreak", { count: s.streak })}</span>
-                <small>{t("stats.habits.bestStreak", { n: num(s.bestStreak) })}</small>
-                <strong>{t("stats.count.days", { count: s.streak, n: num(s.streak) })}</strong>
-              </div>
-              <button type="button" disabled={!!deck} onClick={() => setTab("activity")}>
-                <span>{t("stats.habits.thisWeekAria")}</span>
-                <strong>{d.weekMs ? fmtDuration(d.weekMs) : t("stats.duration.zeroMin")}</strong>
-              </button>
-            </div>
-          </section>
-
-          {deck && <Skills deck={deck} />}
-          {deck && <Concepts deck={deck} />}
-
-          {/* Consistency + Forecast balanced 2-column desktop pair */}
-          <Row2>
-            <Section
-              icon={CalendarDays}
-              q={locale === "en" ? "Consistency" : t("stats.habits.question")}
-              aside={<span className="tabular text-[12.5px] font-medium text-muted-foreground">{num(daysThisWeek)} / {num(7)} · {t("stats.habits.thisWeekAria")}</span>}
-            >
-              <div className="mt-3.5 mb-5 flex w-full justify-center">
-                <WeekRow stats={s} d={d} />
-              </div>
-              {d.totalAnswers ? (
-                <div className="mx-auto w-full max-w-[560px]">
-                  <Heatmap days={s.days} weeks={heatWeeks} today={s.today.day} phone={phone} />
-                </div>
-              ) : (
-                <Empty>{t("stats.habits.heatmapEmpty", { count: heatWeeks, n: num(heatWeeks) })}</Empty>
-              )}
-            </Section>
-
-            <ForecastSection stats={s} d={d} deck={deck} compact={!phone} />
-          </Row2>
-
-          <WeakSection stats={s} d={d} deck={deck} weak={weak} early={early} />
-        </div>
-      )}
-
-      {activeTab === "memory" && (
-        <div key="tab-memory" className="stats-flow">
-          <div className={cn(s.curve.length > 0 && "stats-memory")}>
-            <Section icon={Target} q={t("stats.memory.question")} aside={early && t("stats.memory.earlyEstimate")}>
-              {studied > 0 ? (
-                <>
-                  <A>{rich(t(early ? "stats.memory.rememberEarly" : "stats.memory.remember", { pct: pct(recall) }))}</A>
-                  <Gauge value={recall} target={target} />
-                  <Foot>
-                    {early
-                      ? t("stats.memory.footEarly", {
-                          cards: t("stats.count.cards", { count: studied, n: num(studied) }),
-                          days: t("stats.count.days", { count: d.activeDays, n: num(d.activeDays) }),
-                        })
-                      : tr.reviewed
-                        ? rich(t("stats.memory.footTrueRetention", { rate: pct(tr.rate), passed: num(tr.passed), reviewed: num(tr.reviewed) }))
-                        : t("stats.memory.footNoReviews")}
-                  </Foot>
-                </>
-              ) : <Empty>{t("stats.memory.footNoReviews")}</Empty>}
-            </Section>
-            {s.curve.length > 0 && (early ? (
-              <Section icon={TrendingDown} q={t("stats.curve.question")}>
-                <Empty>{t("stats.curve.early", { date: fmtDay(d.back(-(7 - d.activeDays))) })}</Empty>
-              </Section>
-            ) : (
-              <Section icon={TrendingDown} className="stats-stage" q={t("stats.curve.question")}>
-                <ForgettingCurve curve={s.curve} target={target} />
-                <Foot className="border-t pt-4">{stopSentence(s, target)}</Foot>
-              </Section>
-            ))}
-          </div>
-
-          <Row2>
-            <LibrarySection stats={s} deck={deck} others={others} />
-            <AnswersSection stats={s} d={d} />
-          </Row2>
-
-          {studied > 0 && <StrengthSection stats={s} deck={deck} />}
-          {!deck && <DecksSection stats={s} d={d} />}
-          {others.length > 0 && <Schedulers list={s.schedulers} />}
-        </div>
-      )}
-
-      {activeTab === "drills" && hasDrills && (
-        <div key="tab-drills" className="stats-flow">
-          {s.practice.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {s.practice.map((p, idx) => (
-                <button
-                  key={p.cardId}
-                  type="button"
-                  onClick={() => setDrillIdx(idx)}
-                  aria-pressed={idx === drillIdx}
-                  className="stats-chip max-w-full"
-                >
-                  {shortName(p.deck)}
-                </button>
-              ))}
-            </div>
-          )}
-          {activeDrill && <PracticePanel key={activeDrill.cardId} card={activeDrill} />}
-        </div>
-      )}
-
-      {activeTab === "activity" && !deck && (
-        <div key="tab-activity" className="stats-flow" data-activity-stats>
-          {d.totalAnswers > 0 && (
-            <div className="stats-pair stats-time">
-              <HoursSection stats={s} d={d} />
-              <Section
-                icon={Timer}
-                q={t("stats.time.question")}
-                a={rich(
-                  d.totalMs - d.weekMs < 60000
-                    ? t("stats.time.answerWeekOnly", { week: fmtDuration(d.weekMs) })
-                    : t("stats.time.answer", { week: fmtDuration(d.weekMs), total: fmtDuration(d.totalMs), count: weeksOf(s), n: num(weeksOf(s)) }),
-                )}
-              >
-                <DayBars stats={s} d={d} />
-                <Foot>{t("stats.time.foot")}</Foot>
-              </Section>
-            </div>
-          )}
-          <ActivityStats />
-        </div>
-      )}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ habits
 
 function habitSentence(s: Stats, d: D): ReactNode {
@@ -1080,31 +794,6 @@ function habitSentence(s: Stats, d: D): ReactNode {
   if (s.streak) return <>{rich(t("stats.habits.streak", { count: s.streak, n: num(s.streak) }))}{at}</>;
   if (s.bestStreak) return rich(t("stats.habits.noStreakWithBest", { count: s.bestStreak, n: num(s.bestStreak) }));
   return t("stats.habits.noStreakYet");
-}
-
-/** This week, Monday first: a check for each study day, today ringed. */
-function WeekRow({ stats: s, d }: { stats: Stats; d: D }) {
-  const { t } = useI18n();
-  const todayIdx = (parseDay(s.today.day).getDay() + 6) % 7;
-  const weekdayLetters = Array.from({ length: 7 }, (_, i) => fmtDate(new Date(2024, 0, 1 + i), { weekday: "narrow" }));
-  return (
-    <div className="grid w-full grid-cols-7 gap-2" aria-label={t("stats.habits.thisWeekAria")}>
-      {weekdayLetters.map((l, i) => {
-        const k = i <= todayIdx ? d.back(todayIdx - i) : null;
-        const e = k ? d.byDay.get(k) : undefined;
-        const on = !!e && d.act(e) > 0;
-        const today = i === todayIdx;
-        return (
-          <div key={i} className="flex flex-col items-center gap-2" title={k ? fmtDay(k) : undefined}>
-            <span className={cn("grid h-8 w-full place-items-center rounded-[10px]", on ? "stats-week-on bg-primary text-primary-foreground" : "bg-[var(--stats-track)]", today && "ring-1 ring-primary ring-offset-2 ring-offset-background")}>
-              {on && <Check className="size-4" strokeWidth={2} />}
-            </span>
-            <small className={cn("text-xs", today || on ? "text-foreground" : "text-muted-foreground")}>{l}</small>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 // ------------------------------------------------------------------ forecast
@@ -1431,23 +1120,6 @@ function statesParts(x: { new: number; learning: number; young: number; mature: 
     { key: "young", label: t("stats.state.young"), value: x.young, color: "color-mix(in oklab, var(--highlight) 55%, var(--card))", hint: t("stats.state.youngHint"), onPick: browse && (() => browse("is:review prop:stability<21")) },
     { key: "mature", label: t("stats.state.mature"), value: x.mature, color: "var(--highlight)", hint: t("stats.state.matureHint"), onPick: browse && (() => browse("is:review prop:stability>=21")) },
   ];
-}
-
-function LibrarySection({ stats: s, deck, others }: { stats: Stats; deck?: string; others: StatsScheduler[] }) {
-  const { t } = useI18n();
-  const scope = deck ? `deck:"${deck}" ` : "";
-  const parts = statesParts({ new: s.cards.new, learning: s.cards.learning, young: s.cards.review - s.cards.mature, mature: s.cards.mature }, (q) => navigate(`/browse?q=${encodeURIComponent(scope + q)}`));
-  const scripted = others.reduce((a, x) => a + x.cards, 0);
-  return (
-    <Section icon={Library} q={t("stats.library.question")} a={rich(t("stats.library.answer", { newCount: num(s.cards.new), count: s.cards.total, total: num(s.cards.total) }))}>
-      <StackBar big parts={parts} label={t("stats.library.chartAria")} />
-      <Keys parts={parts} />
-      <Foot>
-        {t("stats.library.foot")}
-        {scripted > 0 && <> {t("stats.library.footScripted", { count: scripted, n: num(scripted) })}</>}
-      </Foot>
-    </Section>
-  );
 }
 
 function AnswersSection({ stats: s }: { stats: Stats; d?: D }) {
@@ -2197,9 +1869,16 @@ function Pills<T extends string>({ label, value, options, onChange }: { label: s
 }
 
 /** A deck's own cover or icon; top-level decks fall back to their editorial cover while subdecks stay clean unless the user sets one. */
+const deckNames = new WeakMap<DeckNode[], Map<string, DeckNode>>();
+function namedDecks(decks: DeckNode[]): Map<string, DeckNode> {
+  let named = deckNames.get(decks);
+  if (!named) deckNames.set(decks, named = new Map(decks.map((d) => [d.name, d])));
+  return named;
+}
+
 function Cover({ deck, decks, size, ownOnly = false }: { deck: string; decks: DeckNode[]; size: number; ownOnly?: boolean }) {
-  const own = decks.find((d) => d.name === deck);
-  const top = ownOnly ? undefined : decks.find((d) => d.name === deck.split("::")[0]);
+  const own = namedDecks(decks).get(deck);
+  const top = ownOnly ? undefined : namedDecks(decks).get(deck.split("::")[0]);
   const skin = own?.config?.skin ?? top?.config?.skin;
   const icon = [own?.icon, top?.icon].find(hasPicture);
   const fallback = ownOnly ? null : skinUrl(defaultEditorialSkin(deck.split("::")[0]));
@@ -2731,6 +2410,14 @@ function DeckMastery({ s, d, deck, decks }: { s: Stats; d: D; deck?: string; dec
   const { t, copy } = useCopy();
   const live = useMemo(() => decks.filter((x) => !x.archived && x.cards > 0 && (!deck || x.name === deck || x.name.startsWith(deck + "::"))), [decks, deck]);
   const root = deck ? deck.split("::").length - 1 : 0;
+  const kidCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const { name } of live) {
+      const cut = name.lastIndexOf("::");
+      if (cut >= 0) counts.set(name.slice(0, cut), (counts.get(name.slice(0, cut)) ?? 0) + 1);
+    }
+    return counts;
+  }, [live]);
   const tops = live.filter((x) => x.depth === root);
   const [open, setOpen] = useState<Set<string>>(() => new Set(tops.length === 1 ? [tops[0].name] : []));
   if (!live.length) return null;
@@ -2753,7 +2440,7 @@ function DeckMastery({ s, d, deck, decks }: { s: Stats; d: D; deck?: string; dec
       </div>
       <ul>
         {shown.map((x) => {
-          const kids = live.filter((k) => k.name.startsWith(x.name + "::") && k.depth === x.depth + 1).length;
+          const kids = kidCounts.get(x.name) ?? 0;
           const roll = rollUp(d.rows, x.name), left = studyRemainingCounts(x), name = shortName(x.name);
           const scripted = roll.cards === 0 && roll.scripted > 0 ? s.schedulers.find((k) => k.kind !== "fsrs" && k.decks.some((n) => n === x.name || n.startsWith(x.name + "::"))) : undefined;
           const share = roll.cards ? roll.mature / roll.cards : 0;

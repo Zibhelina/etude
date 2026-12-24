@@ -26,6 +26,16 @@ export function parseFsId(id: string): { folder: string; rel: string } {
   return i < 0 ? { folder: s, rel: "" } : { folder: s.slice(0, i), rel: s.slice(i + 1) };
 }
 
+/** A file or folder that went from one id to another. */
+export type FileMove = readonly [from: string, to: string];
+
+/** What to save on a note whose links, embeds or relations point at something that moved, or nothing. */
+export function followMoves(n: Parameters<typeof movedDatabaseReferences>[0], moves: readonly FileMove[]) {
+  let patch: ReturnType<typeof movedDatabaseReferences>;
+  for (const [from, to] of moves) patch = movedDatabaseReferences(n, from, to) ?? patch;
+  return patch;
+}
+
 /** A folder on this computer that the Notebook shows. */
 export interface LocalFolder {
   id: string;
@@ -284,9 +294,14 @@ interface FoldersCtx {
   resolved?: Map<string, string>;
 }
 
+/** Full paths a batch of moves has emptied and filled so far. */
+interface MovePlan { gone: Set<string>; taken: Set<string> }
+/** Two names that differ only in case are one file on most macOS and Windows disks. */
+const pathKey = (path: string) => (process.platform === "linux" ? path : path.toLowerCase());
+
 export class Folders {
   mirrorDatabase?: MirrorDatabase;
-  databaseMoved?: (from: string, to: string) => void;
+  databaseMoved?: (moves: readonly FileMove[]) => void;
   private readonly db: Db;
   private readonly mediaDir: string;
   private ready = false;
@@ -326,7 +341,8 @@ export class Folders {
     if (this.ready) return;
     this.db.sql.exec(`CREATE TABLE IF NOT EXISTS local_folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, host TEXT NOT NULL DEFAULT '', trash TEXT NOT NULL DEFAULT '.trash', hidden INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS local_marks (id TEXT PRIMARY KEY, pinned TEXT, opened TEXT);
-      CREATE TABLE IF NOT EXISTS local_order (dir TEXT PRIMARY KEY, names TEXT NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS local_order (dir TEXT PRIMARY KEY, names TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS local_trash (id TEXT PRIMARY KEY, marks TEXT NOT NULL, orders TEXT NOT NULL);`);
     this.db.afterCommit(() => { this.ready = true; }, this);
   }
 
@@ -404,6 +420,7 @@ export class Folders {
       this.db.run("DELETE FROM local_folders WHERE id = ?", f.id);
       this.db.run("DELETE FROM local_marks WHERE id = ? OR id LIKE ? ESCAPE '\\'", fsId(f.id), likePrefix(fsId(f.id) + "/"));
       this.db.run("DELETE FROM local_order WHERE dir = ? OR dir LIKE ? ESCAPE '\\'", fsId(f.id), likePrefix(fsId(f.id) + "/"));
+      this.db.run("DELETE FROM local_trash WHERE id LIKE ? ESCAPE '\\'", likePrefix(fsId(f.id) + "/"));
     });
     this.dropNames(f.id);
     return f;
@@ -455,6 +472,8 @@ export class Folders {
         break;
       } catch (e) {
         if (e instanceof EtudeError) throw e;
+        // A link to something that isn't there resolves to nothing, but a write or a rename would still follow it.
+        if (probe !== root && isLink(probe)) throw new EtudeError("that path leaves the folder", 400);
         const parent = dirname(probe);
         if (parent === probe) break;
         probe = parent;
@@ -772,15 +791,32 @@ export class Folders {
   place(items: { id: string; parentId: string; index?: number }[]): { from: string; id: string }[] {
     const out: { from: string; id: string }[] = [];
     const spots = new Map<string, { name: string; index: number }[]>();
-    for (const it of items) {
+    // Every destination is checked before anything moves, so a name already taken leaves all of them where they were.
+    const plan: MovePlan = { gone: new Set(), taken: new Set() };
+    const steps = items.map((it) => {
       const { folder, rel, full } = this.at(it.id);
       if (!rel) throw new EtudeError("an open folder stays at the top level");
       if (!isFsId(it.parentId)) throw new EtudeError("a file on this computer moves between folders on this computer; a page in the collection can't hold it");
       const to = this.at(it.parentId);
       const dir = fsId(to.folder.id, to.rel);
-      const id = fsId(folder.id, parentRel(rel)) === dir ? fsId(folder.id, rel) : this.relocate(it.id, it.parentId, basename(full)).id;
-      out.push({ from: it.id, id });
-      if (it.index !== undefined && Number.isFinite(it.index)) spots.set(dir, [...(spots.get(dir) ?? []), { name: basename(full), index: Math.trunc(it.index) }]);
+      const stays = fsId(folder.id, parentRel(rel)) === dir;
+      if (!stays) {
+        const { from, target } = this.checkMove(it.id, it.parentId, basename(full), plan);
+        plan.gone.add(from.full);
+        plan.taken.add(pathKey(target));
+      }
+      return { ...it, dir, name: basename(full), at: stays ? fsId(folder.id, rel) : null };
+    });
+    const moves: FileMove[] = [];
+    try {
+      for (const it of steps) {
+        const id = it.at ?? this.relocate(it.id, it.parentId, it.name, { moves }).id;
+        out.push({ from: it.id, id });
+        if (it.index !== undefined && Number.isFinite(it.index)) spots.set(it.dir, [...(spots.get(it.dir) ?? []), { name: it.name, index: Math.trunc(it.index) }]);
+      }
+    } finally {
+      // One look through the open folders for all of them, also for those already moved when the disk refuses one.
+      if (moves.length) this.databaseMoved?.(moves);
     }
     // Lowest place first, so each lands where it was asked among the ones already put down.
     for (const [dir, list] of spots) {
@@ -1073,22 +1109,31 @@ export class Folders {
     return this.get(this.place([{ id, parentId: toDirId, index }])[0].id);
   }
 
-  /** To another folder and another name in one move. */
-  relocate(id: string, toDirId: string, name: string, opts: { dryRun?: boolean } = {}): LocalNote {
+  /** Whether something can go there under that name. `plan`: what earlier moves of the same batch will have changed. */
+  private checkMove(id: string, toDirId: string, name: string, plan?: MovePlan) {
     const from = this.at(id);
     const to = this.at(toDirId);
-    if (!fs.existsSync(from.full)) throw new EtudeError("that file is gone", 404);
-    if (!isDir(to.full)) throw new EtudeError(`${to.rel || to.folder.name} isn't a folder`, 404);
+    const left = (p: string) => !!plan && [...plan.gone].some((g) => p === g || p.startsWith(g + sep));
+    if (!fs.existsSync(from.full) || left(from.full)) throw new EtudeError("that file is gone", 404);
+    if (!isDir(to.full) || left(to.full)) throw new EtudeError(`${to.rel || to.folder.name} isn't a folder`, 404);
     const safeName = cleanName(name);
     if (!to.folder.hidden && safeName.startsWith(".")) throw new EtudeError(`"${to.folder.name}" doesn't show names that start with a dot`, 400);
     const next = fsId(to.folder.id, to.rel ? `${to.rel}/${safeName}` : safeName);
     const target = this.at(next).full;
-    if (target === from.full) return this.get(id);
+    if (target === from.full) return { from, to, next, target };
     if (target.startsWith(from.full + sep)) throw new EtudeError("a folder can't go inside itself");
     const there = statOrNull(target);
     // On a disk that ignores case, a new capital in the name is the same file: let it through.
-    if (there && !(there.ino && there.ino === statOrNull(from.full)?.ino && target.toLowerCase() === from.full.toLowerCase())) throw new EtudeError(`"${safeName}" is already there`, 409);
+    if (plan?.taken.has(pathKey(target))) throw new EtudeError(`"${safeName}" is already there`, 409);
+    if (there && !left(target) && !(there.ino && there.ino === statOrNull(from.full)?.ino && target.toLowerCase() === from.full.toLowerCase())) throw new EtudeError(`"${safeName}" is already there`, 409);
     this.beforeMove?.(id, toDirId);
+    return { from, to, next, target };
+  }
+
+  /** To another folder and another name in one move. With `moves`, the caller follows the references itself, for all at once. */
+  relocate(id: string, toDirId: string, name: string, opts: { dryRun?: boolean; moves?: FileMove[] } = {}): LocalNote {
+    const { from, to, next, target } = this.checkMove(id, toDirId, name);
+    if (target === from.full) return this.get(id);
     if (opts.dryRun) return this.get(id);
     try {
       fs.renameSync(from.full, target);
@@ -1100,9 +1145,8 @@ export class Folders {
     this.remark(id, next);
     this.dropNames(from.folder.id);
     this.dropNames(to.folder.id);
-    const result = this.get(next);
-    if (result.kind !== "database" && result.kind !== "folder") return result;
-    this.databaseMoved?.(id, next);
+    if (opts.moves) opts.moves.push([id, next]);
+    else this.databaseMoved?.([[id, next]]);
     return this.get(next);
   }
 
@@ -1135,6 +1179,43 @@ export class Folders {
     });
   }
 
+  /** Keeps the pins, Jump back in and hand-made order of what goes to the trash, for Undo. A new folder of that name starts without them. */
+  private setAside(id: string, trashed: string) {
+    this.schema();
+    this.db.tx(() => {
+      const inside = (column: string) => `${column} = ? OR instr(${column}, ?) = 1`;
+      const rel = (x: unknown) => String(x).slice(id.length);
+      const marks = this.db.all(`SELECT id, pinned, opened FROM local_marks WHERE ${inside("id")}`, id, id + "/").map((r) => [rel(r.id), r.pinned, r.opened]);
+      const orders = this.db.all(`SELECT dir, names FROM local_order WHERE ${inside("dir")}`, id, id + "/").map((r) => [rel(r.dir), r.names]);
+      this.db.run(`DELETE FROM local_order WHERE ${inside("dir")}`, id, id + "/");
+      // Whatever was emptied from the trash since can't come back.
+      const root = fsId(parseFsId(id).folder) + "/";
+      for (const { id: old } of this.db.all<{ id: string }>("SELECT id FROM local_trash WHERE instr(id, ?) = 1", root)) {
+        if (old === trashed || !this.inTrash(old)) this.db.run("DELETE FROM local_trash WHERE id = ?", old);
+      }
+      if (marks.length || orders.length) this.db.run("INSERT INTO local_trash (id, marks, orders) VALUES (?, ?, ?)", trashed, JSON.stringify(marks), JSON.stringify(orders));
+    });
+  }
+
+  private inTrash(id: string): boolean {
+    try {
+      return fs.existsSync(this.at(id, true).full);
+    } catch {
+      return false;
+    }
+  }
+
+  private takeBack(id: string, trashed: string) {
+    this.schema();
+    this.db.tx(() => {
+      const kept = this.db.get<{ marks: string; orders: string }>("SELECT marks, orders FROM local_trash WHERE id = ?", trashed);
+      if (!kept) return;
+      for (const [rel, pinned, opened] of JSON.parse(kept.marks) as [string, string | null, string | null][]) this.db.run("INSERT OR REPLACE INTO local_marks (id, pinned, opened) VALUES (?, ?, ?)", id + rel, pinned, opened);
+      for (const [rel, names] of JSON.parse(kept.orders) as [string, string][]) this.db.run("INSERT OR REPLACE INTO local_order (dir, names) VALUES (?, ?)", id + rel, names);
+      this.db.run("DELETE FROM local_trash WHERE id = ?", trashed);
+    });
+  }
+
   /** Moves a file or folder to the folder's trash (never deletes). Returns where it went, for Undo. */
   trash(id: string): { ids: string[]; archived: true; trashed: string } {
     const { folder, rel, full } = this.at(id);
@@ -1152,6 +1233,7 @@ export class Folders {
       throw new EtudeError(`couldn't move it to the trash: ${reason(e)}`);
     }
     peekHeadCache.delete(full);
+    this.setAside(fsId(folder.id, rel), fsId(folder.id, `${folder.trash}/${name}`));
     this.remark(id, null);
     this.dropNames(folder.id);
     return { ids: [id], archived: true, trashed: `${folder.trash}/${name}` };
@@ -1169,6 +1251,7 @@ export class Folders {
     fs.mkdirSync(dirname(full), { recursive: true });
     fs.renameSync(from.full, full);
     peekHeadCache.delete(full);
+    this.takeBack(fsId(folder.id, rel), fsId(folder.id, parts.join("/")));
     this.dropNames(folder.id);
     return this.summary(id);
   }
@@ -1481,14 +1564,18 @@ export class Folders {
   }
 
   /** Follow a path stored by an embed or a relation in another local file. */
-  followDatabaseMove(from: string, to: string) {
+  followDatabaseMove(moves: readonly FileMove[]) {
+    const needles = moves.map(([from]) => JSON.stringify(from).slice(1, -1));
     for (const folder of this.list()) {
       if (folder.elsewhere || folder.missing) continue;
-      for (const rel of mentioning(folder, [JSON.stringify(from).slice(1, -1)], true) ?? []) {
+      const found = new Set<string>();
+      // A command line only holds so many patterns.
+      for (let i = 0; i < needles.length; i += 200) for (const rel of mentioning(folder, needles.slice(i, i + 200), true) ?? []) found.add(rel);
+      for (const rel of found) {
         const id = fsId(folder.id, rel);
         try {
           const n = this.get(id);
-          const patch = movedDatabaseReferences(n, from, to);
+          const patch = followMoves(n, moves);
           if (patch) this.writePage(id, patch, { base: n.updated, relocating: true });
         } catch (error) {
           // A path may already have changed again or be unavailable. Never overwrite it.
@@ -1561,6 +1648,13 @@ export class Folders {
 
 // ---------------------------------------------------------------- helpers
 
+function isLink(p: string): boolean {
+  try {
+    return fs.lstatSync(p).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
 function statOrNull(path: string): fs.Stats | null {
   try {
     return fs.statSync(path);

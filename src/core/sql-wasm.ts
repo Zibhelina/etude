@@ -77,8 +77,10 @@ class WasmStatement implements SqlStatement {
   private readonly sql: string;
   private readonly lock: boolean;
   private readonly returnsWrite: boolean;
-  constructor(conn: WasmConnection, sql: string, lock: boolean, returnsWrite: boolean) {
+  private readonly inserts: boolean;
+  constructor(conn: WasmConnection, sql: string, lock: boolean, returnsWrite: boolean, inserts: boolean) {
     this.returnsWrite = returnsWrite;
+    this.inserts = inserts;
     this.lock = lock;
     this.conn = conn;
     this.sql = sql;
@@ -86,7 +88,7 @@ class WasmStatement implements SqlStatement {
 
   private step<T>(params: SqlValue[], collect: (stmt: any) => T): T {
     const execute = () => this.execute(params, collect);
-    const step = this.returnsWrite ? () => this.conn.atomicRows(execute) : execute;
+    const step = this.returnsWrite || this.inserts ? () => this.conn.atomicRows(execute) : execute;
     return this.lock ? this.conn.withWriteLock(step) : step();
   }
 
@@ -120,7 +122,7 @@ class WasmStatement implements SqlStatement {
   run(...params: SqlValue[]): SqlRunResult {
     return this.step(params, (stmt) => {
       while (stmt.step()) {}
-      return this.conn.counts();
+      return this.conn.counts(this.inserts);
     });
   }
 }
@@ -138,7 +140,8 @@ function safeInteger(value: bigint): number {
   return Number(value);
 }
 
-const utf8 = new TextDecoder();
+// node:sqlite keeps a leading byte-order mark.
+const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
 
 /**
  * Reads the current row of `stmt` as node:sqlite returns it: a null-prototype object; blobs as
@@ -340,9 +343,12 @@ class WasmConnection implements SqlConnection {
     }
   }
 
-  counts(): SqlRunResult {
+  /** Only an insert sets the row id. Another write repeats whichever came last, which isn't its own to refuse. */
+  counts(inserted: boolean): SqlRunResult {
     const { capi } = this.s;
-    return { changes: capi.sqlite3_changes(this.db.pointer), lastInsertRowid: safeInteger(capi.sqlite3_last_insert_rowid(this.db.pointer)) };
+    const changes: number = capi.sqlite3_changes(this.db.pointer);
+    const id: bigint = capi.sqlite3_last_insert_rowid(this.db.pointer);
+    return { changes, lastInsertRowid: inserted && changes ? safeInteger(id) : Number(id) };
   }
 
   // Hold across BEGIN/SAVEPOINT through the final flush, including rollback and error paths.
@@ -390,13 +396,38 @@ class WasmConnection implements SqlConnection {
       const lock = !!this.acquire && (writes || !/^\s*(?:SELECT|WITH|PRAGMA|EXPLAIN|VALUES)\b/i.test(sql));
       // Some PRAGMAs (journal_mode) return rows but must run outside a transaction.
       const returnsWrite = writes && stmt.columnCount > 0 && !/^\s*PRAGMA\b/i.test(sql);
-      return new WasmStatement(this, sql, lock, returnsWrite);
+      const inserts = writes && /\b(?:INSERT|REPLACE)\b/i.test(sql) && !/^\s*(?:PRAGMA|CREATE|DROP|ALTER)\b/i.test(sql);
+      return new WasmStatement(this, sql, lock, returnsWrite, inserts);
     });
   }
 
-  /** Reset can commit a RETURNING statement even when converting its rows threw. */
+  private control(sql: string) {
+    this.withStatement(sql, (stmt) => stmt.step());
+  }
+
+  /** A row is stored before its id or its RETURNING values convert to JS, and the conversion can throw. */
   atomicRows<T>(execute: () => T): T {
-    if (this.isTransaction) return execute();
+    const { capi } = this.s;
+    const last: bigint = capi.sqlite3_last_insert_rowid(this.db.pointer);
+    // SQLite keeps the last rowid through a rollback, and every later write reports it again.
+    const forgetRowid = (error: unknown) => {
+      if (error instanceof RangeError) capi.sqlite3_set_last_insert_rowid(this.db.pointer, last);
+    };
+    if (this.isTransaction) {
+      this.control("SAVEPOINT etude_write");
+      try {
+        const result = execute();
+        this.control("RELEASE etude_write");
+        return result;
+      } catch (error) {
+        if (this.isTransaction) {
+          this.control("ROLLBACK TO etude_write");
+          this.control("RELEASE etude_write");
+        }
+        forgetRowid(error);
+        throw error;
+      }
+    }
     this.refresh();
     this.db.exec("BEGIN IMMEDIATE");
     try {
@@ -407,6 +438,7 @@ class WasmConnection implements SqlConnection {
     } catch (error) {
       if (this.isTransaction) this.db.exec("ROLLBACK");
       this.dirty = false;
+      forgetRowid(error);
       throw error;
     }
   }

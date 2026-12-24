@@ -57,6 +57,8 @@ export type FormulaResult = { ok: true; value: FormulaValue } | FormulaError;
 export interface FormulaEvalOptions {
   rowId?: string;
   resolveRelated?: (ref: FormulaRowRef, propertyName: string) => unknown;
+  /** Pass one budget for all rows of a query. Without it each evaluation gets its own. */
+  regex?: RegexBudget;
 }
 
 export type FormulaCatalogCategory = "property" | "logic" | "math" | "text" | "date" | "list" | "style" | "people";
@@ -282,6 +284,9 @@ const MAX_STEPS = 16_384;
 const MAX_REGEX_PATTERN = 256;
 const MAX_REGEX_INPUT = 4096;
 const MAX_SEGMENTS = 1024;
+/** One query's regex work, in estimated character steps. Past it, a query that is also slow in practice stops. */
+const MAX_REGEX_WORK = 2 ** 28;
+const MAX_REGEX_MS = 500;
 
 class Diagnostic extends Error {
   pos: number;
@@ -578,15 +583,29 @@ const isEmpty = (v: RuntimeValue): boolean => {
   return false;
 };
 
-const text = (v: RuntimeValue): string => {
+/** `walk` pays for the elements visited inside lists: variables let a short formula hold the same list many times over. */
+type Budget = { left: number; steps: number; walk: number };
+
+function spend(budget: Budget, n: number, pos: number) {
+  if ((budget.walk -= n) < 0) throw new Diagnostic("Too much data for one formula", pos);
+}
+
+const text = (v: RuntimeValue, budget: Budget, pos: number): string => {
   if (isFormulaRichText(v)) return richPlainText(v);
   if (isFormulaRowRef(v)) return v.title;
   if (isDateRange(v)) return v.start + (v.end ? " → " + v.end : "");
-  if (Array.isArray(v)) return v.map(text).join(", ");
+  if (Array.isArray(v)) {
+    return v.map((item) => {
+      spend(budget, 1, pos);
+      const s = text(item, budget, pos);
+      if (!Array.isArray(item)) spend(budget, s.length, pos);
+      return s;
+    }).join(", ");
+  }
   return String(v ?? "");
 };
 
-function valuesEqual(a: RuntimeValue, b: RuntimeValue): boolean {
+function valuesEqual(a: RuntimeValue, b: RuntimeValue, budget: Budget, pos: number): boolean {
   if (a === b) return true;
   if (isFormulaRowRef(a) && isFormulaRowRef(b)) return a.id === b.id && a.title === b.title;
   if (isFormulaRowRef(a) && typeof b === "string") return a.title === b;
@@ -598,19 +617,24 @@ function valuesEqual(a: RuntimeValue, b: RuntimeValue): boolean {
   if (typeof a === "string" && isFormulaRichText(b)) return a === richPlainText(b);
   if (isDateRange(a) && isDateRange(b)) return a.start === b.start && (a.end ?? null) === (b.end ?? null);
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, idx) => valuesEqual(item, b[idx]));
+    return a.length === b.length && a.every((item, idx) => {
+      spend(budget, 1, pos);
+      return valuesEqual(item, b[idx], budget, pos);
+    });
   }
   return false;
 }
 
-function compareSortValues(a: RuntimeValue, b: RuntimeValue): number {
-  const ea = isEmpty(a), eb = isEmpty(b);
-  if (ea || eb) return ea && eb ? 0 : ea ? 1 : -1;
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
-  const sa = isDateRange(a) ? a.start : text(a);
-  const sb = isDateRange(b) ? b.start : text(b);
-  return sa < sb ? -1 : sa > sb ? 1 : 0;
+interface SortKey { value: RuntimeValue; empty: boolean; text: string }
+/** Read once per item, so a sort doesn't walk a list again for each comparison. */
+const sortKey = (value: RuntimeValue, budget: Budget, pos: number): SortKey =>
+  ({ value, empty: isEmpty(value), text: isDateRange(value) ? value.start : text(value, budget, pos) });
+
+function compareSortKeys(a: SortKey, b: SortKey): number {
+  if (a.empty || b.empty) return a.empty && b.empty ? 0 : a.empty ? 1 : -1;
+  if (typeof a.value === "number" && typeof b.value === "number") return a.value - b.value;
+  if (typeof a.value === "boolean" && typeof b.value === "boolean") return Number(a.value) - Number(b.value);
+  return a.text < b.text ? -1 : a.text > b.text ? 1 : 0;
 }
 
 const dayMs = 86_400_000;
@@ -652,7 +676,7 @@ function shiftMonths(date: Date, count: number): Date {
   return d;
 }
 
-function dateOperation(name: string, args: RuntimeValue[], pos: number): RuntimeValue {
+function dateOperation(name: string, args: RuntimeValue[], pos: number, budget: Budget): RuntimeValue {
   const [a, b, c] = args;
   if (name === "parseDate") {
     if (typeof a !== "string") throw new Diagnostic("Expected a date string", pos);
@@ -726,7 +750,7 @@ function dateOperation(name: string, args: RuntimeValue[], pos: number): Runtime
       });
     }
   }
-  const unit = text(c).trim().toLowerCase().replace(/s$/, "");
+  const unit = text(c, budget, pos).trim().toLowerCase().replace(/s$/, "");
   const scale = durations.get(unit), stride = months.get(unit);
   if (!scale && !stride) throw new Diagnostic("Unknown date unit " + unit, pos);
   if (name === "dateBetween") {
@@ -750,6 +774,7 @@ function dateOperation(name: string, args: RuntimeValue[], pos: number): Runtime
 
 const MAX_VARIABLE_QUANTIFIERS = 6;
 const MAX_BRANCH_FACTOR = 64;
+const MAX_OVERLAPPING_OPTIONALS = 3;
 type AtomKind = "literal" | "class" | "shorthand" | "dot" | "group" | "anchor";
 interface AtomInfo {
   kind: AtomKind;
@@ -757,6 +782,9 @@ interface AtomInfo {
   quantified: boolean;
   variableRepeatable: boolean;
   nullable: boolean;
+  lazy?: boolean;
+  /** What a group can start with, when that's one known atom. */
+  lead?: AtomInfo;
 }
 interface GroupFrame {
   hasQuantifier: boolean;
@@ -768,6 +796,9 @@ interface GroupFrame {
   currentBranchNullable: boolean;
   anyBranchNullable: boolean;
   varRepsInBranch: AtomInfo[];
+  optionalsInBranch: AtomInfo[];
+  hasLazyRepeat: boolean;
+  first: AtomInfo | null;
   curAtom: AtomInfo | null;
 }
 
@@ -775,15 +806,15 @@ function readQuantifier(
   pattern: string,
   start: number,
   pos: number,
-): { end: number; repeatable: boolean; variable: boolean; nullable: boolean } | null {
+): { end: number; repeatable: boolean; variable: boolean; nullable: boolean; lazy: boolean } | null {
   const ch = pattern[start];
   if (ch === "*" || ch === "+") {
     const end = pattern[start + 1] === "?" ? start + 2 : start + 1;
-    return { end, repeatable: true, variable: true, nullable: ch === "*" };
+    return { end, repeatable: true, variable: true, nullable: ch === "*", lazy: end === start + 2 };
   }
   if (ch === "?") {
     const end = pattern[start + 1] === "?" ? start + 2 : start + 1;
-    return { end, repeatable: false, variable: true, nullable: true };
+    return { end, repeatable: false, variable: true, nullable: true, lazy: end === start + 2 };
   }
   if (ch === "{") {
     const m = /^\{(\d+)(?:,(\d*))?\}\??/.exec(pattern.slice(start));
@@ -793,7 +824,7 @@ function readQuantifier(
     if (min > 1000 || (Number.isFinite(max) && max > 1000)) {
       throw new Diagnostic("Unsafe regex: repetition count too large", pos);
     }
-    return { end: start + m[0].length, repeatable: max > 1, variable: min !== max, nullable: min === 0 };
+    return { end: start + m[0].length, repeatable: max > 1, variable: min !== max, nullable: min === 0, lazy: m[0].endsWith("?") };
   }
   return null;
 }
@@ -919,16 +950,49 @@ function finalizeCurAtom(frame: GroupFrame) {
   } else if (!cur.nullable) {
     // A mandatory non-empty separator clears only prior variable repeatables provably disjoint from it.
     frame.varRepsInBranch = frame.varRepsInBranch.filter((prev) => atomsMayOverlap(prev, cur));
-  }
+    frame.optionalsInBranch = frame.optionalsInBranch.filter((prev) => leadsMayOverlap(prev, cur));
+  } else if (cur.kind !== "anchor") frame.optionalsInBranch.push(cur);
   if (!cur.nullable) frame.currentBranchNullable = false;
 }
 
 function pushAtom(frame: GroupFrame, kind: AtomKind, text: string) {
   finalizeCurAtom(frame);
   frame.curAtom = { kind, text, quantified: false, variableRepeatable: false, nullable: kind === "anchor" };
+  frame.first ??= frame.curAtom;
 }
 
-function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
+const leadsMayOverlap = (a: AtomInfo, b: AtomInfo) => atomsMayOverlap(a.lead ?? a, b.lead ?? b);
+
+/**
+ * Optional parts that can match the same text as the repeat after them each double its backtracking. So does an
+ * optional group around a lazy repeat that can be empty: it has two ways to match nothing at every position.
+ */
+function checkOptionals(frame: GroupFrame, repeat: AtomInfo, emptyLazy: boolean, pos: number) {
+  const before = frame.optionalsInBranch.filter((prev) => leadsMayOverlap(prev, repeat));
+  const stacked = before.filter((a) => before.some((b) => a !== b && leadsMayOverlap(a, b))).length;
+  if (stacked > MAX_OVERLAPPING_OPTIONALS || (emptyLazy && before.length)) {
+    throw new Diagnostic("Unsafe regex: overlapping optional groups are not allowed", pos);
+  }
+}
+
+/** Shared by every row of a query, so a pattern that is merely slow on one row can't add up to a stall. */
+export interface RegexBudget { work: number; ms: number }
+export const regexBudget = (): RegexBudget => ({ work: 0, ms: 0 });
+
+function runRegex<T>(pattern: string, flags: string, input: string, budget: RegexBudget, pos: number, run: (re: RegExp) => T): T {
+  const { re, repeats, branches } = compileSafeRegex(pattern, flags, pos);
+  // The estimate alone would refuse quick patterns over many rows: most fail at their first character.
+  if (budget.work > MAX_REGEX_WORK && budget.ms > MAX_REGEX_MS) throw new Diagnostic("Too much text for this regex", pos);
+  budget.work += input.length * (repeats ? input.length : 1) * branches;
+  const started = performance.now();
+  try {
+    return run(re);
+  } finally {
+    budget.ms += performance.now() - started;
+  }
+}
+
+function compileSafeRegex(pattern: string, flags: string, pos: number): { re: RegExp; repeats: boolean; branches: number } {
   if (pattern.length > MAX_REGEX_PATTERN) {
     throw new Diagnostic(`Regex pattern is too long (max ${MAX_REGEX_PATTERN} chars)`, pos);
   }
@@ -942,6 +1006,9 @@ function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
     currentBranchNullable: true,
     anyBranchNullable: false,
     varRepsInBranch: [],
+    optionalsInBranch: [],
+    hasLazyRepeat: false,
+    first: null,
     curAtom: null,
   });
   const stack: GroupFrame[] = [makeFrame()];
@@ -997,6 +1064,7 @@ function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
       top.currentBranch = "";
       top.currentBranchNullable = true;
       top.varRepsInBranch = [];
+      top.optionalsInBranch = [];
       top.curAtom = null;
       continue;
     }
@@ -1009,7 +1077,8 @@ function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
       const q = readQuantifier(pattern, i + 1, pos);
       const parent = stack[stack.length - 1];
       const groupNullable = (!!q && q.nullable) || finished.anyBranchNullable;
-      const groupAtom: AtomInfo = { kind: "group", text: "(", quantified: !!q, variableRepeatable: false, nullable: groupNullable };
+      const groupAtom: AtomInfo = { kind: "group", text: "(", quantified: !!q, variableRepeatable: false, nullable: groupNullable,
+        ...(!finished.hasAlternation && finished.first && !finished.first.nullable && { lead: finished.first.lead ?? finished.first }) };
       if (
         finished.hasAlternation &&
         (finished.anyBranchNullable ||
@@ -1043,7 +1112,10 @@ function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
       if (isVarRep && parent.varRepsInBranch.some((prev) => atomsMayOverlap(prev, groupAtom))) {
         throw new Diagnostic("Unsafe regex: overlapping variable quantifiers are not allowed", pos);
       }
+      if (isVarRep) checkOptionals(parent, groupAtom, !!q?.nullable && finished.anyBranchNullable && finished.hasLazyRepeat, pos);
       groupAtom.variableRepeatable = isVarRep;
+      if (finished.hasLazyRepeat) parent.hasLazyRepeat = true;
+      parent.first ??= groupAtom;
       if ((q && (q.variable || q.nullable)) || finished.hasQuantifier) parent.hasQuantifier = true;
       if (finished.hasAlternation || finished.hasInnerAlternation) parent.hasInnerAlternation = true;
       if (isVarRep) parent.hasVariableRepeatable = true;
@@ -1069,6 +1141,10 @@ function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
       if (isVarRep && top.varRepsInBranch.some((prev) => atomsMayOverlap(prev, top.curAtom!))) {
         throw new Diagnostic("Unsafe regex: overlapping variable quantifiers are not allowed", pos);
       }
+      if (isVarRep) {
+        checkOptionals(top, top.curAtom, false, pos);
+        if (q.lazy) top.hasLazyRepeat = true;
+      }
       if (top.curAtom.kind === "dot" && q.repeatable && ++dotStarCount > 2) {
         throw new Diagnostic("Unsafe regex: too many unbounded wildcard repetitions", pos);
       }
@@ -1087,7 +1163,7 @@ function compileSafeRegex(pattern: string, flags: string, pos: number): RegExp {
     pushAtom(top, kind, ch);
   }
   try {
-    return new RegExp(pattern, flags);
+    return { re: new RegExp(pattern, flags), repeats: variableQuantifiers > 0, branches: branchBudget };
   } catch {
     throw new Diagnostic("Invalid regex pattern", pos);
   }
@@ -1124,9 +1200,9 @@ function isSafeFormulaUrl(raw: string): string | null {
   return null;
 }
 
-function toRichSegments(v: RuntimeValue): FormulaRichSegment[] {
+function toRichSegments(v: RuntimeValue, budget: Budget, pos: number): FormulaRichSegment[] {
   if (isFormulaRichText(v)) return v.segments.map(s => ({ ...s }));
-  return [{ text: text(v) }];
+  return [{ text: text(v, budget, pos) }];
 }
 
 function applyStyleToken(seg: FormulaRichSegment, rawToken: string, pos: number) {
@@ -1172,11 +1248,11 @@ function hasAnySegmentStyle(seg: FormulaRichSegment): boolean {
   return !!(seg.bold || seg.italic || seg.underline || seg.strikethrough || seg.code || seg.color || seg.background || seg.href);
 }
 
-function concatRich(parts: RuntimeValue[], pos: number): FormulaRichText {
+function concatRich(parts: RuntimeValue[], pos: number, budget: Budget): FormulaRichText {
   const segments: FormulaRichSegment[] = [];
   let totalLen = 0;
   for (const part of parts) {
-    for (const seg of toRichSegments(part)) {
+    for (const seg of toRichSegments(part, budget, pos)) {
       totalLen += seg.text.length;
       if (totalLen > MAX_OUTPUT) throw new Diagnostic("Result is too long", pos);
       segments.push(seg);
@@ -1232,6 +1308,8 @@ function flattenList(items: RuntimeValue[], pos: number, budget: { left: number 
   const out: RuntimeValue[] = [];
   for (const item of items) {
     if (Array.isArray(item) && depth < 10) {
+      // Empty lists add nothing to the result, but still take a visit.
+      if (--budget.left < 0) throw new Diagnostic("Result is too long", pos);
       for (const nested of flattenList(item, pos, budget, depth + 1)) {
         if (--budget.left < 0 || out.length >= MAX_OUTPUT) throw new Diagnostic("Result is too long", pos);
         out.push(nested);
@@ -1257,12 +1335,13 @@ function data(v: unknown, pos: number, budget: { left: number }, depth = 0): Run
 }
 
 /** Materialize internal row/person proxies to display strings so callers never see internal __rowRef objects. */
-function materialize(v: RuntimeValue, depth = 0): FormulaValue {
+function materialize(v: RuntimeValue, budget: Budget, pos: number, depth = 0): FormulaValue {
+  if (depth) spend(budget, typeof v === "string" ? v.length + 1 : 1, pos);
   if (v == null || typeof v === "string" || typeof v === "boolean" || typeof v === "number") return v;
   if (isFormulaRowRef(v)) return v.title;
   if (isFormulaRichText(v)) return v;
   if (isDateRange(v)) return v;
-  if (Array.isArray(v)) return depth < 12 ? v.map(x => materialize(x, depth + 1)) : [];
+  if (Array.isArray(v)) return depth < 12 ? v.map(x => materialize(x, budget, pos, depth + 1)) : [];
   return null;
 }
 
@@ -1271,7 +1350,8 @@ function compute(
   args: RuntimeValue[],
   pos: number,
   now: Date,
-  budget: { left: number; steps: number },
+  budget: Budget,
+  regex: RegexBudget,
   options?: FormulaEvalOptions,
 ): RuntimeValue {
   const [a, b, c] = args;
@@ -1291,8 +1371,8 @@ function compute(
     case "name": {
       if (a == null) return "";
       if (isFormulaRowRef(a)) return a.title;
-      if (Array.isArray(a)) return a.map(item => isFormulaRowRef(item) ? item.title : text(item)).join(", ");
-      return text(a);
+      if (Array.isArray(a)) return a.map(item => isFormulaRowRef(item) ? item.title : text(item, budget, pos)).join(", ");
+      return text(a, budget, pos);
     }
     case "email": {
       if (a == null) return "";
@@ -1308,9 +1388,9 @@ function compute(
     case "negate": return -num(a);
     case "+":
     case "add": {
-      if (isFormulaRichText(a) || isFormulaRichText(b)) return concatRich([a, b], pos);
+      if (isFormulaRichText(a) || isFormulaRichText(b)) return concatRich([a, b], pos, budget);
       return typeof a === "string" || typeof b === "string" || isFormulaRowRef(a) || isFormulaRowRef(b)
-        ? text(a) + text(b)
+        ? text(a, budget, pos) + text(b, budget, pos)
         : num(a) + num(b);
     }
     case "-":
@@ -1324,9 +1404,9 @@ function compute(
     case "^":
     case "pow": return num(a) ** num(b);
     case "==":
-    case "equal": return valuesEqual(a, b);
+    case "equal": return valuesEqual(a, b, budget, pos);
     case "!=":
-    case "unequal": return !valuesEqual(a, b);
+    case "unequal": return !valuesEqual(a, b, budget, pos);
     case "<": case "<=": case ">": case ">=": {
       const av = isFormulaRowRef(a) ? a.title : isDateRange(a) ? a.start : a;
       const bv = isFormulaRowRef(b) ? b.title : isDateRange(b) ? b.start : b;
@@ -1381,10 +1461,10 @@ function compute(
         }
         return merged;
       }
-      if (args.some(isFormulaRichText)) return concatRich(args, pos);
+      if (args.some(isFormulaRichText)) return concatRich(args, pos, budget);
       let out = "";
       for (const part of args) {
-        const s = text(part);
+        const s = text(part, budget, pos);
         if (out.length + s.length > MAX_OUTPUT) fail("Result is too long");
         out += s;
       }
@@ -1392,7 +1472,7 @@ function compute(
     }
     case "contains":
     case "includes": {
-      if (Array.isArray(a)) return a.some(item => valuesEqual(item, b));
+      if (Array.isArray(a)) return a.some(item => valuesEqual(item, b, budget, pos));
       return str(a).includes(str(b));
     }
     case "startsWith": return str(a).startsWith(str(b));
@@ -1422,33 +1502,32 @@ function compute(
     case "regexTest": {
       const input = str(a), pattern = str(b);
       if (input.length > MAX_REGEX_INPUT) fail(`Text input is too long for regex (max ${MAX_REGEX_INPUT} chars)`);
-      const re = compileSafeRegex(pattern, "", pos);
-      return re.test(input);
+      return runRegex(pattern, "", input, regex, pos, re => re.test(input));
     }
     case "match":
     case "regexMatch": {
       const input = str(a), pattern = str(b);
       if (input.length > MAX_REGEX_INPUT) fail(`Text input is too long for regex (max ${MAX_REGEX_INPUT} chars)`);
-      const re = compileSafeRegex(pattern, "g", pos);
-      const out: string[] = [];
-      let m: RegExpExecArray | null;
-      while ((m = re.exec(input)) !== null) {
-        out.push(m[0]);
-        if (out.length >= MAX_TOKENS) fail("Too many regex matches");
-        if (m[0].length === 0) re.lastIndex++;
-      }
-      return out;
+      return runRegex(pattern, "g", input, regex, pos, re => {
+        const out: string[] = [];
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(input)) !== null) {
+          out.push(m[0]);
+          if (out.length >= MAX_TOKENS) fail("Too many regex matches");
+          if (m[0].length === 0) re.lastIndex++;
+        }
+        return out;
+      });
     }
     case "regexReplace":
     case "regexReplaceAll": {
       const input = str(a), pattern = str(b), replacement = str(c);
       if (input.length > MAX_REGEX_INPUT) fail(`Text input is too long for regex (max ${MAX_REGEX_INPUT} chars)`);
-      const re = compileSafeRegex(pattern, name === "regexReplaceAll" ? "g" : "", pos);
       let count = 0;
-      const out = input.replace(re, () => {
+      const out = runRegex(pattern, name === "regexReplaceAll" ? "g" : "", input, regex, pos, re => input.replace(re, () => {
         if (++count > MAX_TOKENS) fail("Too many regex replacements");
         return replacement;
-      });
+      }));
       if (out.length > MAX_OUTPUT) fail("Result is too long");
       return out;
     }
@@ -1477,9 +1556,14 @@ function compute(
     case "join": {
       const values = list(a), separator = str(b);
       if ((values.length - 1) * separator.length > MAX_OUTPUT) fail("Result is too long");
-      return values.map(text).join(separator);
+      let length = 0;
+      return values.map((value) => {
+        const s = text(value, budget, pos);
+        if ((length += s.length) > MAX_OUTPUT) fail("Result is too long");
+        return s;
+      }).join(separator);
     }
-    case "format": return text(a);
+    case "format": return text(a, budget, pos);
     case "count": return list(a).length;
     case "first": return list(a)[0] ?? null;
     case "last": return list(a).at(-1) ?? null;
@@ -1510,7 +1594,7 @@ function compute(
           let dup = false;
           for (const existing of complexOut) {
             if (--budget.steps < 0) throw new Diagnostic("Too many nested operations", pos);
-            if (valuesEqual(existing, item)) { dup = true; break; }
+            if (valuesEqual(existing, item, budget, pos)) { dup = true; break; }
           }
           if (!dup) {
             seenStrings.add(item);
@@ -1525,7 +1609,7 @@ function compute(
         let dup = false;
         for (const existing of complexOut) {
           if (--budget.steps < 0) throw new Diagnostic("Too many nested operations", pos);
-          if (valuesEqual(existing, item)) { dup = true; break; }
+          if (valuesEqual(existing, item, budget, pos)) { dup = true; break; }
         }
         if (!dup) {
           complexOut.push(item);
@@ -1540,7 +1624,7 @@ function compute(
       return name === "sum" ? sum : values.length ? sum / values.length : null;
     }
     case "style": {
-      const segments = toRichSegments(a);
+      const segments = toRichSegments(a, budget, pos);
       for (let idx = 1; idx < args.length; idx++) {
         const token = typeof args[idx] === "string" ? args[idx] as string : fail("Expected a style name");
         for (const seg of segments) applyStyleToken(seg, token, pos);
@@ -1549,7 +1633,7 @@ function compute(
     }
     case "unstyle": {
       if (args.length === 1) return richPlainText(a);
-      const segments = toRichSegments(a);
+      const segments = toRichSegments(a, budget, pos);
       for (let idx = 1; idx < args.length; idx++) {
         const token = typeof args[idx] === "string" ? args[idx] as string : fail("Expected a style name");
         for (const seg of segments) removeStyleToken(seg, token, pos);
@@ -1560,10 +1644,10 @@ function compute(
       const rawUrl = typeof b === "string" ? b : fail("Expected a URL string");
       const safeUrl = isSafeFormulaUrl(rawUrl);
       if (!safeUrl) throw new Diagnostic("Unsafe URL in link()", pos);
-      const segments = toRichSegments(a).map(seg => ({ ...seg, href: safeUrl }));
+      const segments = toRichSegments(a, budget, pos).map(seg => ({ ...seg, href: safeUrl }));
       return { __rich: true, segments };
     }
-    default: return dateOperation(name, args, pos);
+    default: return dateOperation(name, args, pos, budget);
   }
 }
 
@@ -1578,7 +1662,8 @@ export function evaluateFormula(
   const parsed = typeof source === "string" ? parseFormula(source) : source;
   if (!parsed.ok) return parsed;
   const clock = new Date(now);
-  const budget = { left: 4 * MAX_OUTPUT, steps: MAX_STEPS };
+  const budget: Budget = { left: 4 * MAX_OUTPUT, steps: MAX_STEPS, walk: 4 * MAX_OUTPUT };
+  const regex = options?.regex ?? regexBudget();
 
   function resolveMemberProp(target: RuntimeValue, propName: string, pos: number): RuntimeValue {
     if (target == null) return null;
@@ -1697,18 +1782,18 @@ export function evaluateFormula(
           const keyed = rawList.map((item, idx) => ({
             item,
             idx,
-            key: keyBody ? (() => {
+            key: sortKey(keyBody ? (() => {
               const childEnv = new Map(env);
               childEnv.set("current", item);
               childEnv.set("index", idx);
               return visit(keyBody, depth + 1, childEnv);
-            })() : item,
+            })() : item, budget, pos),
           }));
           keyed.sort((x, y) => {
-            const cmp = compareSortValues(x.key, y.key);
+            const cmp = compareSortKeys(x.key, y.key);
             if (cmp !== 0) {
               // Empty values stay last regardless of sort direction.
-              if (isEmpty(x.key) || isEmpty(y.key)) return cmp;
+              if (x.key.empty || y.key.empty) return cmp;
               return desc ? -cmp : cmp;
             }
             return x.idx - y.idx;
@@ -1737,14 +1822,14 @@ export function evaluateFormula(
       }
       return null;
     }
-    const result = compute(name, args.map(next), pos, clock, budget, options);
+    const result = compute(name, args.map(next), pos, clock, budget, regex, options);
     if (typeof result === "number" && !Number.isFinite(result)) throw new Diagnostic("Expected a finite number", pos);
     if (typeof result === "string" && result.length > MAX_OUTPUT) throw new Diagnostic("Result is too long", pos);
     return result;
   }
 
   try {
-    return { ok: true, value: materialize(visit(parsed.ast, 0, new Map())) };
+    return { ok: true, value: materialize(visit(parsed.ast, 0, new Map()), { ...budget, walk: 4 * MAX_OUTPUT }, parsed.ast.pos) };
   } catch (e) {
     return failure(e);
   }

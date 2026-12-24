@@ -322,7 +322,7 @@ export function importPack(host: PackHost, pack: unknown, opts: { dryRun?: boole
   };
   try {
     if (opts.dryRun) host.db.dryRunTx(run);
-    else host.db.tx(() => {
+    else host.db.savepoint(() => {
       // Pack writes only append or carry existing card rows. Count the new rowids once, including type changes.
       const last = host.db.get<{ id: number }>("SELECT COALESCE(MAX(id), 0) AS id FROM cards")!.id;
       run();
@@ -458,7 +458,7 @@ export function importAnki(host: PackHost, source: string | Buffer, opts: { dryR
   let staging: string | undefined;
   const undo: (() => void)[] = [];
   try {
-    host.db[opts.dryRun ? "dryRunTx" : "tx"](() => {
+    host.db[opts.dryRun ? "dryRunTx" : "savepoint"](() => {
       run();
       if (!opts.dryRun && plan.media.length) {
         const dir = join(host.mediaDir, "anki");

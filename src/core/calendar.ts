@@ -490,6 +490,11 @@ export class CalendarStore {
   }
 
   updateCalendar(id: string, patch: UpdateCalendarPatch): Calendar {
+    // Read inside the transaction: each write below stores every column, also the ones only this read knows.
+    return this.db.tx(() => this.writeCalendar(id, patch));
+  }
+
+  private writeCalendar(id: string, patch: UpdateCalendarPatch): Calendar {
     const cur = this.getCalendar(id);
     const name = patch.name !== undefined ? String(patch.name).trim() : cur.name;
     if (!name || name.length > MAX_NAME_LEN) {
@@ -510,30 +515,32 @@ export class CalendarStore {
     }
     const ts = this.nowIso();
 
-    this.db.tx(() => {
-      if (patch.isDefault === true) {
-        this.db.run("UPDATE calendars SET is_default = 0 WHERE is_default = 1");
-      }
-      const nextDefault = patch.isDefault === true ? 1 : cur.isDefault ? 1 : 0;
-      this.db.run(
-        `UPDATE calendars
-         SET name = ?, color = ?, description = ?, visible = ?, source_url = ?, is_default = ?, sort_order = ?, updated_at = ?
-         WHERE id = ?`,
-        name,
-        color,
-        description,
-        visible,
-        sourceUrl,
-        nextDefault,
-        sortOrder,
-        ts,
-        id,
-      );
-    });
+    if (patch.isDefault === true) {
+      this.db.run("UPDATE calendars SET is_default = 0 WHERE is_default = 1");
+    }
+    const nextDefault = patch.isDefault === true ? 1 : cur.isDefault ? 1 : 0;
+    this.db.run(
+      `UPDATE calendars
+       SET name = ?, color = ?, description = ?, visible = ?, source_url = ?, is_default = ?, sort_order = ?, updated_at = ?
+       WHERE id = ?`,
+      name,
+      color,
+      description,
+      visible,
+      sourceUrl,
+      nextDefault,
+      sortOrder,
+      ts,
+      id,
+    );
     return this.getCalendar(id);
   }
 
   deleteCalendar(id: string): { ok: true; id: string; deletedEvents: number } {
+    return this.db.tx(() => this.removeCalendar(id));
+  }
+
+  private removeCalendar(id: string): { ok: true; id: string; deletedEvents: number } {
     const cur = this.getCalendar(id);
     if (cur.source === "local") {
       const locals = Number(this.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM calendars WHERE source = 'local'")?.n ?? 0);
@@ -542,13 +549,11 @@ export class CalendarStore {
       }
     }
     const deletedEvents = Number(this.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM calendar_events WHERE calendar_id = ?", id)?.n ?? 0);
-    this.db.tx(() => {
-      this.db.run("DELETE FROM calendars WHERE id = ?", id);
-      if (cur.isDefault) {
-        const next = this.db.get<{ id: string }>("SELECT id FROM calendars WHERE source = 'local' ORDER BY sort_order ASC, created_at ASC LIMIT 1");
-        if (next) this.db.run("UPDATE calendars SET is_default = 1 WHERE id = ?", next.id);
-      }
-    });
+    this.db.run("DELETE FROM calendars WHERE id = ?", id);
+    if (cur.isDefault) {
+      const next = this.db.get<{ id: string }>("SELECT id FROM calendars WHERE source = 'local' ORDER BY sort_order ASC, created_at ASC LIMIT 1");
+      if (next) this.db.run("UPDATE calendars SET is_default = 1 WHERE id = ?", next.id);
+    }
     return { ok: true, id, deletedEvents };
   }
 
@@ -893,6 +898,11 @@ export class CalendarStore {
    * - `"following"`: truncate the master before `occurrenceKey` with `UNTIL`, and start a new series at `occurrenceKey`.
    */
   updateEvent(id: string, patch: CalendarEventPatch, scope: EditScope = "all", occurrenceKey?: string): CalendarEvent {
+    // Read inside the transaction: a write stores every column, so a stale read would undo someone else's edit.
+    return this.db.tx(() => this.editEvent(id, patch, scope, occurrenceKey));
+  }
+
+  private editEvent(id: string, patch: CalendarEventPatch, scope: EditScope, occurrenceKey?: string): CalendarEvent {
     if (!VALID_SCOPE.has(scope)) throw new EtudeError(`scope must be "this", "following", or "all"`, 400);
     const target = this.getEvent(id);
 
@@ -915,7 +925,7 @@ export class CalendarStore {
         }
         return this.writeEventRow(target, patch, { allowRRule: false });
       }
-      return this.updateEvent(master.id, patch, scope, occurrenceKey ?? target.recurrenceId);
+      return this.editEvent(master.id, patch, scope, occurrenceKey ?? target.recurrenceId);
     }
 
     // Non-recurring event.
@@ -1035,7 +1045,7 @@ export class CalendarStore {
     // scope === "following"
     const isAtOrBeforeStart = target.allDay ? occKey <= target.startAt : Date.parse(occKey) <= Date.parse(target.startAt);
     if (isAtOrBeforeStart) {
-      return this.updateEvent(target.id, patch, "all", occKey);
+      return this.editEvent(target.id, patch, "all", occKey);
     }
 
     return this.db.tx(() => {
@@ -1090,6 +1100,10 @@ export class CalendarStore {
 
   /** Deletes an event (or one/following occurrences of a recurring series). */
   deleteEvent(id: string, scope: EditScope = "all", occurrenceKey?: string): { ok: true; deleted: number; scope: EditScope } {
+    return this.db.tx(() => this.removeEvent(id, scope, occurrenceKey));
+  }
+
+  private removeEvent(id: string, scope: EditScope, occurrenceKey?: string): { ok: true; deleted: number; scope: EditScope } {
     if (!VALID_SCOPE.has(scope)) throw new EtudeError(`scope must be "this", "following", or "all"`, 400);
     const target = this.getEvent(id);
 
@@ -1106,7 +1120,7 @@ export class CalendarStore {
           return { ok: true, deleted: 1, scope };
         });
       }
-      return this.deleteEvent(master.id, scope, occurrenceKey ?? target.recurrenceId);
+      return this.removeEvent(master.id, scope, occurrenceKey ?? target.recurrenceId);
     }
 
     if (!target.rrule || scope === "all") {
@@ -1136,7 +1150,7 @@ export class CalendarStore {
     // scope === "following"
     const isAtOrBeforeStart = target.allDay ? occKey <= target.startAt : Date.parse(occKey) <= Date.parse(target.startAt);
     if (isAtOrBeforeStart) {
-      return this.deleteEvent(target.id, "all");
+      return this.removeEvent(target.id, "all");
     }
     return this.db.tx(() => {
       const { truncated, keptExdates: keptEx } = precedingSeries(target, occKey);
@@ -1365,23 +1379,29 @@ export class CalendarStore {
     this.refreshes.set(id, refresh);
     try {
       const text = await fetchSubscribedIcs(cal.sourceUrl, opts);
-      const current = this.getCalendar(id);
-      if (this.refreshes.get(id) !== refresh || current.sourceUrl !== cal.sourceUrl) {
-        throw new EtudeError("calendar refresh superseded", 409);
-      }
+      const superseded = () => {
+        if (this.refreshes.get(id) !== refresh || this.getCalendar(id).sourceUrl !== cal.sourceUrl) {
+          throw new EtudeError("calendar refresh superseded", 409);
+        }
+      };
+      superseded();
       if (!text.trim()) throw new EtudeError("ics content cannot be empty", 400);
       const parsed = parseIcs(text, { requireComplete: true });
-      const result = this.upsertParsedIcs(current, parsed, { pruneMissing: true });
-      const ts = this.nowIso();
-      const nextName = adoptFeedName && parsed.name && current.name === cal.name ? parsed.name.slice(0, MAX_NAME_LEN) : current.name;
-      this.db.run(
-        "UPDATE calendars SET name = ?, last_synced_at = ?, sync_error = NULL, updated_at = ? WHERE id = ?",
-        nextName,
-        ts,
-        ts,
-        cal.id,
-      );
-      return { ...result, calendar: this.getCalendar(cal.id) };
+      return this.db.tx(() => {
+        superseded();
+        const current = this.getCalendar(id);
+        const result = this.upsertParsedIcs(current, parsed, { pruneMissing: true });
+        const ts = this.nowIso();
+        const nextName = adoptFeedName && parsed.name && current.name === cal.name ? parsed.name.slice(0, MAX_NAME_LEN) : current.name;
+        this.db.run(
+          "UPDATE calendars SET name = ?, last_synced_at = ?, sync_error = NULL, updated_at = ? WHERE id = ?",
+          nextName,
+          ts,
+          ts,
+          cal.id,
+        );
+        return { ...result, calendar: this.getCalendar(cal.id) };
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (this.refreshes.get(id) === refresh) {

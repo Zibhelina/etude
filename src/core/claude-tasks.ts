@@ -30,7 +30,33 @@ interface OpenTask extends AcpBackgroundTask {
   expiresAt?: number;
 }
 
+/**
+ * What a transcript started with and what came last before the point it was read to. An append leaves both where
+ * they were. A rewrite of the same file doesn't, even one that ends up longer.
+ */
+export interface ReadMark {
+  head: Buffer;
+  tail: Buffer;
+}
+const MARK_BYTES = 1024;
+export const newMark = (): ReadMark => ({ head: Buffer.alloc(0), tail: Buffer.alloc(0) });
+
+export function extendMark(mark: ReadMark, chunk: Buffer) {
+  if (mark.head.length < MARK_BYTES) mark.head = Buffer.concat([mark.head, chunk.subarray(0, MARK_BYTES - mark.head.length)]);
+  // Copied, so the mark doesn't keep a whole chunk alive.
+  mark.tail = Buffer.from(Buffer.concat([mark.tail, chunk.subarray(-MARK_BYTES)]).subarray(-MARK_BYTES));
+}
+
+export function markHolds(fd: number, mark: ReadMark, offset: number): boolean {
+  const same = (want: Buffer, at: number) => {
+    const got = Buffer.alloc(want.length);
+    return readSync(fd, got, 0, want.length, at) === want.length && got.equals(want);
+  };
+  return same(mark.head, 0) && same(mark.tail, offset - mark.tail.length);
+}
+
 interface FileState {
+  mark: ReadMark;
   ino: number;
   ctimeMs: number;
   mtimeMs: number;
@@ -140,11 +166,12 @@ function update(path: string, since: number): FileState | null {
     files.delete(path);
     return null;
   }
+  const fresh = (): FileState => ({ mark: newMark(), ino, ctimeMs, mtimeMs, since, decoder: new TextDecoder(), offset: 0, rest: "", tools: new Map(), open: new Map() });
   let st = files.get(path);
   // A wider query needs records discarded by the previous process boundary.
   if (!st || ino !== st.ino || size < st.offset || since < st.since ||
       (size === st.offset && (ctimeMs !== st.ctimeMs || mtimeMs !== st.mtimeMs))) {
-    st = { ino, ctimeMs, mtimeMs, since, decoder: new TextDecoder(), offset: 0, rest: "", tools: new Map(), open: new Map() };
+    st = fresh();
   }
   st.ctimeMs = ctimeMs;
   st.mtimeMs = mtimeMs;
@@ -154,12 +181,14 @@ function update(path: string, since: number): FileState | null {
   let fd: number | null = null;
   try {
     fd = openSync(path, "r");
+    if (st.offset && !markHolds(fd, st.mark, st.offset)) remember(files, path, (st = fresh()));
     while (st.offset < size) {
       const len = Math.min(size - st.offset, MAX_CHUNK);
       const buf = Buffer.alloc(len);
       const n = readSync(fd, buf, 0, len, st.offset);
       if (n <= 0) break;
       st.offset += n;
+      extendMark(st.mark, buf.subarray(0, n));
       const lines = (st.rest + st.decoder.decode(buf.subarray(0, n), { stream: true })).split("\n");
       st.rest = lines.pop() ?? "";
       for (const line of lines) {

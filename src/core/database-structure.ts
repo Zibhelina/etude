@@ -1,10 +1,11 @@
 // Pure structural engines for sub-items, dependencies + auto-shift, verification,
 // conditional row/cell coloring, button execution, and local automations.
 import {
-  addRow, databaseId, deleteRows, editRow, isComputed, isDatabaseDate, isSafeOpenTarget, subitemDescendants, uniquePropertyName,
+  addRow, databaseId, deleteRows, editRow, isComputed, isDatabaseDate, isSafeOpenTarget, MAX_VERIFICATION_DAYS, subitemDescendants, uniquePropertyName,
   type ActionPropValue, type CellValue, type DatabaseActionStep, type DatabaseDate, type DatabaseDoc,
   type DatabaseProperty, type DatabaseRow, type DatabaseVerification, type DependenciesConfig,
 } from "./database.ts";
+import { localDayKey } from "./calendar-time.ts";
 import { createFilterMatcher } from "./database-query.ts";
 import { EtudeError } from "./errors.ts";
 
@@ -734,6 +735,8 @@ export function dependencyEdges(
 
 // ---------------------------------------------------------------- Verification
 
+const MAX_DATE_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+
 export function verifyRow(
   db: DatabaseDoc,
   rowId: string,
@@ -743,6 +746,13 @@ export function verifyRow(
   assertWritable(db);
   const prop = db.properties.find((p) => p.id === propId);
   if (!prop) throw new EtudeError(`no property with id "${propId.slice(0, 120)}"`, 404);
+  const endAfter = (days: number): string => {
+    const end = new Date(parseIsoMs(stamp) + days * DAY_MS);
+    if (!(Math.abs(days) <= MAX_VERIFICATION_DAYS) || !(end.getTime() <= MAX_DATE_MS)) {
+      throw new EtudeError(`verification days must be at most ${MAX_VERIFICATION_DAYS}, ending by the year 9999`);
+    }
+    return end.toISOString();
+  };
   if (prop.type !== "verification") throw new EtudeError(`"${prop.name}" is not a verification property`);
   const stamp = opts.now ?? new Date().toISOString();
   let value: DatabaseVerification;
@@ -753,9 +763,9 @@ export function verifyRow(
     if (opts.end !== undefined) {
       end = opts.end !== null && /^\d{4}-\d{2}-\d{2}$/.test(opts.end) ? `${opts.end}T23:59:59.999Z` : opts.end;
     } else if (opts.days !== undefined) {
-      end = opts.days === null ? null : new Date(parseIsoMs(stamp) + opts.days * DAY_MS).toISOString();
+      end = opts.days === null ? null : endAfter(opts.days);
     } else if (prop.verificationDefaultDays != null) {
-      end = new Date(parseIsoMs(stamp) + prop.verificationDefaultDays * DAY_MS).toISOString();
+      end = endAfter(prop.verificationDefaultDays);
     }
     value = {
       state: "verified",
@@ -771,6 +781,8 @@ export function verifyRow(
 
 export interface StepExecutionContext {
   now?: string;
+  /** The day "@today" and date filters mean. Left out: the day `now` names, or this computer's local day. */
+  today?: string;
   actor?: string;
   confirmed?: boolean;
   databases?: Record<string, DatabaseDoc>;
@@ -796,13 +808,18 @@ export interface StepExecutionResult {
   needsConfirmation?: ConfirmationRequest;
 }
 
-function resolveDynamicValue(prop: DatabaseProperty | undefined, raw: ActionPropValue, nowIso: string, actor?: string): CellValue {
+/** The same day `queryDatabase` uses, so an automation agrees with the view that shows its result. */
+function dayOf(ctx: StepExecutionContext): string {
+  if (ctx.today ?? ctx.now) return (ctx.today ?? ctx.now!).slice(0, 10);
+  return localDayKey(new Date());
+}
+
+function resolveDynamicValue(prop: DatabaseProperty | undefined, raw: ActionPropValue, nowIso: string, today: string, actor?: string): CellValue {
   if (raw === "@now") {
     return prop?.type === "date" ? { start: nowIso, includeTime: true } : nowIso;
   }
   if (raw === "@today") {
-    const day = nowIso.slice(0, 10);
-    return prop?.type === "date" ? { start: day } : day;
+    return prop?.type === "date" ? { start: today } : today;
   }
   if (raw === "@me") {
     if (prop?.type === "person") return actor ? [actor] : [];
@@ -815,6 +832,7 @@ function resolveActionProps(
   db: DatabaseDoc | undefined,
   input: Record<string, ActionPropValue>,
   nowIso: string,
+  today: string,
   actor: string | undefined,
   existingProps?: Record<string, CellValue>,
   mode: "set" | "add" | "remove" = "set",
@@ -827,7 +845,7 @@ function resolveActionProps(
     if (db && !prop) throw new EtudeError(`unknown property "${k.slice(0, 100)}"`);
     if (prop && isComputed(prop.type)) throw new EtudeError(`${prop.name} is a computed property`);
     const key = prop?.id ?? k;
-    const resolved = resolveDynamicValue(prop, rawVal, nowIso, actor);
+    const resolved = resolveDynamicValue(prop, rawVal, nowIso, today, actor);
     if (mode === "set" || !prop || !existingProps) {
       out[key] = resolved;
       continue;
@@ -868,6 +886,7 @@ export function executeSteps(
 ): StepExecutionResult {
   assertWritable(db);
   const nowIso = ctx.now ?? new Date().toISOString();
+  const today = dayOf(ctx);
   if (!ctx.confirmed) {
     const prompt = steps.find((s): s is Extract<DatabaseActionStep, { type: "confirm" }> => s.type === "confirm");
     if (prompt) {
@@ -900,19 +919,19 @@ export function executeSteps(
         if (!rowId) throw new EtudeError("edit_row requires a target row", 400);
         const existing = current.rows.find((r) => r.id === rowId);
         if (!existing) throw new EtudeError(`no row with id "${rowId.slice(0, 120)}"`, 404);
-        const props = resolveActionProps(current, step.props, nowIso, ctx.actor, existing.props, step.mode ?? "set");
+        const props = resolveActionProps(current, step.props, nowIso, today, ctx.actor, existing.props, step.mode ?? "set");
         current = editRow(current, rowId, { props }, ctx.actor);
         break;
       }
       case "add_row": {
         if (!step.databaseId || step.databaseId === "self") {
           const newId = databaseId();
-          const props = step.props ? resolveActionProps(current, step.props, nowIso, ctx.actor) : {};
+          const props = step.props ? resolveActionProps(current, step.props, nowIso, today, ctx.actor) : {};
           current = addRow(current, { id: newId, props }, step.templateId, ctx.actor);
           createdRowIds.push(newId);
         } else {
           const targetDb = ctx.databases && Object.hasOwn(ctx.databases, step.databaseId) ? ctx.databases[step.databaseId] : undefined;
-          const props = step.props ? resolveActionProps(targetDb, step.props, nowIso, ctx.actor) : {};
+          const props = step.props ? resolveActionProps(targetDb, step.props, nowIso, today, ctx.actor) : {};
           externalWrites.push({
             databaseId: step.databaseId,
             templateId: step.templateId,
@@ -1000,7 +1019,7 @@ export function runAutomations(
   if (!initialRow) return empty;
 
   const nowIso = ctx.now ?? new Date().toISOString();
-  const today = nowIso.slice(0, 10);
+  const today = dayOf(ctx);
   // Evaluate all triggers and view filters against the pre-automation row snapshot so
   // Automation A's mutations cannot chain into Automation B in the same invocation.
   const changed = event.type === "property_edited" ? changedPropSet(event, initialRow) : new Set<string>();
@@ -1038,6 +1057,7 @@ export function runAutomations(
       const result = executeSteps(current, event.rowId, auto.actions, {
         ...ctx,
         now: nowIso,
+        today,
         confirmed: true,
         depth: (ctx.depth ?? 0) + 1,
       });

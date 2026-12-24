@@ -10,6 +10,7 @@ import { basename, isAbsolute, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { AcpAgentDef } from "./acp-agents.ts";
 import type { AcpBackgroundTask } from "./acp.ts";
+import { extendMark, markHolds, newMark, type ReadMark } from "./claude-tasks.ts";
 
 const require = createRequire(import.meta.url);
 const PRESET = "antigravity";
@@ -80,6 +81,7 @@ interface SubagentMeta {
 }
 
 interface FileState {
+  mark: ReadMark;
   identity: string;
   ctimeMs: number;
   since: number;
@@ -397,10 +399,11 @@ function updateTranscript(path: string, since: number): FileState | null {
   }
   const { size, dev, ino, birthtimeMs, ctimeMs } = stat;
   const identity = `${dev}:${ino}:${birthtimeMs}`;
+  const fresh = (): FileState => ({ mark: newMark(), identity, ctimeMs, since, offset: 0, rest: "", decoder: new TextDecoder(), pending: [], open: new Map(), bySender: new Map(), anySender: new Set(), subagentMeta: new Map(), openSubagents: new Map() });
   let st = files.get(path);
   // ctime can change on append. Use it for same-size rewrites, never as an append boundary.
   if (!st || identity !== st.identity || size < st.offset || since < st.since || (size === st.offset && ctimeMs !== st.ctimeMs)) {
-    st = { identity, ctimeMs, since, offset: 0, rest: "", decoder: new TextDecoder(), pending: [], open: new Map(), bySender: new Map(), anySender: new Set(), subagentMeta: new Map(), openSubagents: new Map() };
+    st = fresh();
   }
   st.since = since;
   st.ctimeMs = ctimeMs;
@@ -411,12 +414,14 @@ function updateTranscript(path: string, since: number): FileState | null {
   let fd: number | null = null;
   try {
     fd = openSync(path, "r");
+    if (st.offset && !markHolds(fd, st.mark, st.offset)) files.set(path, (st = fresh()));
     while (st.offset < size) {
       const len = Math.min(size - st.offset, MAX_CHUNK);
       const buf = Buffer.alloc(len);
       const n = readSync(fd, buf, 0, len, st.offset);
       if (n <= 0) break;
       st.offset += n;
+      extendMark(st.mark, buf.subarray(0, n));
       const lines = (st.rest + st.decoder.decode(buf.subarray(0, n), { stream: true })).split("\n");
       st.rest = lines.pop() ?? "";
       for (const line of lines) {

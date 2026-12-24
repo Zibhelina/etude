@@ -435,12 +435,22 @@ export class Notes {
     ensureNotesSchema(db);
   }
 
+  private treeIndexed = false;
+  /** Indexes the tree's columns apart from the bodies the first time the tree is read. A row stores its whole document ahead of most of them. */
+  private indexTree() {
+    if (this.treeIndexed) return;
+    this.db.sql.exec(`CREATE INDEX IF NOT EXISTS notes_tree ON notes(id, parent_id, kind, title, icon, look, position, archived, created, updated, pinned, opened);
+      CREATE INDEX IF NOT EXISTS notes_blank ON notes(id) WHERE trim(text) = ''`);
+    this.treeIndexed = true;
+  }
+
   /**
    * A fingerprint of the tree as the sidebar draws it (which notes, where, their titles, icons and pins), so an open
    * window can notice a note made, moved, renamed or deleted somewhere else (the CLI, an agent) without refetching the
    * list. Edits to a page's body don't change it.
    */
   treeStamp(): string {
+    this.indexTree();
     const dbStamp = this.db.changeStamp();
     if (this.cachedTreeStamp && this.cachedTreeStamp.dbStamp === dbStamp) return this.cachedTreeStamp.stamp;
     const r = this.db.get(
@@ -454,11 +464,15 @@ export class Notes {
 
   /** Every page, in tree order (parents before children, siblings by position). */
   list(opts: { archived?: boolean; kind?: "database" } = {}): NoteSummary[] {
+    this.indexTree();
+    // The bare + keeps the full scans on notes_tree: by any other index, each row would be read past its body.
     const rows = this.db.all(
-      `SELECT n.id, n.kind, n.parent_id, n.title, n.icon, n.look, n.position, n.archived, n.created, n.updated, n.pinned, n.opened,
-              (SELECT COUNT(*) FROM notes c WHERE c.parent_id = n.id AND c.archived = 0) AS children, (trim(n.text) = '') AS empty,
-              CASE WHEN n.kind = 'page' AND trim(n.text) = '' THEN n.doc END AS blank_doc
-         FROM notes n WHERE n.archived = ?${opts.kind ? " AND n.kind = 'database'" : ""} ORDER BY n.position, n.created`,
+      `WITH kids AS MATERIALIZED (SELECT parent_id, COUNT(*) AS n FROM notes WHERE +archived = 0 AND +parent_id IS NOT NULL GROUP BY +parent_id),
+            blank AS MATERIALIZED (SELECT id FROM notes WHERE trim(text) = '')
+       SELECT n.id, n.kind, n.parent_id, n.title, n.icon, n.look, n.position, n.archived, n.created, n.updated, n.pinned, n.opened,
+              COALESCE((SELECT k.n FROM kids k WHERE k.parent_id = n.id), 0) AS children, n.id IN blank AS empty,
+              CASE WHEN n.kind = 'page' AND n.id IN blank THEN (SELECT doc FROM notes b WHERE b.id = n.id) END AS blank_doc
+         FROM notes n WHERE ${opts.kind ? "n.archived = ? AND n.kind = 'database'" : "+n.archived = ?"} ORDER BY n.position, n.created`,
       opts.archived ? 1 : 0,
     ).map((r) => r.blank_doc ? { ...row(r), empty: emptyPage(JSON.parse(r.blank_doc)) } : row(r));
     this.annotate(rows, opts.kind ? undefined : null);
@@ -948,11 +962,12 @@ export class Notes {
   backlinks(id: string): (NoteSummary & { snippet: string })[] {
     const n = this.get(id);
     const rows = this.db.all(
-      `SELECT DISTINCT s.id, s.kind, s.parent_id, s.title, s.icon, s.look, s.position, s.archived, s.created, s.updated, s.pinned, s.opened, s.text
-         FROM note_links l JOIN notes s ON s.id = l.from_id
-        WHERE s.archived = 0 AND s.id != ? AND (l.to_id = ? OR (l.to_id IS NULL AND l.to_title = ? COLLATE NOCASE))
-        ORDER BY s.updated DESC`,
-      id, id, n.title,
+      `SELECT ${SUMMARY_COLUMNS} FROM notes
+        WHERE id IN (SELECT from_id FROM note_links WHERE to_id = ?
+                     UNION SELECT from_id FROM note_links WHERE to_id IS NULL AND to_title = ? COLLATE NOCASE)
+          AND +archived = 0 AND id != ?
+        ORDER BY updated DESC`,
+      id, n.title, id,
     );
     return rows.map((r) => {
       const line = String(r.text).split("\n").find((l) => l.toLowerCase().includes(n.title.toLowerCase())) ?? String(r.text).split("\n")[0] ?? "";
@@ -1132,7 +1147,10 @@ export class Notes {
         ? checkDoc(typeof r.doc === "string" ? JSON.parse(r.doc) : r.doc) : { type: "doc", content: [] };
       if (kind === "folder" && !emptyPage(doc)) kind = "page";
       if (prior && kind !== prior.kind) {
-        const empty = prior.kind === "page" && kind === "folder" && emptyPage(JSON.parse(this.db.get("SELECT doc FROM notes WHERE id=?", id)!.doc));
+        // The merged document says whether the page was emptied. The one here may still be from before that.
+        // A record without a document can't say, so then the local text has to be gone already.
+        const empty = prior.kind === "page" && kind === "folder" &&
+          (r.doc !== undefined || emptyPage(JSON.parse(this.db.get("SELECT doc FROM notes WHERE id=?", id)!.doc)));
         checkKindChange(prior.kind, kind, empty);
       }
       const body = kind === "page" ? "doc" : hasContent(kind) ? "text" :

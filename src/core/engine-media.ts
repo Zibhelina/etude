@@ -145,7 +145,7 @@ export function addOcclusion(
     if (media && !opts.dryRun) media = storeMedia(host.mediaDir, media.name, bytes);
     return { result, cards };
   };
-  const { result, cards } = opts.dryRun ? host.db.dryRunTx(run) : host.db.tx(run);
+  const { result, cards } = opts.dryRun ? host.db.dryRunTx(run) : host.db.savepoint(run);
   return { result, id, image: url, media: media ? { file: media.file, bytes: media.bytes, created: media.created } : null, boxes, cards, selfGraded: cards.filter((c) => !c.label).map((c) => c.face), dryRun: !!opts.dryRun };
 }
 

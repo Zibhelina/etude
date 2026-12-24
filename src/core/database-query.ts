@@ -9,6 +9,7 @@ import {
 import {
   evaluateFormula, isFormulaRichText, parseFormula, richPlainText,
   type FormulaError, type FormulaRowRef,
+  regexBudget,
 } from "./database-formula.ts";
 import { EtudeError } from "./errors.ts";
 
@@ -462,6 +463,8 @@ function invalid(error: string, pos = 0): Cell {
   return { value: error === "#CYCLE!" ? error : "#ERROR!", error: { ok: false, error, pos } };
 }
 
+const MAX_LINK_DEPTH = 128;
+
 function resolver(doc: DatabaseDoc, databases: DatabaseQuery["databases"], now: Date, today: string) {
   const nowIso = now.toISOString();
   const main = indexDatabase(doc);
@@ -488,23 +491,59 @@ function resolver(doc: DatabaseDoc, databases: DatabaseQuery["databases"], now: 
   }
 
   const pending = invalid("#CYCLE!");
+  const unfinished = invalid("Too many linked calculations");
+  const regex = regexBudget();
   const memo = new Map<DatabaseRow, Map<DatabaseProperty, Cell>>();
 
-  function read(index: Index, row: DatabaseRow, prop: DatabaseProperty, depth = 0): Cell {
+  interface Frame { index: Index; row: DatabaseRow; prop: DatabaseProperty; path: [Map<DatabaseProperty, Cell>, DatabaseProperty][] }
+  // Set when a chain runs too deep for the call stack: the cell to work out before trying again.
+  const descent: { next: Frame | null; path: Frame["path"] } = { next: null, path: [] };
+
+  /**
+   * A cell's value. A chain of linked calculations longer than MAX_LINK_DEPTH is taken in stretches, the far end
+   * first, so its cells come out the same whichever row is read first.
+   */
+  function read(index: Index, row: DatabaseRow, prop: DatabaseProperty): Cell {
+    const frames: Frame[] = [{ index, row, prop, path: [] }];
+    for (;;) {
+      const frame = frames[frames.length - 1];
+      for (const [cache, p] of frame.path) cache.delete(p);
+      frame.path = [];
+      descent.path = frame.path;
+      descent.next = null;
+      const cell = descend(frame.index, frame.row, frame.prop, 0);
+      const next = descent.next as Frame | null;
+      if (next) frames.push(next);
+      else {
+        frames.pop();
+        if (!frames.length) return cell;
+      }
+    }
+  }
+
+  function descend(index: Index, row: DatabaseRow, prop: DatabaseProperty, depth: number): Cell {
     if (prop.type !== "rollup" && prop.type !== "formula") return calculate(index, row, prop, depth);
     let cache = memo.get(row);
     if (!cache) { cache = new Map(); memo.set(row, cache); }
     const hit = cache.get(prop);
     if (hit) return hit;
-    if (depth > 128) return invalid("Too many linked calculations");
+    if (descent.next) return unfinished;
+    if (depth > MAX_LINK_DEPTH) {
+      descent.next = { index, row, prop, path: [] };
+      return unfinished;
+    }
     cache.set(prop, pending);
     const result = calculate(index, row, prop, depth);
+    if (descent.next) {
+      // Stays pending while the far end is worked out, so a loop back to it is still a cycle.
+      descent.path.push([cache, prop]);
+      return unfinished;
+    }
     cache.set(prop, result);
     return result;
   }
 
   function readForFormula(index: Index, row: DatabaseRow, p: DatabaseProperty, depth: number): Cell {
-    if (depth > 128) return invalid("Too many linked calculations");
     const raw = row.props[p.id] ?? null;
     const ids = Array.isArray(raw) ? raw : [];
     if (p.type === "relation") {
@@ -535,7 +574,7 @@ function resolver(doc: DatabaseDoc, databases: DatabaseQuery["databases"], now: 
     if (p.type === "verification") {
       return { value: verificationStatus(raw, nowIso) };
     }
-    return read(index, row, p, depth);
+    return descend(index, row, p, depth);
   }
 
   function calculate(index: Index, row: DatabaseRow, p: DatabaseProperty, depth: number): Cell {
@@ -591,6 +630,7 @@ function resolver(doc: DatabaseDoc, databases: DatabaseQuery["databases"], now: 
           today,
           {
             rowId: row.id,
+            regex,
             resolveRelated: (ref, propName) => {
               const linked = refTargets.get(ref);
               if (!linked) throw new Error("Related database unavailable");
@@ -618,7 +658,7 @@ function resolver(doc: DatabaseDoc, databases: DatabaseQuery["databases"], now: 
           for (const id of links) {
             const linked = other.rows.get(id);
             if (!linked || linked.archived) continue;
-            const cell = read(other, linked, property, depth + 1);
+            const cell = descend(other, linked, property, depth + 1);
             if (cell.error) return cell;
             // Chains of show_original rollups can fan out exponentially even without cycles.
             elements += Array.isArray(cell.value) ? cell.value.length : 1;

@@ -325,6 +325,32 @@ export interface ExpandedSlot {
 }
 
 /**
+ * The last slot of each COUNT rule, so a view far from the start needn't count its way there. Null when the rule
+ * outruns the expansion limits and only a full scan is right. A slot depends on nothing but these four values.
+ */
+const lastSlots = new Map<string, string | null>();
+const MAX_LAST_SLOTS = 2000;
+
+function lastSlotOf(event: Pick<CalendarEvent, "startAt" | "endAt" | "allDay" | "timezone" | "rrule">, count: number): string | null {
+  // An empty zone is this computer's own, which can change while the app runs.
+  const zone = event.allDay ? "day" : event.timezone || `local:${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
+  const key = `${event.startAt}|${zone}|${event.rrule}`;
+  let last = lastSlots.get(key);
+  if (last === undefined) {
+    last = null;
+    // A shorter event has the same slots, and a length of its own would only cost more to work out.
+    const slots = count > MAX_OCCURRENCES ? [] : expandRRule(
+      { ...event, endAt: event.allDay ? addDays(event.startAt, 1) : event.startAt, exdates: [] },
+      event.startAt, LAST_CALENDAR_DAY, { maxOccurrences: count, skipExdates: true, includeBeforeRangeForCount: true },
+    );
+    if (slots.length === count) last = slots[slots.length - 1].occurrenceKey;
+  } else lastSlots.delete(key);
+  lastSlots.set(key, last);
+  if (lastSlots.size > MAX_LAST_SLOTS) lastSlots.delete(lastSlots.keys().next().value!);
+  return last;
+}
+
+/**
  * Pure RFC 5545 recurrence expander. Preserves wall-clock times across DST transitions when
  * `event.timezone` is an IANA zone (or in host local time when `event.timezone` is empty).
  * Bounded by `maxOccurrences` and `MAX_ITERATIONS` so malformed rules never infinite-loop.
@@ -362,7 +388,13 @@ export function expandRRule(
     return [];
   }
 
-  const until = untilLimit(rule.until, event.timezone);
+  let until = untilLimit(rule.until, event.timezone);
+  // Bounded by its last slot, a COUNT rule can start near the range like any other.
+  const last = rule.count !== null && !opts.includeBeforeRangeForCount ? lastSlotOf(event, rule.count) : null;
+  if (last !== null) {
+    rule.count = null;
+    until = event.allDay ? { day: last, ms: null } : { day: last.slice(0, 10), ms: Date.parse(last) };
+  }
   const out: ExpandedSlot[] = [];
   let generatedCount = 0;
   let iterations = 0;

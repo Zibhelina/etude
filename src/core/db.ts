@@ -270,15 +270,16 @@ export class Db {
 
   /**
    * Changes whenever the data may have: this connection's writes (total_changes) or another one's
-   * commits (data_version: the CLI, an agent). Cheap, so caches check it before anything costlier.
+   * commits (data_version: the CLI, an agent), or a rollback here, which moves neither. Cheap, so caches check it before anything costlier.
    */
   changeStamp(): string {
     const r = this.get<{ d: number; t: number }>("SELECT (SELECT data_version FROM pragma_data_version) AS d, total_changes() AS t")!;
-    return `${r.d}:${r.t}:${this.sql.reloads ?? 0}`;
+    return `${r.d}:${r.t}:${this.sql.reloads ?? 0}:${this.rollbacks}`;
   }
 
+  private rollbacks = 0;
   private commitHooks = new Map<unknown, () => void>();
-  private dryRunId = 0;
+  private savepointId = 0;
 
   /** Nested transactions share the outer commit and its effects. */
   afterCommit(fn: () => void, key: unknown = Symbol()) {
@@ -288,7 +289,7 @@ export class Db {
 
   /** A preview owns its rollback even when ordinary nested writes join the caller's transaction. */
   dryRunTx<T>(fn: () => T): T {
-    const name = `etude_dry_run_${++this.dryRunId}`;
+    const name = `etude_dry_run_${++this.savepointId}`;
     const hooks = this.commitHooks;
     this.sql.exec(`SAVEPOINT ${name}`);
     this.depth++;
@@ -298,7 +299,39 @@ export class Db {
     } finally {
       this.depth--;
       this.commitHooks = hooks;
+      this.rollbacks++;
       this.sql.exec(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
+    }
+  }
+
+  /**
+   * Like `tx`, but a failure undoes only what `fn` wrote even when a caller's transaction is open and the caller
+   * goes on to commit. Effects queued for after the commit are dropped with it.
+   */
+  savepoint<T>(fn: () => T): T {
+    if (!this.depth && !this.sql.isTransaction) return this.tx(fn);
+    const name = `etude_savepoint_${++this.savepointId}`;
+    const hooks = new Map(this.commitHooks);
+    this.sql.exec(`SAVEPOINT ${name}`);
+    this.depth++;
+    try {
+      const out = fn();
+      this.sql.exec(`RELEASE SAVEPOINT ${name}`);
+      return out;
+    } catch (e) {
+      this.commitHooks = hooks;
+      this.rollbacks++;
+      // Some failures (a full disk) make SQLite end the whole transaction itself.
+      if (this.sql.isTransaction !== false) {
+        try {
+          this.sql.exec(`ROLLBACK TO SAVEPOINT ${name}; RELEASE SAVEPOINT ${name}`);
+        } catch (rollback) {
+          throw new AggregateError([e, rollback], "Savepoint and rollback failed");
+        }
+      }
+      throw e;
+    } finally {
+      this.depth--;
     }
   }
 
@@ -313,6 +346,7 @@ export class Db {
       this.sql.exec("COMMIT");
     } catch (e) {
       this.commitHooks.clear();
+      this.rollbacks++;
       if (this.sql.isTransaction !== false) {
         try {
           this.sql.exec("ROLLBACK");

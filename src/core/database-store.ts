@@ -12,7 +12,8 @@ import {
 } from "./database.ts";
 import { databaseToCsv, databaseToMarkdown, importCsv } from "./database-csv.ts";
 import { queryDatabase } from "./database-query.ts";
-import { inverseChanges, movedDatabaseReferences, prepareDatabase } from "./database-relations.ts";
+import { inverseChanges, prepareDatabase } from "./database-relations.ts";
+import { followMoves, type FileMove } from "./folders.ts";
 import {
   disableDependencies, disableSubitems, enableDependencies, enableSubitems, executeSteps, runAutomations, verifyRow,
   type ExternalRowWrite, type StepExecutionResult,
@@ -20,6 +21,8 @@ import {
 
 type DatabaseNote = Note & { database: DatabaseDoc };
 type Input = Record<string, unknown>;
+/** The files one operation wrote: what each held before it, and what it last wrote there. */
+type FileJournal = Map<string, { before: DatabaseDoc; written: string }>;
 export const DB_PARTS = {
   rows: "row", properties: "prop", views: "view", templates: "template", automations: "automation",
 } as const;
@@ -376,6 +379,8 @@ function mergeDatabaseDocs(target: DatabaseDoc, incoming: DatabaseDoc, checkDoc:
 export class DatabaseStore {
   private readonly e: Etude;
   private readonly checkDoc: (doc: unknown) => DocNode;
+  /** Set while an operation spans several databases, so that files a mirrored relation writes are undone with it. */
+  private journal: FileJournal | null = null;
   constructor(e: Etude, checkDoc: (doc: unknown) => DocNode) {
     this.e = e;
     this.checkDoc = checkDoc;
@@ -533,13 +538,20 @@ export class DatabaseStore {
     if (dry) return { ...mainOrig, database: checkedMain };
 
     // Commit main + external writes inside one SQLite tx, restoring any fs: files if a later step fails.
-    const writtenFs = new Map<string, { before: DatabaseDoc; updated: string }>();
+    const writtenFs: FileJournal = new Map();
+    const outer = this.journal;
+    // Known before the first write: a mirror can reach any of these files ahead of its own turn.
+    const originals = new Map([[mainId, mainOrig.database], ...[...extOriginals].map(([id, n]) => [id, n.database] as const)]);
+    const wrote = (id: string, saved: Note) => writtenFs.set(id, {
+      before: originals.get(id) ?? writtenFs.get(id)!.before, written: JSON.stringify(saved.database),
+    });
+    this.journal = writtenFs;
     try {
       let savedMain!: Note;
       this.e.db.tx(() => {
         if (mainId.startsWith("fs:")) {
           savedMain = this.e.folders.writePage(mainId, { database: checkedMain }, { base });
-          writtenFs.set(mainId, { before: mainOrig.database, updated: savedMain.updated });
+          wrote(mainId, savedMain);
         } else {
           savedMain = this.e.notes.update(mainId, { database: checkedMain, base });
         }
@@ -549,12 +561,7 @@ export class DatabaseStore {
           let extDoc = current.database;
           for (const w of writes) extDoc = addRow(extDoc, w.row, w.templateId, actor);
           if (extId.startsWith("fs:")) {
-            const savedExt = this.e.folders.writePage(extId, { database: extDoc }, { base: current.updated });
-            if (!writtenFs.has(extId)) {
-              writtenFs.set(extId, { before: extOriginals.get(extId)!.database, updated: savedExt.updated });
-            } else {
-              writtenFs.get(extId)!.updated = savedExt.updated;
-            }
+            wrote(extId, this.e.folders.writePage(extId, { database: extDoc }, { base: current.updated }));
           } else {
             this.e.notes.update(extId, { database: extDoc, base: current.updated });
           }
@@ -562,10 +569,21 @@ export class DatabaseStore {
       });
       return savedMain;
     } catch (error) {
-      for (const [target, info] of writtenFs) {
-        this.e.folders.writePage(target, { database: info.before }, { base: info.updated, mirrored: true });
+      const failures: unknown[] = [];
+      for (const [target, { before, written }] of writtenFs) {
+        try {
+          const now = this.get(target);
+          // Someone else has written it since: their version stays.
+          if (JSON.stringify(now.database) !== written) continue;
+          this.e.folders.writePage(target, { database: originals.get(target) ?? before }, { base: now.updated, mirrored: true });
+        } catch (failure) {
+          failures.push(failure);
+        }
       }
+      if (failures.length) throw new AggregateError([error, ...failures], "The change failed, and a file it wrote could not be put back");
       throw error;
+    } finally {
+      this.journal = outer;
     }
   }
 
@@ -806,18 +824,21 @@ export class DatabaseStore {
   }
 
   /** Local ids include the path. Move references with a renamed file, including files inside a moved directory. */
-  moved(from: string, to: string) {
+  moved(moves: readonly FileMove[]) {
     const notes = this.e.notes;
-    this.e.db.tx(() => {
-      const referring = this.e.db.all("SELECT DISTINCT from_id FROM note_links WHERE to_id = ? OR substr(to_id, 1, length(?)) = ?", from, from + "/", from + "/");
-      for (const { from_id } of referring) {
-        const n = notes.get(from_id);
+    const { db } = this.e;
+    // "0" sorts right after "/", so the range is every path inside a folder and note_links_to can find it.
+    const referring = new Set(moves.flatMap(([from]) =>
+      db.all<{ from_id: string }>("SELECT from_id FROM note_links WHERE to_id = ? OR (to_id > ? AND to_id < ?)", from, from + "/", from + "0").map((r) => r.from_id)));
+    if (referring.size) db.tx(() => {
+      for (const id of referring) {
+        const n = notes.get(id);
         if (n.share || n.archived) continue;
-        const patch = movedDatabaseReferences(n, from, to);
+        const patch = followMoves(n, moves);
         if (patch) notes.update(n.id, patch, { relocating: true });
       }
     });
-    this.e.folders.followDatabaseMove(from, to);
+    this.e.folders.followDatabaseMove(moves);
   }
 
   mirror(id: string, before: DatabaseDoc | null, after: DatabaseDoc, dry = false) {
@@ -836,19 +857,22 @@ export class DatabaseStore {
       return;
     }
     // SQLite rolls back collection writes. Restore changed files too if a later write fails.
-    const written = new Map<string, string>();
+    const written = new Map<string, Note>();
     try {
       this.e.db.tx(() => {
         for (const [target, database] of changes) {
           const base = originals.get(target)!.updated;
           if (target.startsWith("fs:")) {
-            written.set(target, this.e.folders.writePage(target, { database }, { base, mirrored: true }).updated);
+            written.set(target, this.e.folders.writePage(target, { database }, { base, mirrored: true }));
           } else this.e.notes.update(target, { database, base }, { mirrored: true });
         }
       });
     } catch (error) {
-      for (const [target, base] of written) this.e.folders.writePage(target, { database: originals.get(target)!.database }, { base, mirrored: true });
+      for (const [target, { updated: base }] of written) this.e.folders.writePage(target, { database: originals.get(target)!.database }, { base, mirrored: true });
       throw error;
+    }
+    for (const [target, saved] of written) {
+      this.journal?.set(target, { before: this.journal.get(target)?.before ?? originals.get(target)!.database, written: JSON.stringify(saved.database) });
     }
   }
 }

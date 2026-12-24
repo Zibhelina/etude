@@ -398,7 +398,12 @@ const DAY_OR_TIME = /^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(
 const DATE_LIKE_TYPES: readonly PropertyType[] = ["date", "created_time", "last_edited_time"];
 const LOAD_LIMITS = [10, 25, 50, 100] as const;
 
+// What toISOString writes: nearly every date in a database, and each one is checked on every edit.
+const CANONICAL_TIME = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|1\d|2[0-8])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/;
+
 export function isDatabaseDate(x: unknown): x is string {
+  // Days 29 to 31 depend on the month, so those take the full check.
+  if (typeof x === "string" && x.length === 24 && CANONICAL_TIME.test(x)) return true;
   if (typeof x !== "string" || !DAY_OR_TIME.test(x) || !Number.isFinite(Date.parse(x))) return false;
   return new Date(x.slice(0, 10)).toISOString().slice(0, 10) === x.slice(0, 10);
 }
@@ -501,6 +506,9 @@ const nonNegativeInt = (x: unknown, max: number, what: string) =>
   typeof x === "number" && Number.isSafeInteger(x) && x >= 0 && x <= max ? x : fail(`${what} must be an integer between 0 and ${max}`);
 const positiveInt = (x: unknown, max: number, what: string) =>
   typeof x === "number" && Number.isSafeInteger(x) && x >= 1 && x <= max ? x : fail(`${what} must be an integer between 1 and ${max}`);
+/** Far enough for "never", and still a date with a four-digit year. */
+export const MAX_VERIFICATION_DAYS = 1_000_000;
+const verificationDays = (x: unknown) => positive(x) <= MAX_VERIFICATION_DAYS ? Number(x) : fail(`verification days must be at most ${MAX_VERIFICATION_DAYS}`);
 const counter = (x: unknown) => Number.isSafeInteger(x) && positive(x) < Number.MAX_SAFE_INTEGER ? Number(x) : fail("invalid database counter");
 const colorOf = (x: unknown) => typeof x === "string" && COLOR.test(x) ? x : fail("expected a color name or hex color");
 const dateTime = (s: string) => Date.parse(s.includes("T") && !/(?:Z|[+-]\d\d:\d\d)$/.test(s) ? s + "Z" : s);
@@ -612,7 +620,7 @@ function actionStepOf(raw: unknown): DatabaseActionStep {
         type,
         state: oneOf(s.state, ["verified", "unverified"], "verification state"),
       };
-      if (s.days !== undefined) out.days = s.days === null ? null : positive(s.days);
+      if (s.days !== undefined) out.days = s.days === null ? null : verificationDays(s.days);
       return out;
     }
     case "archive_row":
@@ -724,7 +732,7 @@ function propertyOf(raw: unknown): DatabaseProperty {
       if (p.actions !== undefined) out.actions = list(p.actions, "button actions", 32).map(actionStepOf);
       break;
     case "verification":
-      if (p.verificationDefaultDays !== undefined) out.verificationDefaultDays = p.verificationDefaultDays === null ? null : positive(p.verificationDefaultDays);
+      if (p.verificationDefaultDays !== undefined) out.verificationDefaultDays = p.verificationDefaultDays === null ? null : verificationDays(p.verificationDefaultDays);
       if (p.ownerPropertyId !== undefined && p.ownerPropertyId !== null && p.ownerPropertyId !== "") out.ownerPropertyId = idOf(p.ownerPropertyId);
       break;
   }
@@ -1695,21 +1703,32 @@ function cleanPageLayout(layout: PageLayoutConfig, id: string): PageLayoutConfig
   return next;
 }
 
-function cleanAutomations(automations: DatabaseAutomation[], id: string, removed: boolean): DatabaseAutomation[] {
+/** Drops the values steps set on this database's properties that `keep` refuses. Another database's keys are its own. */
+function cleanActions(steps: DatabaseActionStep[], keep: (key: string) => boolean): DatabaseActionStep[] {
+  return steps.map((step) => {
+    if ((step.type !== "edit_row" && step.type !== "add_row") || !step.props) return step;
+    if (step.type === "add_row" && step.databaseId && step.databaseId !== "self") return step;
+    const entries = Object.entries(step.props);
+    const kept = entries.filter(([key]) => keep(key));
+    return kept.length === entries.length ? step : { ...step, props: Object.fromEntries(kept) };
+  });
+}
+
+/** Whether a step's key (an id, or a name in any case) names one of these properties, and one that can be written. */
+function writableKeys(properties: DatabaseProperty[]): (key: string) => boolean {
+  const open = properties.filter((p) => !isComputed(p.type));
+  const ids = new Set(open.map((p) => p.id)), names = new Set(open.map((p) => p.name.toLowerCase()));
+  return (key) => ids.has(key) || names.has(key.toLowerCase());
+}
+
+function cleanAutomations(automations: DatabaseAutomation[], id: string, removed: boolean, keep: (key: string) => boolean): DatabaseAutomation[] {
   return automations.map((auto) => {
     const triggers = auto.triggers.flatMap((t): AutomationTrigger[] => {
       if (t.type !== "property_edited" || t.propertyId !== id) return [t];
       if (removed) return [];
       return [{ type: "property_edited", propertyId: id }];
     });
-    const actions = removed
-      ? auto.actions.map((step) => {
-        if ((step.type !== "edit_row" && step.type !== "add_row") || !step.props || !Object.hasOwn(step.props, id)) return step;
-        const props = { ...step.props };
-        delete props[id];
-        return { ...step, props };
-      })
-      : auto.actions;
+    const actions = cleanActions(auto.actions, keep);
     const disabled = removed && auto.triggers.length > 0 && triggers.length === 0;
     return { ...auto, triggers, actions, ...(disabled ? { enabled: false } : {}) };
   });
@@ -1739,6 +1758,16 @@ function replaceProperty(db: DatabaseDoc, old: DatabaseProperty, next?: Database
     return p;
   });
   checkProperties(properties);
+  // A step that sets a property nobody can write any more would stop its button or automation from running at all.
+  const gone = !next || (changedType && isComputed(next.type));
+  // A key is read as an id before it's read as a name.
+  const keep = (key: string) => !gone ||
+    (key !== old.id && (stableIds.has(key) || key.toLowerCase() !== old.name.toLowerCase()));
+  if (gone) {
+    properties.forEach((p, i) => {
+      if (p.type === "button" && p.actions) properties[i] = { ...p, actions: cleanActions(p.actions, keep) };
+    });
+  }
   const stamp = now();
   function migrate<T extends RowPage>(page: T): T {
     const value = page.props[old.id];
@@ -1764,7 +1793,7 @@ function replaceProperty(db: DatabaseDoc, old: DatabaseProperty, next?: Database
     delete out.dependencies;
   }
   if (changedType && out.automations) {
-    out.automations = cleanAutomations(out.automations, old.id, !next);
+    out.automations = cleanAutomations(out.automations, old.id, !next, keep);
   }
   if (!next && out.pageLayout) {
     out.pageLayout = cleanPageLayout(out.pageLayout, old.id);
@@ -1834,6 +1863,8 @@ export function restoreProperty(db: DatabaseDoc, id: string): DatabaseDoc {
   if (prop.type === "verification" && prop.ownerPropertyId && !db.properties.some((p) => p.id === prop.ownerPropertyId && ["person", "created_by", "last_edited_by"].includes(p.type))) {
     delete prop.ownerPropertyId;
   }
+  // Its steps may set properties deleted since.
+  if (prop.type === "button" && prop.actions) prop.actions = cleanActions(prop.actions, writableKeys(db.properties));
   const restoredProp = propertyOf(prop);
   const properties = [...db.properties, restoredProp];
   checkProperties(properties);

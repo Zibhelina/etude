@@ -193,7 +193,7 @@ export function isNoOpTarget(doc: PMNode, src: MovingLike, tgt: Target): boolean
  * column turns back into its blocks. Untouched blocks keep their identity, so cards and equations don't reload. */
 export function moved(doc: PMNode, schema: Schema, src: MovingLike, tgt: Target): PMNode[] | null {
   const S = schema.nodes;
-  const asBlocks = (): PMNode[] => (src.kind === "column" ? (src.node.content as any).content.slice() : [src.node]);
+  const asBlocks = (): PMNode[] => (src.kind === "column" ? [...src.node.children] : [src.node]);
   const asColumn = (): PMNode => (src.kind === "column" ? src.node : S.column.create(null, src.node));
   const touches = (start: number, size: number) => {
     const end = start + size;

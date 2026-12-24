@@ -17,7 +17,7 @@ import { isScreenTab, screenTitle, useScreenRoutes } from "@/lib/screen-tabs";
 import { screenIcon } from "@/components/nav-icons";
 import { WebTabIcon, isWebTab, useWebTabs, webTitle } from "@/lib/web-tabs";
 import { GROUP_COLORS, groupOf, groupTint, isPinned, type GroupColor, type PaneNode, type TabGroup } from "@/lib/note-layout";
-import { display, isFile, isWeb, tabDisplay } from "./helpers";
+import { isFile, isWeb, tabDisplay } from "./helpers";
 import type { MenuEntry } from "./tree";
 
 /** What a tab group's label does: rename, recolour, fold, dissolve, close. */

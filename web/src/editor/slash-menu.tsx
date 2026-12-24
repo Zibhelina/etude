@@ -2,7 +2,7 @@
 // Arrow keys move, Enter picks, Esc closes, typing filters.
 import { Extension, type Editor, type Range } from "@tiptap/core";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
-import { PluginKey } from "@tiptap/pm/state";
+import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
 import { Database, Table2, type LucideIcon } from "lucide-react";
@@ -214,7 +214,7 @@ export const SlashCommand = Extension.create({
         char: "/",
         allowedPrefixes: [" "],
         // Not inside code, where / is just a character.
-        allow: ({ state, range }: any) => !state.doc.resolve(range.from).parent.type.spec.code,
+        allow: ({ state, range }: { state: EditorState; range: Range }) => !state.doc.resolve(range.from).parent.type.spec.code,
         items: ({ query }: { query: string }) => filterSlash(query),
         command: ({ editor, range, props }: { editor: Editor; range: Range; props: SlashItem }) => props.run(editor, range),
         render: () => {
@@ -235,7 +235,7 @@ export const SlashCommand = Extension.create({
             });
           };
           const renderMenu = (p: SuggestionProps<SlashItem, SlashItem>) => (
-            <Menu items={p.items} onPick={(i) => p.command(i)} handle={handle as any} />
+            <Menu items={p.items} onPick={(i) => p.command(i)} handle={handle} />
           );
           return {
             onStart(p: SuggestionProps<SlashItem, SlashItem>) {

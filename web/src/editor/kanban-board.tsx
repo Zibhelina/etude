@@ -2,7 +2,7 @@
 // own and inside a page's portal (compact). A card opens as a sheet over the board, and its body is a real page
 // (the Notebook's editor), so it can hold to-dos (they show as n/m on the card), equations, code, canvases or
 // study cards. The board is plain data (KanbanBoard); whoever shows it keeps it and saves it.
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AlignLeft, Archive, CalendarDays, Check, CheckSquare, Layers, MoreHorizontal, Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -32,6 +32,8 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const COLOR_NAME: Record<KanbanColor, string> = { grey: "Grey", red: "Red", orange: "Orange", gold: "Gold", green: "Green", teal: "Teal", blue: "Blue", purple: "Purple", pink: "Pink" };
 export const colorVar = (c: KanbanColor | null | undefined) => `var(--kb-${c ?? "grey"})`;
+/** Passes a color to the board's stylesheet as `--kc`. */
+export const kcStyle = (c: KanbanColor | null | undefined) => ({ "--kc": colorVar(c) }) as CSSProperties;
 
 // ---------------------------------------------------------------- small helpers
 
@@ -61,7 +63,7 @@ function docMeta(doc: NoteDoc | undefined): DocMeta {
   let done = 0;
   let hasStudy = false;
   const parts: string[] = [];
-  const walk = (n: any) => {
+  const walk = (n: NoteDoc | undefined) => {
     if (!n || typeof n !== "object") return;
     if (n.type === "taskItem") {
       all++;
@@ -75,7 +77,7 @@ function docMeta(doc: NoteDoc | undefined): DocMeta {
     }
   };
   walk(doc);
-  const c = (doc as any)?.content as any[] | undefined;
+  const c = doc?.content;
   const hasBodyVal = !!c && c.some((b) => b.type !== "taskList" && (b.type !== "paragraph" || (b.content?.length ?? 0) > 0));
   const meta: DocMeta = { todos: { all, done }, hasBody: hasBodyVal, hasStudy, searchText: parts.join(" ").toLowerCase() };
   docMetaCache.set(doc, meta);
@@ -158,11 +160,11 @@ const CardFace = memo(function CardFace({ card, labels, done, ph, hidden, onOpen
       aria-label={card.title || t("notes.editor.kanban.untitledCard")}
       onClick={onOpen}
     >
-      {card.cover && <div className="kb-cover" style={{ ["--kc" as any]: colorVar(card.cover) }} />}
+      {card.cover && <div className="kb-cover" style={kcStyle(card.cover)} />}
       {ls.length > 0 && (
         <div className="kb-labels">
           {ls.map((l) => (
-            <span key={l.id} className="kb-label" style={{ ["--kc" as any]: colorVar(l.color) }}>{l.name || t(`notes.editor.kanban.color.${l.color}`)}</span>
+            <span key={l.id} className="kb-label" style={kcStyle(l.color)}>{l.name || t(`notes.editor.kanban.color.${l.color}`)}</span>
           ))}
         </div>
       )}
@@ -285,7 +287,7 @@ function ColumnMenu({ col, onPatch, onSort, onArchive, onRename }: { col: Kanban
         <div className="kb-swatches">
           {KANBAN_COLORS.map((c) => {
             const label = t(`notes.editor.kanban.color.${c}`);
-            return <button key={c} type="button" aria-label={label} title={label} className={cn("kb-swatch", col.color === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => onPatch({ color: c })} />;
+            return <button key={c} type="button" aria-label={label} title={label} className={cn("kb-swatch", col.color === c && "is-on")} style={kcStyle(c)} onClick={() => onPatch({ color: c })} />;
           })}
         </div>
         <div className="kb-pop-sep" />
@@ -780,7 +782,7 @@ export function KanbanView({ boardId, boardTitle, board, onChange, links, compac
           const n = col.cards.length;
           const isPh = drag?.kind === "col" && drag.id === col.id && drag.to !== null;
           return (
-            <section key={col.id} className={cn("kb-col", isPh && "is-ph")} data-kcol={col.id} style={{ ["--kc" as any]: colorVar(col.color) }}>
+            <section key={col.id} className={cn("kb-col", isPh && "is-ph")} data-kcol={col.id} style={kcStyle(col.color)}>
               <header className="kb-colhead" onDoubleClick={(e) => !readOnly && !(e.target as HTMLElement).closest("button") && setRenaming(col.id)}>
                 <span className="kb-dot" />
                 {!readOnly && renaming === col.id ? (
@@ -884,7 +886,7 @@ function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; c
   return (
     <div className="kb-lrow">
       {board.labels.map((l) => (
-        <button key={l.id} type="button" disabled={readOnly} className={cn("kb-chip", card.labels.includes(l.id) && "is-on")} style={{ ["--kc" as any]: colorVar(l.color) }} onClick={() => toggle(l.id)}>
+        <button key={l.id} type="button" disabled={readOnly} className={cn("kb-chip", card.labels.includes(l.id) && "is-on")} style={kcStyle(l.color)} onClick={() => toggle(l.id)}>
           {l.name || t(`notes.editor.kanban.color.${l.color}`)}
         </button>
       ))}
@@ -906,7 +908,7 @@ function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; c
           <div className="kb-swatches mt-2">
             {KANBAN_COLORS.map((c) => {
               const label = t(`notes.editor.kanban.color.${c}`);
-              return <button key={c} type="button" aria-label={label} title={label} className={cn("kb-swatch", col === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => setCol(c)} />;
+              return <button key={c} type="button" aria-label={label} title={label} className={cn("kb-swatch", col === c && "is-on")} style={kcStyle(c)} onClick={() => setCol(c)} />;
             })}
           </div>
           <button type="button" className="kb-btn mt-2 w-full justify-center" disabled={!name.trim()} onClick={create}>{t("notes.editor.kanban.addLabel")}</button>
@@ -916,7 +918,7 @@ function LabelPicker({ board, card, onBoard, readOnly }: { board: KanbanBoard; c
               <div className="kb-pop-label">{t("notes.editor.kanban.onThisBoard")}</div>
               {board.labels.map((l) => (
                 <div key={l.id} className="kb-pop-item is-static">
-                  <span className="kb-swatch is-small" style={{ ["--kc" as any]: colorVar(l.color) }} />
+                  <span className="kb-swatch is-small" style={kcStyle(l.color)} />
                   <span className="flex-1 truncate">{l.name || t(`notes.editor.kanban.color.${l.color}`)}</span>
                   <button type="button" className="kb-icon" aria-label={t("notes.editor.kanban.deleteLabelAria", { name: l.name })} title={t("notes.editor.kanban.deleteLabelTitle")} onClick={() => remove(l.id)}><X className="size-3.5" /></button>
                 </div>
@@ -1045,7 +1047,7 @@ function CardSheet({
   return createPortal(
     <div className="kb-scrim" {...scrimAttrs} onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <div className="kb-sheet" onAnimationEnd={onAnimationEnd} role="dialog" aria-label={card.title || t("notes.editor.kanban.cardAria")}>
-        {card.cover && <div className="kb-sheet-cover" style={{ ["--kc" as any]: colorVar(card.cover) }} />}
+        {card.cover && <div className="kb-sheet-cover" style={kcStyle(card.cover)} />}
         <div className="kb-sheet-head">
           <textarea
             ref={titleRef}
@@ -1083,7 +1085,7 @@ function CardSheet({
               <button type="button" disabled={readOnly} aria-label={t("notes.editor.kanban.noCoverAria")} title={t("notes.editor.kanban.noneTitle")} className={cn("kb-swatch is-none", !card.cover && "is-on")} onClick={() => patch({ cover: null })} />
               {KANBAN_COLORS.map((c) => {
                 const label = t(`notes.editor.kanban.color.${c}`);
-                return <button key={c} type="button" disabled={readOnly} aria-label={label} title={label} className={cn("kb-swatch", card.cover === c && "is-on")} style={{ ["--kc" as any]: colorVar(c) }} onClick={() => patch({ cover: c })} />;
+                return <button key={c} type="button" disabled={readOnly} aria-label={label} title={label} className={cn("kb-swatch", card.cover === c && "is-on")} style={kcStyle(c)} onClick={() => patch({ cover: c })} />;
               })}
             </div>
           </div>

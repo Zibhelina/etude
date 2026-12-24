@@ -2,6 +2,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { Excalidraw, languages, MainMenu } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
+import type { Collaborator, ExcalidrawImperativeAPI, SocketId } from "@excalidraw/excalidraw/types";
 import type { BoardChange } from "./canvas-board";
 import { presenceLabel, presenceStore, reportPresence } from "@/lib/presence";
 import { cssZoom, PaneIdCtx } from "@/lib/pane-zoom";
@@ -28,7 +29,7 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   embedded: boolean;
   readOnly?: boolean;
   onChange(c: BoardChange): void;
-  onApi?(api: any): void;
+  onApi?(api: ExcalidrawImperativeAPI): void;
 }) {
   const pane = useContext(PaneIdCtx);
   const [savedView] = useState(() => (stateKey ? tabScroll.getCanvas(pane, stateKey) : undefined));
@@ -36,7 +37,7 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   const language = languages.find((l) => l.code === locale) ?? languages.find((l) => l.code.startsWith(locale + "-"));
   // The style button listens here, so a new colour re-renders the button and never Excalidraw.
   const feed = useRef<StyleFeed>({});
-  const api = useRef<any>(null);
+  const api = useRef<ExcalidrawImperativeAPI | null>(null);
   const host = useRef<HTMLSpanElement>(null);
   // Excalidraw's detectScroll only listens on window, not on a split pane's own scroll box (.note-pane-box).
   // Refreshing its cached offsetLeft/offsetTop on any ancestor scroll, resize or pointer entry keeps pointer hits aligned,
@@ -105,10 +106,10 @@ export default function CanvasExcalidraw({ initial, theme, name, embedded, readO
   useEffect(() => {
     if (!presenceNote) return;
     const show = (people: SharePerson[]) => {
-      const collaborators = new Map<any, any>();
+      const collaborators = new Map<SocketId, Collaborator>();
       for (const p of people)
         if (p.note === presenceNote && p.sel && "x" in p.sel)
-          collaborators.set(p.device, { pointer: { x: p.sel.x, y: p.sel.y, tool: "pointer" }, username: presenceLabel(p), color: { background: p.color, stroke: p.color }, id: p.accountId });
+          collaborators.set(p.device as SocketId, { pointer: { x: p.sel.x, y: p.sel.y, tool: "pointer" }, username: presenceLabel(p), color: { background: p.color, stroke: p.color }, id: p.accountId });
       api.current?.updateScene({ collaborators });
     };
     show(presenceStore.get());

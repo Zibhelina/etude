@@ -1178,7 +1178,7 @@ export const NoteImage = Image.extend({
       width: {
         default: null,
         parseHTML: (el: HTMLElement) => normalizeImageWidth(el.getAttribute("width") ?? el.dataset.width),
-        renderHTML: (attrs: Record<string, any>) => {
+        renderHTML: (attrs: Record<string, unknown>) => {
           const w = normalizeImageWidth(attrs.width);
           return w ? { width: String(w) } : {};
         },
@@ -1186,7 +1186,7 @@ export const NoteImage = Image.extend({
       height: {
         default: null,
         parseHTML: (el: HTMLElement) => normalizeImageHeight(el.getAttribute("height") ?? el.dataset.height),
-        renderHTML: (attrs: Record<string, any>) => {
+        renderHTML: (attrs: Record<string, unknown>) => {
           const h = normalizeImageHeight(attrs.height);
           return h ? { height: String(h) } : {};
         },
@@ -1194,7 +1194,7 @@ export const NoteImage = Image.extend({
       cropX: {
         default: null,
         parseHTML: (el: HTMLElement) => normalizeImageCropPos(el.getAttribute("data-crop-x")),
-        renderHTML: (attrs: Record<string, any>) => {
+        renderHTML: (attrs: Record<string, unknown>) => {
           const x = normalizeImageCropPos(attrs.cropX);
           return x != null ? { "data-crop-x": String(x) } : {};
         },
@@ -1202,7 +1202,7 @@ export const NoteImage = Image.extend({
       cropY: {
         default: null,
         parseHTML: (el: HTMLElement) => normalizeImageCropPos(el.getAttribute("data-crop-y")),
-        renderHTML: (attrs: Record<string, any>) => {
+        renderHTML: (attrs: Record<string, unknown>) => {
           const y = normalizeImageCropPos(attrs.cropY);
           return y != null ? { "data-crop-y": String(y) } : {};
         },
@@ -1210,7 +1210,7 @@ export const NoteImage = Image.extend({
       align: {
         default: null,
         parseHTML: (el: HTMLElement) => normalizeImageAlign(el.getAttribute("data-align")),
-        renderHTML: (attrs: Record<string, any>) => {
+        renderHTML: (attrs: Record<string, unknown>) => {
           const a = normalizeImageAlign(attrs.align);
           return a ? { "data-align": a } : {};
         },

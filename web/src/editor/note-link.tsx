@@ -5,7 +5,7 @@ import { NoteIcon } from "./note-icon";
 import { Node, mergeAttributes, type Editor, type Range } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
-import { PluginKey } from "@tiptap/pm/state";
+import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import { createSuggestionPortal } from "@/editor/suggestion-portal";
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Table2 } from "lucide-react";
@@ -409,7 +409,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
         char: "[[",
         allowSpaces: true,
         allowedPrefixes: null,
-        allow: ({ state, range }: any) => !state.doc.resolve(range.from).parent.type.spec.code,
+        allow: ({ state, range }: { state: EditorState; range: Range }) => !state.doc.resolve(range.from).parent.type.spec.code,
         items: ({ query }: { query: string }) => {
           const q = query.replace(/\]+$/, "").trim();
           const pages = opts.pages(q).slice(0, 8);
@@ -457,7 +457,7 @@ export const NoteLink = Node.create<NoteLinkOptions>({
             });
           };
           const renderPicker = (p: SuggestionProps<Row, Row>) => (
-            <Picker rows={p.items} query={p.query} onPick={(r) => p.command(r)} handle={handle as any} />
+            <Picker rows={p.items} query={p.query} onPick={(r) => p.command(r)} handle={handle} />
           );
           return {
             onStart(p: SuggestionProps<Row, Row>) {

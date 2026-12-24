@@ -53,7 +53,7 @@ test("Calendar: empty dates do not imply an unused calendar, including hidden ev
 });
 
 test("Calendar: helper augments the grid, list has its own empty state, and all imports share one picker", () => {
-  const calendar = web("pages/calendar/index.tsx");
+  const calendar = ["index.tsx", "use-calendar-data.ts", "calendar-toolbar.tsx", "phone-header.tsx"].map((f) => web(`pages/calendar/${f}`)).join("\n");
   assert.match(calendar, /hasCalendarEvents === false/);
   assert.match(calendar, /showHint && \([\s\S]*?calendar\.firstHint[\s\S]*?!isPhone && \([\s\S]*?onClick=\{chooseIcs\}/);
   assert.match(calendar, /isPhone && \(\s*<DropdownMenu>[\s\S]*?onSelect=\{chooseIcs\}/);

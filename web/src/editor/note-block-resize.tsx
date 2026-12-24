@@ -26,7 +26,7 @@ export const RESIZABLE_BLOCK_TYPES = new Set(["mathBlock", "codeBlock", "callout
 const BLOCK_WIDTH_ATTR = {
   default: null,
   parseHTML: (el: HTMLElement) => normalizeImageWidth(el.getAttribute("data-width")),
-  renderHTML: (attrs: Record<string, any>) => {
+  renderHTML: (attrs: Record<string, unknown>) => {
     const w = normalizeImageWidth(attrs.width);
     return w != null ? { "data-width": String(w) } : {};
   },
@@ -35,7 +35,7 @@ const BLOCK_WIDTH_ATTR = {
 const BLOCK_ALIGN_ATTR = {
   default: null,
   parseHTML: (el: HTMLElement) => normalizeImageAlign(el.getAttribute("data-align")),
-  renderHTML: (attrs: Record<string, any>) => {
+  renderHTML: (attrs: Record<string, unknown>) => {
     const a = normalizeImageAlign(attrs.align);
     return a ? { "data-align": a } : {};
   },
@@ -44,7 +44,7 @@ const BLOCK_ALIGN_ATTR = {
 const BLOCK_HEIGHT_ATTR = {
   default: null,
   parseHTML: (el: HTMLElement) => normalizeImageHeight(el.getAttribute("data-height")),
-  renderHTML: (attrs: Record<string, any>) => {
+  renderHTML: (attrs: Record<string, unknown>) => {
     const h = normalizeImageHeight(attrs.height);
     return h != null ? { "data-height": String(h) } : {};
   },

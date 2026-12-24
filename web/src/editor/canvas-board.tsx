@@ -4,6 +4,7 @@
 import { saveBlobFile } from "@/lib/local-url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import type { ExcalidrawImperativeAPI } from "@excalidraw/excalidraw/types";
 import { api, type CanvasScene } from "@/lib/api";
 import { pendingPictures, type BoardPictures } from "@/lib/local-save";
 import { onSceneSaved } from "@/lib/note-saver";
@@ -15,11 +16,12 @@ import { t, useI18n } from "@/lib/i18n";
 
 // Excalidraw's fonts are served by Etude (web/public/excalidraw/fonts), never from a CDN.
 if (typeof window !== "undefined") {
-  (window as any).EXCALIDRAW_ASSET_PATH = new URL(withBase("/excalidraw/"), location.href).href;
+  const board = window as Window & { EXCALIDRAW_ASSET_PATH?: string; EXCALIDRAW_IS_MOBILE?: (w: number, h: number) => boolean };
+  board.EXCALIDRAW_ASSET_PATH = new URL(withBase("/excalidraw/"), location.href).href;
   // With a mouse the board keeps its desktop toolbars until it's really narrow (a split pane is often under 730 px);
   // on a touch screen Excalidraw's own rule stands.
   const fine = matchMedia("(pointer: fine)");
-  (window as any).EXCALIDRAW_IS_MOBILE = (w: number, h: number) => (fine.matches ? w < 380 || h < 300 : w < 730 || (h < 500 && w < 1000));
+  board.EXCALIDRAW_IS_MOBILE = (w: number, h: number) => (fine.matches ? w < 380 || h < 300 : w < 730 || (h < 500 && w < 1000));
 }
 
 type Lib = typeof import("@excalidraw/excalidraw");
@@ -88,8 +90,8 @@ async function storePicture(id: string, mimeType: string, dataURL: string): Prom
 }
 
 export interface BoardChange {
-  elements: readonly Record<string, any>[];
-  appState: Record<string, any>;
+  elements: readonly Record<string, unknown>[];
+  appState: CanvasScene["appState"] & Record<string, unknown>;
   files: BoardPictures;
 }
 
@@ -185,7 +187,7 @@ export function useSceneSaver(initial: CanvasScene | null, save: (s: CanvasScene
 }
 
 /** Which shapes are drawn, in what order and at which version, as one number (53 bits, so an edit can't hide). */
-function elementsHash(elements: readonly Record<string, any>[]) {
+function elementsHash(elements: readonly Record<string, unknown>[]) {
   let a = 5381;
   let b = 52711;
   const mix = (value: number) => {
@@ -198,8 +200,8 @@ function elementsHash(elements: readonly Record<string, any>[]) {
     if (e.isDeleted) continue;
     const id = String(e.id);
     for (let i = 0; i < id.length; i++) mix(id.charCodeAt(i));
-    mix(e.version ?? -1);
-    mix(e.versionNonce ?? -1);
+    mix((e.version as number | undefined) ?? -1);
+    mix((e.versionNonce as number | undefined) ?? -1);
   }
   return (a >>> 0) * 0x200000 + (b >>> 11);
 }
@@ -214,7 +216,7 @@ export interface CanvasBoardProps {
   /** Inside a page: a quieter toolbar and no main menu. */
   embedded?: boolean;
   /** Called with Excalidraw's API once it's up (exports, fit to content). */
-  onApi?(api: any): void;
+  onApi?(api: ExcalidrawImperativeAPI): void;
   /** Shared with you as view only: Excalidraw's view mode (pan and zoom, no drawing). */
   readOnly?: boolean;
   /** In a shared folder: the note id, for others' pointers. */
@@ -260,7 +262,7 @@ export function CanvasBoard(props: CanvasBoardProps) {
 export const inCanvas = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.(".note-canvas-board, .excalidraw");
 
 /** Downloads the drawing as PNG or SVG (pictures included), on the theme's background. */
-export async function exportBoard(xapi: any, format: "png" | "svg", name: string, dark: boolean) {
+export async function exportBoard(xapi: ExcalidrawImperativeAPI, format: "png" | "svg", name: string, dark: boolean) {
   const m = await loadExcalidraw();
   const elements = xapi.getSceneElements();
   if (!elements.length) return void toast(t("notes.editor.canvas.emptyExport"));

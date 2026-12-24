@@ -5,6 +5,7 @@ import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer } from "pdfjs-dist";
 import { toast } from "sonner";
 import { ChevronRight, Code2, Download, FileText, Film, Maximize2, Menu, Minimize2, Minus, Play, Plus, RotateCw } from "lucide-react";
 import { api } from "@/lib/api";
@@ -17,7 +18,7 @@ import { AnyCodeEditor } from "@/components/live-editor";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 import { NoteAudio } from "./note-audio";
 import { cn } from "@/lib/utils";
-import { cssZoom, PaneIdCtx, useOwnZoom, zoomKey, type Anchor } from "@/lib/pane-zoom";
+import { cssZoom, PaneIdCtx, useOwnZoom, zoomKey } from "@/lib/pane-zoom";
 import { startElementScrollRestore, tabScroll } from "@/lib/tab-scroll";
 import { connectMidi, subscribeMidi } from "@/lib/midi";
 import { isShellMoving, onShellMotion } from "@/lib/shell-motion";
@@ -679,6 +680,7 @@ function VideoView({ node, updateAttributes, deleteNode, selected, editor, getPo
 
 // ------------------------------------------------------------------ PDF
 
+type Outline = Awaited<ReturnType<PDFDocumentProxy["getOutline"]>>;
 type Pdfjs = typeof import("pdfjs-dist");
 let pdfjsPromise: Promise<Pdfjs> | null = null;
 function loadPdfjs(): Promise<Pdfjs> {
@@ -693,18 +695,25 @@ function loadPdfjs(): Promise<Pdfjs> {
     }));
 }
 
-/** Destroy a pdf.js document/task cleanly across pdfjs-dist versions (v6 puts destroy() on loadingTask). */
-function destroyPdf(doc?: any, task?: { destroy?(): Promise<void> } | null) {
-  const p = task?.destroy?.() ?? doc?.loadingTask?.destroy?.() ?? doc?.destroy?.();
+/** Starts loading a PDF, with the fonts, character maps and decoders Etude serves itself. */
+function openPdf(pdfjs: Pdfjs, url: string): PDFDocumentLoadingTask {
+  const origin = location.origin;
+  // pdf.js no longer declares `isEvalSupported`; it stays off for any build that still reads it.
+  const options = { url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` };
+  return pdfjs.getDocument(options);
+}
+
+/** Destroys a PDF through its loading task, which also stops a load still under way. */
+function destroyPdf(doc?: PDFDocumentProxy | null, task?: PDFDocumentLoadingTask | null) {
+  const p = task?.destroy() ?? doc?.loadingTask.destroy();
   void Promise.resolve(p).catch(() => {});
 }
 
 /** A PDF's first page drawn into a canvas `width` CSS pixels wide (the start page's cards). */
 export async function pdfFirstPage(url: string, width: number): Promise<HTMLCanvasElement> {
   const pdfjs = await loadPdfjs();
-  const origin = location.origin;
-  const task = pdfjs.getDocument({ url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
-  const doc: any = await task.promise;
+  const task = openPdf(pdfjs, url);
+  const doc = await task.promise;
   try {
     const page = await doc.getPage(1);
     const vp = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
@@ -795,7 +804,7 @@ function useSettledPdfWidth(ref: RefObject<HTMLDivElement | null>, fallback: num
   return { visualWidth, rasterWidth };
 }
 
-function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc: any; n: number; scale: number; rasterScale?: number; pdfjs: Pdfjs; ratio: number; base?: number }) {
+function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc: PDFDocumentProxy; n: number; scale: number; rasterScale?: number; pdfjs: Pdfjs; ratio: number; base?: number }) {
   const targetRasterScale = rasterScale ?? scale;
   const box = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -819,10 +828,10 @@ function PdfPage({ doc, n, scale, rasterScale, pdfjs, ratio, base = 612 }: { doc
       return;
     }
     let live = true;
-    let task: any = null;
-    let text: any = null;
+    let task: RenderTask | null = null;
+    let text: TextLayer | null = null;
     void (async () => {
-      let page: any;
+      let page: PDFPageProxy;
       try {
         page = await doc.getPage(n);
       } catch {
@@ -915,7 +924,7 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
   const url = useEtudeSrc(src);
   const rs = useResizable(node.attrs, (a) => editable && updateAttributes(a));
   const scroller = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
+  const [pdf, setPdf] = useState<{ doc: PDFDocumentProxy; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [at, setAt] = useState(1);
@@ -924,16 +933,15 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
   useEffect(() => {
     if (!url) return;
     let live = true;
-    let task: { promise: Promise<any>; destroy(): Promise<void> } | null = null;
-    let doc: any = null;
+    let task: PDFDocumentLoadingTask | null = null;
+    let doc: PDFDocumentProxy | null = null;
     setPdf(null);
     setErr(null);
     void loadPdfjs()
       .then(async (pdfjs) => {
         if (!live) return;
-        const origin = location.origin;
-        task = pdfjs.getDocument({ url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
-        const d: any = await task.promise;
+        task = openPdf(pdfjs, url);
+        const d = await task.promise;
         if (!live) {
           destroyPdf(d, task);
           return;
@@ -1011,10 +1019,10 @@ function PdfView({ node, updateAttributes, deleteNode, selected, editor }: NodeV
 
 /** A PDF's table of contents (its bookmarks), each entry with the page it opens. */
 type Section = { title: string; page: number | null; items: Section[] };
-async function outlineOf(doc: any): Promise<Section[]> {
+async function outlineOf(doc: PDFDocumentProxy): Promise<Section[]> {
   const raw = await doc.getOutline().catch(() => null);
   if (!raw?.length) return [];
-  const walk = (items: any[]): Promise<Section[]> =>
+  const walk = (items: Outline): Promise<Section[]> =>
     Promise.all(
       items.map(async (it) => {
         let page: number | null = null;
@@ -1034,7 +1042,7 @@ const flat = (xs: Section[], depth = 0, out: (Section & { depth: number })[] = [
 };
 
 /** A page as a small picture in the side panel, drawn once it scrolls into view. */
-function PdfThumb({ doc, n, base, ratio, on, onPick }: { doc: any; n: number; base: number; ratio: number; on: boolean; onPick(n: number): void }) {
+function PdfThumb({ doc, n, base, ratio, on, onPick }: { doc: PDFDocumentProxy; n: number; base: number; ratio: number; on: boolean; onPick(n: number): void }) {
   const { t, fmtNumber } = useI18n();
   const box = useRef<HTMLButtonElement>(null);
   const [seen, setSeen] = useState(false);
@@ -1049,9 +1057,9 @@ function PdfThumb({ doc, n, base, ratio, on, onPick }: { doc: any; n: number; ba
   useEffect(() => {
     if (!seen) return;
     let live = true;
-    let task: any = null;
+    let task: RenderTask | null = null;
     void (async () => {
-      let page: any;
+      let page: PDFPageProxy;
       try {
         page = await doc.getPage(n);
       } catch {
@@ -1096,7 +1104,7 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
   const pane = useContext(PaneIdCtx);
   const savedInit = stateKey ? tabScroll.getPdf(pane, stateKey) : undefined;
   const scroller = useRef<HTMLDivElement>(null);
-  const [pdf, setPdf] = useState<{ doc: any; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
+  const [pdf, setPdf] = useState<{ doc: PDFDocumentProxy; pdfjs: Pdfjs; base: number; ratio: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(() => savedInit?.zoom ?? 1);
   const [at, setAt] = useState(() => savedInit?.at ?? 1);
@@ -1135,17 +1143,16 @@ export function PdfDocument({ url, name, className, controls, stateKey }: { url:
   useEffect(() => {
     if (!url) return;
     let live = true;
-    let task: { promise: Promise<any>; destroy(): Promise<void> } | null = null;
-    let doc: any = null;
+    let task: PDFDocumentLoadingTask | null = null;
+    let doc: PDFDocumentProxy | null = null;
     setErr(null);
     setPdf(null);
     setToc([]);
     void loadPdfjs()
       .then(async (pdfjs) => {
         if (!live) return;
-        const origin = location.origin;
-        task = pdfjs.getDocument({ url: withApiToken(url), isEvalSupported: false, standardFontDataUrl: `${origin}/runtime/pdfjs/standard_fonts/`, cMapUrl: `${origin}/runtime/pdfjs/cmaps/`, cMapPacked: true, wasmUrl: `${origin}/runtime/pdfjs/wasm/` } as any);
-        const d: any = await task.promise;
+        task = openPdf(pdfjs, url);
+        const d = await task.promise;
         if (!live) {
           destroyPdf(d, task);
           return;

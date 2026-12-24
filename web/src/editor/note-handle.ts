@@ -4,7 +4,7 @@
 // numbers, to-dos, nested ones too): drag it to reorder the list, or out of it to make a list of its own. With
 // several blocks selected, the grip of any of them drags them all, and Shift+click on a grip selects up to it.
 import { Extension } from "@tiptap/core";
-import { NodeSelection, Plugin, PluginKey, Selection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, Selection } from "@tiptap/pm/state";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import type { EditorView } from "@tiptap/pm/view";
 import { extendTo, groupAt, moveGroup, type Units } from "./note-blocksel";
@@ -32,14 +32,6 @@ function itemGripLeft(li: HTMLElement): number {
   let left = li.getBoundingClientRect().left;
   if (list && list.getAttribute("data-type") !== "taskList") left -= (parseFloat(getComputedStyle(list).paddingLeft) || 0) * z;
   return left - 28 * z;
-}
-
-/** The item's own row band: from its top to where its nested list starts (so a parent and its children never overlap). */
-function ownBand(li: HTMLElement): { top: number; bottom: number } {
-  const r = li.getBoundingClientRect();
-  let bottom = r.bottom;
-  for (const c of Array.from(li.querySelectorAll(":scope > ul, :scope > ol, :scope > div > ul, :scope > div > ol"))) bottom = Math.min(bottom, c.getBoundingClientRect().top);
-  return { top: r.top, bottom };
 }
 
 interface CachedListItem {

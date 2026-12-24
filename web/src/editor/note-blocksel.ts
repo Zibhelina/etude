@@ -6,7 +6,7 @@ import { Extension } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { Fragment, type Node as PMNode, type ResolvedPos } from "@tiptap/pm/model";
-import { liftListItem, sinkListItem } from "@tiptap/pm/schema-list";
+import { sinkListItem } from "@tiptap/pm/schema-list";
 
 const LISTS = new Set(["bulletList", "orderedList", "taskList"]);
 const ITEMS = new Set(["listItem", "taskItem"]);

@@ -3,7 +3,7 @@
 // selection and code blocks coloured by language. The document is ProseMirror JSON, which is what's stored.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type NodeViewProps } from "@tiptap/react";
+import { EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type JSONContent, type NodeViewProps } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import CodeBlock from "@tiptap/extension-code-block";
@@ -60,7 +60,7 @@ import { isPhone } from "@/lib/device";
 import { usePhoneViewport } from "@/lib/phone";
 import { isNativeApp } from "@/lib/platform";
 import { haptic } from "@/lib/haptics";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import katex from "katex";
 import { runCode, runLanguage } from "./note-run";
@@ -454,7 +454,7 @@ const CodeBlockWithLang = CodeBlock.extend({
   },
 }).configure({ defaultLanguage: null, enableTabIndentation: true, tabSize: 2 } as any);
 
-function Bubble({ editor, page }: { editor: Editor; page?: { id: string; title: string } }) {
+function Bubble({ editor }: { editor: Editor; page?: { id: string; title: string } }) {
   const { t } = useI18n();
   const marks = useEditorState({
     editor,
@@ -866,7 +866,7 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
         titleOf: (id: string) => linkRef.current.titleOf(id),
       }),
     ],
-    content: dropEmptyText(doc as any) as any,
+    content: dropEmptyText(doc) as JSONContent,
     editorProps: {
       // No spellcheck, autocorrect or auto-capitals: notes are full of code, formulas and names they'd "fix".
       attributes: { class: "note-prose", "aria-label": tr("notes.editor.pageAria"), spellcheck: "false", autocorrect: "off", autocapitalize: "off" },
@@ -884,8 +884,8 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
       handleKeyDown(view, e) {
         if (!e.isComposing && (e.key === "Enter" || e.key === "Backspace" || e.key === "Delete")) syncParagraphCaret(view);
         // A selected canvas block is never replaced by typing: only Delete/Backspace/arrows/Enter act on it.
-        const sel = view.state.selection as any;
-        if (sel.node?.type?.name === "canvasEmbed" && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true;
+        const sel = view.state.selection;
+        if (sel instanceof NodeSelection && sel.node.type.name === "canvasEmbed" && e.key.length === 1 && !e.ctrlKey && !e.metaKey) return true;
         // A key pressed while drawing in an embedded canvas is the board's, never the page's.
         if ((e.target as HTMLElement | null)?.closest?.(".note-canvas-board") || document.activeElement?.closest?.(".note-canvas-board")) return true;
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -1000,9 +1000,9 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
       },
       focusEnd: () => editor && focusEnd(editor),
       json: () => editor.getJSON() as NoteDoc,
-      normalize: (d) => editor.schema.nodeFromJSON(dropEmptyText(d as any)).toJSON() as NoteDoc,
+      normalize: (d) => editor.schema.nodeFromJSON(dropEmptyText(d)).toJSON() as NoteDoc,
       replace: (d) => {
-        const next = editor.schema.nodeFromJSON(dropEmptyText(d as any));
+        const next = editor.schema.nodeFromJSON(dropEmptyText(d));
         const cur = editor.state.doc;
         const start = cur.content.findDiffStart(next.content);
         if (start == null) return;

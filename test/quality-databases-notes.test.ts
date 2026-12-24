@@ -353,7 +353,7 @@ test("D11: a new form question and its property are one change to the latest doc
   const form = { form: { questions: [{ id: "1", propertyId: "q" }] } } as Partial<model.DatabaseView>;
   assert.throws(() => model.editView(db, id, form));
   assert.doesNotThrow(() => model.editView(addProperty(db, { id: "q", name: "Q", type: "text" } as model.DatabaseProperty), id, form));
-  const source = read("editor/database/form-view.tsx");
+  const source = read("editor/database/form/use-form-editor.ts");
   const add = source.slice(source.indexOf("const addPropertyQuestion ="), source.indexOf("const handleLabelChange ="));
   assert.match(add, /updateWithView\(/);
   assert.doesNotMatch(add, /\b(?:update|setView)\(/);
@@ -377,7 +377,7 @@ test("(d) options are looked up through one index per option list", () => {
 });
 
 test("(d) sub-item ancestors come from one pass over the rows, through chains and cycles", () => {
-  const ancestors = part("editor/database/cell.tsx", "export function subitemAncestors(", "/** The value a row holds now", "subitemAncestors", {
+  const ancestors = part("editor/database/cell/relation-index.ts", "export function subitemAncestors(", null, "subitemAncestors", {
     strings: (v: unknown) => (Array.isArray(v) ? v : []),
   });
   const size = 3000;
@@ -683,7 +683,7 @@ test("the page being read in a PDF is found without measuring every page", () =>
 });
 
 test("a Markdown document without <details> skips the line scan, and one with it finds the same blocks", () => {
-  const find = part("editor/markdown-file.ts", "function hasDetails(", "/** `key: value` lines as rows", "findDetailsBlocks");
+  const find = part("editor/markdown/blocks.ts", "function hasDetails(", "/** `key: value` lines as rows", "findDetailsBlocks");
   const doc = Text.of(Array.from({ length: 5000 }, (_, i) => "line " + i));
   let lines = 0;
   const line = doc.line.bind(doc);

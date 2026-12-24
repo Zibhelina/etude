@@ -8,7 +8,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { Schema } from "@tiptap/pm/model";
-import { EditorState as PMEditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
+import { EditorState as PMEditorState, NodeSelection } from "@tiptap/pm/state";
 import { NoteSaver, type SaveRequestOptions } from "../web/src/lib/note-saver.ts";
 import { runFrameHtml } from "../src/core/run-frame.ts";
 import { stampScriptNonce } from "../web/src/lib/frame-nonce.ts";
@@ -728,7 +728,7 @@ test("Editor & Notes UI regression guards stay intact across allowlisted files",
   assert.match(kanban, /anim\.finish\(\)/);
 
   // P2-53 & P1-36: PageView syncs title/icon/look and NotePane tracks editGen + routes onIcon/onLook via queueSave
-  const views = read("pages/notes/views.tsx");
+  const views = read("pages/notes/page-view.tsx") + read("pages/notes/kanban-view.tsx");
   assert.match(views, /setTitleText\(onDisk \? \(note\.local\?\.pageTitle \?\? ""\) : note\.title\)/);
   assert.match(views, /setIcon\(note\.icon\)/);
   assert.match(views, /setLook\(note\.look \?\? \{\}\)/);

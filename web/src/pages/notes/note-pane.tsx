@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronRight, Database, FileText, ImagePlus, Mic, RotateCw, SquareKanban } from "lucide-react";
+import { Database, FileText, ImagePlus, Mic, RotateCw, SquareKanban } from "lucide-react";
 import { EtudeLoadingScreen } from "@/components/etude-logo-fold";
 import { ActionSheet } from "@/components/phone-shell";
 import { PhoneFolder } from "@/components/phone-notebook";
@@ -167,7 +167,7 @@ export function startActions(ctx: PaneCtx, pane: string): StartActions {
 let openedFrom: { note: string; folder: string } | null = null;
 
 /** One open page and its own top bar, editor and saving. With one pane it scrolls with the window, as before. */
-export const NotePane = memo(function NotePane({ pane, noteId, tabs, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
+export const NotePane = memo(function NotePane({ pane, noteId, ctx, focused, activePane, workbenchActive, multi, zoom, drawer, strip, plus }: {
   pane: string;
   noteId: string | null;
   tabs: string[];

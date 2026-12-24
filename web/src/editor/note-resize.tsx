@@ -8,8 +8,8 @@ import { useI18n } from "@/lib/i18n";
 import { followPointer, type PointerSpot } from "./database/pointer-drag.ts";
 
 export const RESIZE_ATTRS = {
-  width: { default: null, parseHTML: (el: HTMLElement) => Number(el.dataset.width) || null, renderHTML: (a: any) => (a.width ? { "data-width": String(a.width) } : {}) },
-  height: { default: null, parseHTML: (el: HTMLElement) => Number(el.dataset.height) || null, renderHTML: (a: any) => (a.height ? { "data-height": String(a.height) } : {}) },
+  width: { default: null, parseHTML: (el: HTMLElement) => Number(el.dataset.width) || null, renderHTML: (a: Record<string, unknown>) => (a.width ? { "data-width": String(a.width) } : {}) },
+  height: { default: null, parseHTML: (el: HTMLElement) => Number(el.dataset.height) || null, renderHTML: (a: Record<string, unknown>) => (a.height ? { "data-height": String(a.height) } : {}) },
 };
 
 const MIN_W = 280;

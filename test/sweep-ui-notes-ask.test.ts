@@ -486,7 +486,7 @@ test("canceling a revised answer preserves the submitted version in storage and 
   const main = window.document.querySelector("main")!;
   const root = createRoot(main);
   let edit!: (value: string) => void;
-  const Answer = webFunction("components/agent-rich.tsx", "AnswerCard", "function Media(", {
+  const Answer = webFunction("components/agent-rich/answer-card.tsx", "AnswerCard", null, {
     RichContext: React.createContext({ conv: "c", message: 2, send: noop }), useSend: () => noop,
     sessionStorage: window.sessionStorage, useI18n: () => ({ t: String }), hashStr: () => "h",
     answerSpec: () => ({}), readAnswerState: () => ({ doc: "sent", submitted: true }), docToMarkdown: String,

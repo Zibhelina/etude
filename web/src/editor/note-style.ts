@@ -1,8 +1,9 @@
 // Looks for text in notes: colour, highlight, font and size on words, alignment on blocks, and columns.
 // Colours are named (red, blue…) and stored as theme variables (var(--nc-red)), so a page reads well in light
 // and dark and pasted styles from other sites don't come in. Only the values below are kept.
-import { Extension, Node, mergeAttributes } from "@tiptap/core";
-import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import { Extension, Node, mergeAttributes, type CommandProps } from "@tiptap/core";
+import { Plugin, PluginKey, TextSelection, type EditorState } from "@tiptap/pm/state";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { TextStyle } from "@tiptap/extension-text-style";
 import TextAlign from "@tiptap/extension-text-align";
 import { cssZoom } from "@/lib/pane-zoom";
@@ -88,7 +89,7 @@ const StyleAttrs = Extension.create({
     ];
   },
   addCommands() {
-    const set = (key: string) => (value: string | null) => ({ chain }: any) => chain().setMark("textStyle", { [key]: value }).removeEmptyTextStyle().run();
+    const set = (key: string) => (value: string | null) => ({ chain }: CommandProps) => chain().setMark("textStyle", { [key]: value }).removeEmptyTextStyle().run();
     return {
       setTextColor: (c) => set("color")(c ? `var(--nc-${c})` : null),
       setHighlightColor: (c) => set("backgroundColor")(c ? `var(--nc-${c}-bg)` : null),
@@ -111,7 +112,7 @@ export const Column = Node.create({
         default: null,
         parseHTML: (el: HTMLElement) =>
           normalizeColumnWidth(el.getAttribute("data-width") ?? el.style.getPropertyValue("--col-w")),
-        renderHTML: (attrs: Record<string, any>) => {
+        renderHTML: (attrs: Record<string, unknown>) => {
           const w = normalizeColumnWidth(attrs.width);
           return w != null ? { "data-width": String(w), style: `--col-w: ${w}` } : {};
         },
@@ -391,7 +392,7 @@ export const Columns = Node.create({
     ];
   },
   addCommands() {
-    const findCols = (state: any): { pos: number; node: any; at: number } | null => {
+    const findCols = (state: EditorState): { pos: number; node: PMNode; at: number } | null => {
       const { $from } = state.selection;
       for (let d = $from.depth; d > 0; d--) {
         if ($from.node(d).type.name === "columns") return { pos: $from.before(d), node: $from.node(d), at: $from.index(d) };
@@ -436,19 +437,18 @@ export const Columns = Node.create({
           if (!c) return false;
           if (dispatch) {
             // The column goes; what was written in it moves into the column beside it (nothing is lost).
-            const cols: any[] = [];
-            c.node.forEach((col: any) => cols.push(col));
+            const cols = [...c.node.children];
             const gone = cols[c.at];
             const into = c.at > 0 ? c.at - 1 : 1;
-            const keep = (b: any) => !(b.type.name === "paragraph" && b.content.size === 0);
-            const moved = gone.content.content.filter(keep);
-            const merged = cols.map((col: any, i: number) => (i === into ? col.type.create(col.attrs, into < c.at ? [...col.content.content, ...moved] : [...moved, ...col.content.content]) : col)).filter((_: any, i: number) => i !== c.at);
+            const keep = (b: PMNode) => !(b.type.name === "paragraph" && b.content.size === 0);
+            const moved = gone.children.filter(keep);
+            const merged = cols.map((col, i) => (i === into ? col.type.create(col.attrs, into < c.at ? [...col.children, ...moved] : [...moved, ...col.children]) : col)).filter((_, i) => i !== c.at);
             if (merged.length < 2) {
-              const blocks = merged.flatMap((col: any) => col.content.content);
+              const blocks = merged.flatMap((col) => col.children);
               tr.replaceWith(c.pos, c.pos + c.node.nodeSize, blocks.length ? blocks : [state.schema.nodes.paragraph.create()]);
             } else {
-              const weights = normalizeRowColumnWeights(merged.map((col: any) => col.attrs?.width));
-              const normalized = merged.map((col: any, i: number) =>
+              const weights = normalizeRowColumnWeights(merged.map((col) => col.attrs?.width));
+              const normalized = merged.map((col, i) =>
                 (col.attrs?.width ?? null) === weights[i] ? col : col.type.create({ ...col.attrs, width: weights[i] }, col.content),
               );
               tr.replaceWith(c.pos, c.pos + c.node.nodeSize, c.node.type.create(c.node.attrs, normalized));
@@ -462,8 +462,8 @@ export const Columns = Node.create({
           const c = findCols(state);
           if (!c) return false;
           if (dispatch) {
-            const blocks: any[] = [];
-            c.node.forEach((col: any) => col.forEach((b: any) => blocks.push(b)));
+            const blocks: PMNode[] = [];
+            c.node.forEach((col) => col.forEach((b: PMNode) => blocks.push(b)));
             tr.replaceWith(c.pos, c.pos + c.node.nodeSize, blocks);
           }
           return true;

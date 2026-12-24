@@ -1,0 +1,110 @@
+import { EditorView } from "@codemirror/view";
+
+/** The page's side padding (CSS custom property so compact composers and full pages share exact layout math), and how far each level of a list steps in. */
+export const GUTTER = "var(--md-gutter, 32px)";
+
+export const INDENT_EM = 1.5;
+
+// The look of a page (index.css, .note-sheet and .note-prose), measure for measure, so a Markdown file, a page,
+// and the Ask composer read the same: the same sizes, list marks, to-do boxes, quote, code, pseudocode, table, callouts and links.
+const MUTED_MARK = "color-mix(in oklab, var(--muted-foreground) 70%, transparent)";
+
+const tint = (v: string, pct: number) => `color-mix(in oklab, var(${v}) ${pct}%, var(--background))`;
+
+export const richMarkdownTheme = EditorView.theme({
+  ".cm-line": { padding: `0 ${GUTTER}` },
+  // Nothing drawn in the editor has a top or bottom margin: the editor measures boxes and can't see margins, and a
+  // click or an arrow key below one would land lines away. Space around a block is padding.
+  ".cm-md-title-box": { padding: `0 ${GUTTER} 24px` },
+  ".cm-md-title": { margin: "0", fontFamily: "var(--font-sans)" },
+  ".cm-md-blank": { fontSize: "0.45em" },
+  ".cm-md-h": { fontWeight: "650", letterSpacing: "-0.015em" },
+  ".cm-md-h1": { fontSize: "1.85em", fontWeight: "700", letterSpacing: "-0.02em", lineHeight: "1.25", paddingTop: "0.4em", paddingBottom: "0.15em" },
+  ".cm-md-h2": { fontSize: "1.45em", lineHeight: "1.3", paddingTop: "0.4em", paddingBottom: "0.1em" },
+  ".cm-md-h3": { fontSize: "1.2em", lineHeight: "1.35", paddingTop: "0.35em", paddingBottom: "0.05em" },
+  ".cm-md-h4": { fontSize: "1.05em", paddingTop: "0.4em" },
+  ".cm-md-h5, .cm-md-h6": { fontSize: "0.95em", color: "var(--muted-foreground)", paddingTop: "0.3em" },
+  ".cm-md-strong": { fontWeight: "650" },
+  ".cm-md-u": { textDecoration: "underline", textUnderlineOffset: "2.5px" },
+  ".cm-md-sub": { fontSize: "0.78em", verticalAlign: "sub", lineHeight: "0" },
+  ".cm-md-sup": { fontSize: "0.78em", verticalAlign: "super", lineHeight: "0" },
+  ".cm-md-kbd": { fontFamily: "var(--font-mono)", fontSize: "0.82em", padding: "0.08em 0.38em", borderRadius: "5px", border: "1px solid var(--border)", backgroundColor: "var(--muted)", boxShadow: "inset 0 -1px 0 color-mix(in oklab, var(--foreground) 10%, transparent)" },
+  ".cm-md-link": { color: "var(--foreground)", textDecoration: "underline", textDecorationColor: "color-mix(in oklab, var(--foreground) 35%, transparent)", textUnderlineOffset: "3px" },
+  ".cm-md-link *, [data-md-href] *": { color: "inherit" },
+  ".cm-md-wiki": { fontWeight: "550", textDecorationColor: "color-mix(in oklab, var(--foreground) 30%, transparent)", textDecorationThickness: "1px" },
+  "[data-md-wiki]:not([data-md-raw]), [data-md-href]:not([data-md-raw])": { cursor: "pointer" },
+  ".cm-md-code": { fontFamily: "var(--font-mono)", fontSize: "0.86em", backgroundColor: "var(--muted)", color: "color-mix(in oklab, var(--danger) 70%, var(--foreground))", padding: "0.12em 0.36em", borderRadius: "5px" },
+  ".cm-md-embed": { display: "inline-flex", alignItems: "center", padding: "0.05em 0.5em", borderRadius: "6px", border: "1px solid var(--border)", fontSize: "0.92em" },
+  ".cm-md-embed::before": { content: '"↗"', marginRight: "0.35em", opacity: "0.7" },
+  ".cm-md-img img": { display: "block", maxWidth: "100%", height: "auto", borderRadius: "8px", verticalAlign: "middle" },
+  ".cm-md-img-frame": { position: "relative", display: "inline-block", maxWidth: "100%", lineHeight: "0", borderRadius: "8px", verticalAlign: "middle" },
+  ".cm-md-img-frame.is-cropped": { overflow: "hidden" },
+  ".cm-md-img-frame.is-cropped img": { position: "absolute", inset: "0", width: "100%", height: "100%", maxWidth: "none", objectFit: "cover", objectPosition: "center", borderRadius: "0" },
+  ".cm-md-img-frame > .note-img-rs:hover::after, .cm-md-img-frame > .note-img-rs.is-active::after": { opacity: "1" },
+  ".cm-md-img-frame > .note-img-rs-corner:hover, .cm-md-img-frame > .note-img-rs-corner.is-active": { opacity: "1" },
+  ".cm-md-img-frame.is-resizing > .note-img-rs:not(.is-active)::after, .cm-md-img-frame.is-resizing > .note-img-rs-corner:not(.is-active)": { opacity: "0 !important" },
+  ".cm-md-img-bar": { position: "absolute", top: "8px", left: "8px", zIndex: "6", display: "inline-flex", alignItems: "center", gap: "2px", padding: "3px", borderRadius: "9px", border: "1px solid var(--et-glass-border)", backgroundColor: "var(--et-glass-bg-strong)", boxShadow: "var(--et-glass-shadow)", backdropFilter: "blur(14px) saturate(150%)", WebkitBackdropFilter: "blur(14px) saturate(150%)", opacity: "0", pointerEvents: "none", transition: "opacity 120ms", lineHeight: "1" },
+  ".cm-md-img-frame:hover > .cm-md-img-bar, .cm-md-img-frame.is-active > .cm-md-img-bar": { opacity: "1", pointerEvents: "auto" },
+  ".cm-md-img-frame.is-resizing > .cm-md-img-bar": { opacity: "0", pointerEvents: "none" },
+  ".cm-md-img-btn": { height: "24px", padding: "0 7px", borderRadius: "6px", border: "0", background: "transparent", color: "var(--muted-foreground)", font: "500 11.5px/1 var(--font-sans)", fontVariantNumeric: "tabular-nums", cursor: "pointer" },
+  ".cm-md-img-btn:hover": { backgroundColor: "var(--accent)", color: "var(--foreground)" },
+  ".cm-md-img-btn.is-on": { backgroundColor: "var(--accent)", color: "var(--foreground)" },
+  ".cm-md-img-btn:disabled": { opacity: "0.35", pointerEvents: "none" },
+  ".cm-md-img-reset": { padding: "0 6px", fontSize: "13px" },
+  ".cm-md-img-block": { display: "block", padding: `0.3em ${GUTTER}` },
+  ".cm-md-img.is-missing": { color: "var(--muted-foreground)", fontSize: "0.88em", fontStyle: "italic" },
+  ".cm-md-hl": { backgroundColor: "color-mix(in oklab, var(--warning) 32%, transparent)", borderRadius: "3px", padding: "0 2px" },
+  ".cm-md-comment": { color: "var(--muted-foreground)", opacity: "0.7" },
+  ".cm-md-tag": { color: "var(--highlight)", backgroundColor: "color-mix(in oklab, var(--highlight) 12%, transparent)", borderRadius: "999px", padding: "0.08em 0.5em", fontSize: "0.9em" },
+  // What sits in a line keeps its own text where it is: only the line itself is pulled back for a hanging indent.
+  ".cm-line > *": { textIndent: "0" },
+  ".cm-md-lm": { display: "inline-block", whiteSpace: "pre", boxSizing: "border-box", textAlign: "right", fontVariantNumeric: "tabular-nums", fontStyle: "normal", fontWeight: "400", color: "var(--muted-foreground)" },
+  ".cm-md-lm *": { fontStyle: "normal", fontWeight: "400", color: "inherit" },
+  ".cm-md-bullet": { width: "1.65em", paddingRight: "0.6em" },
+  ".cm-md-num": { paddingRight: "0.15em" },
+  ".cm-md-indent": { display: "inline-block", whiteSpace: "pre", overflow: "hidden", verticalAlign: "bottom" },
+  ".cm-md-done": { color: "var(--muted-foreground)", textDecoration: "line-through", textDecorationThickness: "1.5px", textDecorationColor: MUTED_MARK },
+  ".cm-md-quote:not(.cm-md-callout)": { marginLeft: `calc(${GUTTER} + 0.1em)`, marginRight: GUTTER, borderLeft: "3px solid var(--foreground)", paddingLeft: "1em !important", paddingRight: "0 !important", color: "color-mix(in oklab, var(--foreground) 85%, transparent)" },
+  ".cm-md-callout": { border: "0", backgroundColor: "var(--muted)", color: "var(--foreground)", marginLeft: GUTTER, marginRight: GUTTER, paddingLeft: "14px !important", paddingRight: "14px !important" },
+  ".cm-md-callout-head": { fontWeight: "600", borderTopLeftRadius: "10px", borderTopRightRadius: "10px", paddingTop: "8px" },
+  ".cm-md-callout-last": { borderBottomLeftRadius: "10px", borderBottomRightRadius: "10px", paddingBottom: "8px" },
+  ".cm-md-callout-label": { fontWeight: "600" },
+  ".cm-md-callout-tip, .cm-md-callout-hint, .cm-md-callout-success, .cm-md-callout-check, .cm-md-callout-done": { backgroundColor: tint("--success", 11) },
+  ".cm-md-callout-warning, .cm-md-callout-caution, .cm-md-callout-attention": { backgroundColor: tint("--warning", 13) },
+  ".cm-md-callout-danger, .cm-md-callout-error, .cm-md-callout-bug, .cm-md-callout-failure, .cm-md-callout-fail, .cm-md-callout-missing": { backgroundColor: tint("--danger", 11) },
+  ".cm-md-callout-question, .cm-md-callout-help, .cm-md-callout-faq": { backgroundColor: tint("--easy", 11) },
+  ".cm-md-fm": { fontFamily: "var(--font-mono)", fontSize: "0.82em", color: "var(--muted-foreground)", backgroundColor: "var(--muted)", marginLeft: GUTTER, marginRight: GUTTER, paddingLeft: "14px !important" },
+  ".cm-md-fm-first": { borderTopLeftRadius: "10px", borderTopRightRadius: "10px", paddingTop: "0.3rem" },
+  ".cm-md-fm-last": { borderBottomLeftRadius: "10px", borderBottomRightRadius: "10px", paddingBottom: "0.3rem" },
+  ".cm-md-block": { padding: `0.35em ${GUTTER}`, cursor: "text" },
+  ".cm-md-props-box": { padding: `0 ${GUTTER} 0.8em` },
+  ".cm-md-props": { display: "grid", gridTemplateColumns: "max-content 1fr", columnGap: "1.1rem", rowGap: "0.15rem", padding: "10px 14px", borderRadius: "10px", backgroundColor: "var(--muted)", fontSize: "0.82em" },
+  ".cm-md-props-key": { color: "var(--muted-foreground)" },
+  ".cm-md-props-val": { minWidth: "0", overflowWrap: "anywhere" },
+  ".cm-md-table-view": { overflowX: "auto" },
+  ".cm-md-table-view table, .cm-md-table-view > *": { margin: "0" },
+  ".cm-md-details > *": { margin: "0" },
+  ".cm-md-details details": { borderRadius: "10px", border: "1px solid var(--border)", padding: "8px 12px", backgroundColor: "color-mix(in oklab, var(--foreground) 2.5%, transparent)" },
+  ".cm-md-details summary": { cursor: "pointer", fontWeight: "600", listStylePosition: "outside", marginLeft: "1em" },
+  ".cm-md-pseudo": { position: "relative", paddingTop: "2.1em", paddingBottom: "0.75em" },
+  ".cm-md-pseudo-label": { position: "absolute", top: "7px", left: "12px", fontFamily: "var(--font-sans)", fontSize: "11.5px", fontWeight: "500", color: "var(--muted-foreground)", letterSpacing: "0", pointerEvents: "none" },
+  ".cm-md-pseudo-live-box": { paddingTop: "0", paddingBottom: "0.35em" },
+  // A code block is a page's: the same box, the language named small in its top corner.
+  ".cm-md-cb": { fontFamily: "var(--font-mono)", fontSize: "0.86em", lineHeight: "1.6", backgroundColor: "var(--muted)", marginLeft: GUTTER, marginRight: GUTTER, paddingLeft: "1.1em !important", paddingRight: "1.1em !important" },
+  ".cm-md-cb-first": { borderTopLeftRadius: "10px", borderTopRightRadius: "10px", paddingTop: "0.5em" },
+  ".cm-md-cb-last": { borderBottomLeftRadius: "10px", borderBottomRightRadius: "10px", paddingBottom: "0.7em" },
+  ".cm-md-cb-fence.cm-md-cb-first": { fontSize: "11.5px", lineHeight: "2", paddingLeft: "12px !important", paddingTop: "4px", paddingBottom: "2px" },
+  ".cm-md-cb-fence.cm-md-cb-last": { fontSize: "0.3em", lineHeight: "1", paddingBottom: "1em" },
+  ".cm-md-cb-label": { fontFamily: "var(--font-sans)", fontWeight: "500", color: "var(--muted-foreground)", letterSpacing: "0" },
+  ".cm-md-math-preview-box": { padding: `0.15rem ${GUTTER} 0.35rem` },
+  ".cm-md-math-preview": { margin: "0" },
+});
+
+export const pageLayoutTheme = EditorView.theme({
+  "&": { height: "100%", fontSize: "16.5px", "--md-gutter": "32px" },
+  ".cm-scroller": { overflow: "auto", fontFamily: "var(--font-sans)", lineHeight: "1.7" },
+  ".cm-content": { maxWidth: "720px", margin: "0 auto", padding: "40px 0 30vh", fontFamily: "var(--font-sans)", lineHeight: "1.7" },
+  ".cm-panels-top": { borderBottom: "1px solid color-mix(in oklab, var(--border) 70%, transparent)", background: "var(--background)" },
+  ".cm-fat-cursor": { background: "color-mix(in oklab, var(--foreground) 70%, transparent) !important", color: "var(--background) !important" },
+  "&:not(.cm-focused) .cm-fat-cursor": { display: "none !important", background: "none !important", outline: "none !important" },
+});

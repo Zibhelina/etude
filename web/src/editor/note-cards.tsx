@@ -2,7 +2,7 @@
 // graded and scheduled exactly like in Study) for a deck or a search. And a selection can become a cloze card:
 // the words you picked are the blank, the item lands in "Notes::<page>", and the words keep a mark so you see
 // they're a card.
-import { Mark, Node, mergeAttributes, type Editor } from "@tiptap/core";
+import { Mark, Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { RESIZE_ATTRS, useResizable } from "./note-resize";
 import { useEffect, useRef, useState } from "react";

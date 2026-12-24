@@ -4,7 +4,7 @@
 // Unchanged code blocks are mapped through transaction changes and cached by (language, text).
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 import type { LanguageSupport } from "@codemirror/language";
@@ -177,7 +177,7 @@ function updateIncremental(tr: Transaction, old: DecorationSet, request: (lang: 
 export const NoteCodeHighlight = Extension.create({
   name: "noteCodeHighlight",
   addProseMirrorPlugins() {
-    let view: { dispatch: (tr: any) => void; state: any } | null = null;
+    let view: EditorView | null = null;
     const pending = new Set<string>();
     const request = (lang: string) => {
       if (pending.has(lang)) return;
@@ -199,7 +199,7 @@ export const NoteCodeHighlight = Extension.create({
           },
         },
         view(v) {
-          view = v as any;
+          view = v;
           return { destroy: () => void (view = null) };
         },
         props: { decorations: (state) => key.getState(state) },

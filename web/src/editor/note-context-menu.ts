@@ -15,7 +15,7 @@ import {
   TextSelect,
   Trash2,
 } from "lucide-react";
-import type { RadialMenuItem } from "@/components/radial-menu";
+import type { RadialMenuItem } from "@/components/context-menu-types";
 import { BLOCK_MENU_EVENT, blockAt, type BlockMenuDetail } from "@/editor/note-handle";
 import { registerEditorContextMenu, type EditorContextMenuHelpers } from "@/components/app-context-menu";
 import { t } from "@/lib/i18n";

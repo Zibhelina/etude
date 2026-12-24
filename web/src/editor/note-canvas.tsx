@@ -373,7 +373,7 @@ function CanvasView({ node, updateAttributes, deleteNode, selected, extension, e
     },
   }) : null;
   return (
-    <NodeViewWrapper ref={(el: HTMLDivElement | null) => ((rs.box as any).current = el, (wrap.current = el))} className={cn("note-cards note-canvas", selected && "is-on", showBoard && "is-editing", full && "is-full", rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} onDragStart={(e: React.DragEvent) => showBoard && e.preventDefault()}>
+    <NodeViewWrapper ref={(el: HTMLDivElement | null) => (rs.box.current = el, (wrap.current = el))} className={cn("note-cards note-canvas", selected && "is-on", showBoard && "is-editing", full && "is-full", rs.resizing && "is-resizing")} style={{ width: rs.width ?? undefined }} onDragStart={(e: React.DragEvent) => showBoard && e.preventDefault()}>
       {actions && (
         <div role="alert" contentEditable={false} className="note-cards-setup flex flex-wrap items-center gap-2 p-3 text-sm">
           <span>{draft?.missing ? t("notes.editor.canvas.missing") : t("notes.save.error")}</span>

@@ -1,9 +1,9 @@
 // fieldInView decides whether native-shell.ts scrolls the focused field above the on-screen keyboard.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import { fieldInView, updateKeyboardLift } from "../src/browser/field-in-view.ts";
+import { readCss } from "./helpers/read-css.ts";
 
 /** A page whose screen shows `height` px (the visual viewport above the keyboard), with one field at `top`..`bottom`. */
 function page(height: number, top: number, bottom: number) {
@@ -50,7 +50,7 @@ test("the study answer stays at the keyboard edge even before WebKit delivers re
   const root = win.document.documentElement;
   const slot = win.document.querySelector("footer")!;
   const style = win.document.createElement("style");
-  style.textContent = readFileSync(new URL("../web/src/index.css", import.meta.url), "utf8");
+  style.textContent = readCss();
   win.document.head.append(style);
   const events: number[] = [];
   win.addEventListener("etude:keyboard-lift", (e) => events.push((e as CustomEvent<number>).detail));

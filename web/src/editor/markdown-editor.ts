@@ -1,7 +1,7 @@
 // Markdown with live preview, the way Obsidian edits: formatting renders in place, math renders
 // with KaTeX, code blocks are highlighted, and the raw markup comes back only where the cursor is.
 // Framework-free so card frames can use it; the app wraps it in a React component.
-import { Compartment, EditorSelection, EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Text } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, Facet, Prec, StateEffect, StateField, type Extension, type Range, type Text, type Transaction } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, drawSelection, keymap, placeholder as placeholderExt, type DecorationSet } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { ensureSyntaxTree, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -11,7 +11,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter } from "@lezer/highlight";
 import type { BlockContext, InlineContext, Line, MarkdownConfig } from "@lezer/markdown";
-import type { SyntaxNodeRef } from "@lezer/common";
+import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
 import { editorTheme, leaveModEnter, type EditorHandle } from "./code-editor";
 
 /** The parts of KaTeX the editor needs; passed in so card frames can share the copy they already load. */
@@ -417,7 +417,7 @@ function expandToBlockSpan(doc: Text, tree: Tree, deco: DecorationSet, rawFrom: 
   let b = doc.lineAt(clampedTo).to;
 
   const expandAt = (pos: number) => {
-    let cur: { name: string; from: number; to: number; parent: any } | null = tree.resolveInner(pos, 1);
+    let cur: { name: string; from: number; to: number; parent: SyntaxNode | null } | null = tree.resolveInner(pos, 1);
     while (cur && cur.parent && cur.parent.name !== "Document") cur = cur.parent;
     if (cur && cur.name !== "Document") {
       if (cur.from < a) a = cur.from;
@@ -476,7 +476,7 @@ function frontmatterSpanEnd(doc: Text): number {
   return 0;
 }
 
-function isStructuralChange(tr: { changes: any; startState: EditorState; state: EditorState }): boolean {
+function isStructuralChange(tr: Transaction): boolean {
   const oldDoc = tr.startState.doc;
   const newDoc = tr.state.doc;
   const oldTree = syntaxTree(tr.startState);

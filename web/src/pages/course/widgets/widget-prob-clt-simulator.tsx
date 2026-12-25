@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import { CourseMath } from "./math-label";
 import { PlotGridAndAxes, clamp, createPlot, fmtNum, samplePath, type WidgetProps } from "./calc-plot";
 
@@ -70,6 +71,7 @@ function niceYTicks(yMax: number): number[] {
 }
 
 export function ProbCltSimulatorWidget({ config }: WidgetProps) {
+  const { fmtNumber } = useI18n();
   const clipId = useId();
   const initSrc: SourceId =
     config?.defaultSource === "die" ||
@@ -207,7 +209,7 @@ export function ProbCltSimulatorWidget({ config }: WidgetProps) {
 
         <div className="cw-control">
           <div className="cw-control-head">
-            <span className="cw-control-label">Axis &amp; simulation ({NUM_TRIALS.toLocaleString()} means)</span>
+            <span className="cw-control-label">Axis &amp; simulation ({fmtNumber(NUM_TRIALS)} means)</span>
           </div>
           <div className="cw-row">
             <button type="button" className="cw-btn" style={TAP} aria-pressed={scaleMode === "standardized"} onClick={() => setScaleMode("standardized")}>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import { CourseMath } from "./math-label";
 import { clamp, type WidgetProps } from "./calc-plot";
 
@@ -60,6 +61,7 @@ function bitCellX(bitIndex: number): number {
 }
 
 export function NetCidrRoutingLabWidget({ config }: WidgetProps) {
+  const { fmtNumber } = useI18n();
   const initPrefix = typeof config?.defaultPrefix === "number" ? clamp(config.defaultPrefix, 8, 30) : 23;
   const [presetId, setPresetId] = useState<string>(IP_PRESETS[0].id);
   const [prefix, setPrefix] = useState<number>(initPrefix);
@@ -268,7 +270,7 @@ export function NetCidrRoutingLabWidget({ config }: WidgetProps) {
         </div>
         <div className="cw-metric">
           <span className="cw-metric-k">Usable hosts <CourseMath tex={`2^{${hostBits}} - 2`} /></span>
-          <span className="cw-metric-v cw-contrast">{usableHosts.toLocaleString()}</span>
+          <span className="cw-metric-v cw-contrast">{fmtNumber(usableHosts)}</span>
         </div>
       </div>
 

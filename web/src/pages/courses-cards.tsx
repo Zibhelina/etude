@@ -35,6 +35,11 @@ import computerNetworkingCover from "../../../examples/courses/computer-networki
 import distributedSystemsCover from "../../../examples/courses/distributed-systems/media/cover.webp";
 import statisticalLearningCover from "../../../examples/courses/statistical-learning/media/cover.webp";
 import cryptographyCover from "../../../examples/courses/cryptography/media/cover.webp";
+import convexOptimizationCover from "../../../examples/courses/convex-optimization/media/cover.webp";
+import discreteMathCover from "../../../examples/courses/discrete-math/media/cover.webp";
+import thermalPhysicsCover from "../../../examples/courses/thermal-physics/media/cover.webp";
+import neuroscienceCover from "../../../examples/courses/neuroscience/media/cover.webp";
+import causalInferenceCover from "../../../examples/courses/causal-inference/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -50,6 +55,11 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "distributed-systems": distributedSystemsCover,
   "statistical-learning": statisticalLearningCover,
   cryptography: cryptographyCover,
+  "convex-optimization": convexOptimizationCover,
+  "discrete-math": discreteMathCover,
+  "thermal-physics": thermalPhysicsCover,
+  neuroscience: neuroscienceCover,
+  "causal-inference": causalInferenceCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

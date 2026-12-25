@@ -16,6 +16,7 @@ import {
 } from "./courses.ts";
 import { BUNDLED_CATALOG_1, type BundledCourseEntry } from "./bundled-courses-catalog-1.ts";
 import { BUNDLED_CATALOG_2 } from "./bundled-courses-catalog-2.ts";
+import { BUNDLED_CATALOG_3 } from "./bundled-courses-catalog-3.ts";
 
 export interface BundledCourseSummary {
   id: string;
@@ -40,6 +41,7 @@ export interface BundledCourseSummary {
 const REGISTRY: readonly BundledCourseEntry[] = [
   ...BUNDLED_CATALOG_1,
   ...BUNDLED_CATALOG_2,
+  ...BUNDLED_CATALOG_3,
 ];
 
 export const BUNDLED_COURSE_IDS: readonly string[] = REGISTRY.map((r) => r.id);

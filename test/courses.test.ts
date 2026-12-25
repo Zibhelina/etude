@@ -650,6 +650,9 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
         "genetics-evolutionary-biology",
         "real-analysis-topology",
         "special-general-relativity",
+        "fluid-mechanics-aerodynamics",
+        "abstract-algebra-galois-theory",
+        "numerical-methods-scientific-computing",
       ]) {
         assert.ok(BUNDLED_COURSE_IDS.includes(expectedId), `missing bundled course ${expectedId}`);
       }
@@ -897,7 +900,7 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
     }
   });
 
-  it("installs all 37 bundled flagship courses, every media asset, and every bundled quiz deck cleanly with strict KaTeX", async () => {
+  it("installs all 40 bundled flagship courses, every media asset, and every bundled quiz deck cleanly with strict KaTeX", async () => {
     const katex = (await import("katex")).default;
     const tmp = makeTemp();
     try {
@@ -971,8 +974,8 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
             totalCards += dr.totalCards;
           }
         }
-        assert.ok(totalDecks >= 230, `expected >=230 decks across 37 bundled courses, got ${totalDecks}`);
-        assert.ok(totalCards >= 3347, `expected >=3347 cards across 37 bundled courses, got ${totalCards}`);
+        assert.ok(totalDecks >= 248, `expected >=248 decks across 40 bundled courses, got ${totalDecks}`);
+        assert.ok(totalCards >= 3571, `expected >=3571 cards across 40 bundled courses, got ${totalCards}`);
       } finally {
         e.close();
       }

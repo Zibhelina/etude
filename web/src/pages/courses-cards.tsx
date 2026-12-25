@@ -59,6 +59,9 @@ import biochemistryMetabolismCover from "../../../examples/courses/biochemistry-
 import geneticsEvolutionaryBiologyCover from "../../../examples/courses/genetics-evolutionary-biology/media/cover.webp";
 import realAnalysisTopologyCover from "../../../examples/courses/real-analysis-topology/media/cover.webp";
 import specialGeneralRelativityCover from "../../../examples/courses/special-general-relativity/media/cover.webp";
+import fluidMechanicsAerodynamicsCover from "../../../examples/courses/fluid-mechanics-aerodynamics/media/cover.webp";
+import abstractAlgebraGaloisTheoryCover from "../../../examples/courses/abstract-algebra-galois-theory/media/cover.webp";
+import numericalMethodsScientificComputingCover from "../../../examples/courses/numerical-methods-scientific-computing/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -98,6 +101,9 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "genetics-evolutionary-biology": geneticsEvolutionaryBiologyCover,
   "real-analysis-topology": realAnalysisTopologyCover,
   "special-general-relativity": specialGeneralRelativityCover,
+  "fluid-mechanics-aerodynamics": fluidMechanicsAerodynamicsCover,
+  "abstract-algebra-galois-theory": abstractAlgebraGaloisTheoryCover,
+  "numerical-methods-scientific-computing": numericalMethodsScientificComputingCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

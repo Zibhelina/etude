@@ -911,67 +911,23 @@ export function PhoneDrawerHost({
   };
 
   const homeOn = path === "/start";
-  const flashcardsOn = path === "/" || path === "/decks" || path === "/deck" || path === "/home" || path === "/course" || path === "/browse" || path === "/stats";
+  const flashcardsOn = path === "/" || path === "/decks" || path === "/deck" || path === "/home" || path === "/browse" || path === "/stats";
+  const coursesOn = path === "/courses" || path === "/course";
   const notebookOn = path === "/notes";
   const agendaOn = path === "/agenda" || path === "/calendar";
   const agentOn = path === "/ask" || path === "/agents";
+  const gamesOn = path === "/games" || path.startsWith("/games/");
   const marketOn = path === "/market";
 
   const navItems = [
-    {
-      id: "home",
-      label: t("shell.nav.home"),
-      active: homeOn,
-      badge: null,
-      dot: false,
-      icon: <PhoneHomeIcon active={false} className="size-[19px] shrink-0" />,
-      onClick: () => go("/start"),
-    },
-    {
-      id: "flashcards",
-      label: t("shell.nav.library"),
-      active: flashcardsOn,
-      badge: due ? (due > 999 ? "999+" : String(due)) : null,
-      dot: false,
-      icon: <PhoneFlashcardsIcon active={false} className="size-[19px] shrink-0" />,
-      onClick: () => go("/"),
-    },
-    {
-      id: "notebook",
-      label: t("notes.notebook"),
-      active: notebookOn,
-      badge: null,
-      dot: false,
-      icon: <PhoneNotebookIcon active={false} className="size-[19px] shrink-0" />,
-      onClick: openNotebook,
-    },
-    {
-      id: "agenda",
-      label: t("shell.nav.agenda"),
-      active: agendaOn,
-      badge: null,
-      dot: false,
-      icon: <PhoneAgendaIcon />,
-      onClick: () => go("/calendar"),
-    },
-    {
-      id: "agent",
-      label: t("shell.nav.agents"),
-      active: agentOn,
-      badge: null,
-      dot: false,
-      icon: <EtudexNavIcon fallback={PhoneCompanionIcon} />,
-      onClick: () => go("/ask"),
-    },
-    {
-      id: "market",
-      label: t("shell.nav.market"),
-      active: marketOn,
-      badge: null,
-      dot: false,
-      icon: <PhoneMarketIcon />,
-      onClick: () => go("/market"),
-    },
+    { id: "home", label: t("shell.nav.home"), active: homeOn, badge: null, dot: false, icon: <PhoneHomeIcon active={false} className="size-[19px] shrink-0" />, onClick: () => go("/start") },
+    { id: "flashcards", label: t("shell.nav.library"), active: flashcardsOn, badge: due ? (due > 999 ? "999+" : String(due)) : null, dot: false, icon: <PhoneFlashcardsIcon active={false} className="size-[19px] shrink-0" />, onClick: () => go("/") },
+    { id: "courses", label: t("shell.nav.courses"), active: coursesOn, badge: null, dot: false, icon: <HubTabIcon id="courses" className="size-[19px] shrink-0" />, onClick: () => go("/courses") },
+    { id: "notebook", label: t("notes.notebook"), active: notebookOn, badge: null, dot: false, icon: <PhoneNotebookIcon active={false} className="size-[19px] shrink-0" />, onClick: openNotebook },
+    { id: "agenda", label: t("shell.nav.agenda"), active: agendaOn, badge: null, dot: false, icon: <PhoneAgendaIcon />, onClick: () => go("/calendar") },
+    { id: "agent", label: t("shell.nav.agents"), active: agentOn, badge: null, dot: false, icon: <EtudexNavIcon fallback={PhoneCompanionIcon} />, onClick: () => go("/ask") },
+    { id: "games", label: t("shell.nav.games"), active: gamesOn, badge: null, dot: false, icon: <HubTabIcon id="games" className="size-[19px] shrink-0" />, onClick: () => go("/games") },
+    { id: "market", label: t("shell.nav.market"), active: marketOn, badge: null, dot: false, icon: <PhoneMarketIcon />, onClick: () => go("/market") },
   ];
   const primaryNavItems = navItems;
   const sync = drawerSyncState(acct, syncInfo);

@@ -46,7 +46,7 @@ export const HUB_ITEMS: HubItem[] = [
     subKey: "shell.more.coursesSub",
     to: "/courses",
     match: (p) => p === "/courses" || p === "/course",
-    keywords: "courses lessons curriculum videos interactive labs calculus chemistry",
+    keywords: "courses lessons curriculum videos interactive labs calculus chemistry mortgage finance real estate",
   },
   {
     id: "games",

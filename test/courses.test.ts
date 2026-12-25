@@ -609,23 +609,24 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
       const e = await Etude.open(join(tmp.dir, "etude.db"), { home: tmp.dir });
       const app = createApp(e);
 
-      // Bundled showcase registry lists both flagship courses
+      // Bundled showcase registry lists all flagship courses
       const bundled = listBundledCourses();
       assert.deepEqual(bundled.map((b) => b.id), [...BUNDLED_COURSE_IDS]);
       assert.ok(BUNDLED_COURSE_IDS.includes("calculus-1"));
       assert.ok(BUNDLED_COURSE_IDS.includes("high-school-chemistry"));
+      assert.ok(BUNDLED_COURSE_IDS.includes("bc-mortgage-services-2026"));
 
       // GET /api/courses keeps `courses` at top level and adds `bundled`
       const listRes = await app.request("/api/courses");
       assert.equal(listRes.status, 200);
       const listJson = (await listRes.json()) as any;
       assert.ok(Array.isArray(listJson.courses));
-      assert.equal(listJson.bundled.length, 2);
+      assert.equal(listJson.bundled.length, 3);
 
       // GET /api/courses/bundled does not collide with /api/courses/:id
       const bundledRes = await app.request("/api/courses/bundled");
       assert.equal(bundledRes.status, 200);
-      assert.equal(((await bundledRes.json()) as any).bundled.length, 2);
+      assert.equal(((await bundledRes.json()) as any).bundled.length, 3);
 
       // Validation errors on /api/courses/install-bundled
       const badReq = await app.request("/api/courses/install-bundled", {
@@ -676,7 +677,7 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
         { etude: e },
       );
       assert.equal(code, 0);
-      assert.equal(JSON.parse(out).length, 2);
+      assert.equal(JSON.parse(out).length, 3);
 
       e.close();
     } finally {

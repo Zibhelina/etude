@@ -24,10 +24,12 @@ import { DropdownMenu, DropdownMenuSeparator, DropdownMenuTrigger } from "@/comp
 import { courseProgressLabel } from "@/components/library-courses";
 import calculusCover from "../../../examples/courses/calculus-1/media/cover.webp";
 import chemistryCover from "../../../examples/courses/high-school-chemistry/media/cover.webp";
+import bcMortgageCover from "../../../examples/courses/bc-mortgage-services/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
   "high-school-chemistry": chemistryCover,
+  "bc-mortgage-services-2026": bcMortgageCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

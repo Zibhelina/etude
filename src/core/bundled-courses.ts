@@ -109,6 +109,41 @@ const REGISTRY: readonly BundledCourseEntry[] = [
       "ph-neutralization.webp": new URL("../../examples/courses/high-school-chemistry/media/ph-neutralization.webp", import.meta.url),
     },
   },
+  {
+    id: "bc-mortgage-services-2026",
+    fallback: {
+      id: "bc-mortgage-services-2026",
+      name: "BC Mortgage Services Mastery (2026)",
+      subtitle: "21-chapter independent exam-prep course for BC Mortgage Services licensing under the October 13, 2026 MSA.",
+      description:
+        "A comprehensive 21-chapter independent mastery course covering BC law, the October 13, 2026 Mortgage Services Act, FINTRAC AML compliance, BC land title & foreclosure, financial statements, Canadian mortgage mathematics & HP 10bII+, OSFI B-20 underwriting, commercial DSCR/LTV, refinancing/VTB analysis, real estate appraisal, and end-to-end mortgage brokering. Not affiliated with UBC Sauder or BCFSA.",
+      subject: "Finance & Real Estate Law",
+      level: "Professional · Licensing Prep",
+      icon: "⌂",
+      accent: "#7db0b3",
+      cover: "cover.webp",
+      tags: ["mortgage", "british-columbia", "finance", "real-estate", "msa-2026", "exam-prep"],
+      estimatedMinutes: 980,
+      unitCount: 6,
+      lessonCount: 21,
+      deckCount: 6,
+      version: "1.0.0",
+    },
+    manifestUrl: new URL("../../examples/courses/bc-mortgage-services/course.json", import.meta.url),
+    media: {
+      "cover.webp": new URL("../../examples/courses/bc-mortgage-services/media/cover.webp", import.meta.url),
+      "mod1-law.webp": new URL("../../examples/courses/bc-mortgage-services/media/mod1-law.webp", import.meta.url),
+      "mod2-property.webp": new URL("../../examples/courses/bc-mortgage-services/media/mod2-property.webp", import.meta.url),
+      "mod3-statements.webp": new URL("../../examples/courses/bc-mortgage-services/media/mod3-statements.webp", import.meta.url),
+      "mod4-finance.webp": new URL("../../examples/courses/bc-mortgage-services/media/mod4-finance.webp", import.meta.url),
+      "mod5-underwriting.webp": new URL("../../examples/courses/bc-mortgage-services/media/mod5-underwriting.webp", import.meta.url),
+      "mod6-appraisal.webp": new URL("../../examples/courses/bc-mortgage-services/media/mod6-appraisal.webp", import.meta.url),
+      "manim-semi-annual-rate.mp4": new URL("../../examples/courses/bc-mortgage-services/media/manim-semi-annual-rate.mp4", import.meta.url),
+      "manim-amortization-tipping.mp4": new URL("../../examples/courses/bc-mortgage-services/media/manim-amortization-tipping.mp4", import.meta.url),
+      "manim-ltv-dscr-constraint.mp4": new URL("../../examples/courses/bc-mortgage-services/media/manim-ltv-dscr-constraint.mp4", import.meta.url),
+      "manim-vtb-market-value.mp4": new URL("../../examples/courses/bc-mortgage-services/media/manim-vtb-market-value.mp4", import.meta.url),
+    },
+  },
 ];
 
 export const BUNDLED_COURSE_IDS: readonly string[] = REGISTRY.map((r) => r.id);

@@ -53,6 +53,9 @@ import classicalMechanicsCover from "../../../examples/courses/classical-mechani
 import macroeconomicsMonetaryPolicyCover from "../../../examples/courses/macroeconomics-monetary-policy/media/cover.webp";
 import astrophysicsCosmologyCover from "../../../examples/courses/astrophysics-cosmology/media/cover.webp";
 import informationTheoryCover from "../../../examples/courses/information-theory/media/cover.webp";
+import controlTheoryRoboticsCover from "../../../examples/courses/control-theory-robotics/media/cover.webp";
+import signalProcessingFourierCover from "../../../examples/courses/signal-processing-fourier/media/cover.webp";
+import biochemistryMetabolismCover from "../../../examples/courses/biochemistry-metabolism/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -86,6 +89,9 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "macroeconomics-monetary-policy": macroeconomicsMonetaryPolicyCover,
   "astrophysics-cosmology": astrophysicsCosmologyCover,
   "information-theory": informationTheoryCover,
+  "control-theory-robotics": controlTheoryRoboticsCover,
+  "signal-processing-fourier": signalProcessingFourierCover,
+  "biochemistry-metabolism": biochemistryMetabolismCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

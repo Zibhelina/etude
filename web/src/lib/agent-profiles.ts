@@ -121,7 +121,7 @@ export function useAgentProfiles(): ProfilesState {
     // Once per page load, once per window focus, and whenever the remote agent host connects/disconnects.
     loading ??= profilesApi.load().catch(() => {});
     if (focusSubscribers === 0) {
-      stopFocusWake = onWindowWake(refreshOnFocus, { cooldownMs: 1500 });
+      stopFocusWake = onWindowWake(refreshOnFocus, { cooldownMs: 1500, visibility: true });
       window.addEventListener(REMOTE_AGENT_EVENT, refreshOnRemoteAgent);
     }
     focusSubscribers++;

@@ -6,7 +6,9 @@ export const REMOTE_AGENT_URL_KEY = "etude.remoteAgent.url";
 export const REMOTE_AGENT_TOKEN_KEY = "etude.remoteAgent.token";
 export const REMOTE_AGENT_EVENT = "etude:remote-agent";
 
-const OFFLINE_COOLDOWN_MS = 15_000;
+const OFFLINE_COOLDOWN_MS = 4_000;
+const DEFAULT_PROBE_TIMEOUT_MS = 8_000;
+const RECONNECT_BACKOFF_MS = [3_000, 6_000, 12_000, 25_000, 45_000];
 
 export type RemoteAgentStatus = "off" | "checking" | "connected" | "offline";
 
@@ -15,6 +17,7 @@ export interface RemoteAgentState {
   token: string;
   status: RemoteAgentStatus;
   error?: string;
+  unauthorized?: boolean;
   agentsCount?: number;
   lastCheckedAt?: number;
 }
@@ -63,6 +66,11 @@ function initialState(): RemoteAgentState {
 
 let state: RemoteAgentState = initialState();
 let offlineUntil = 0;
+let appBackgrounded = false;
+let backgroundSeq = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectAttempt = 0;
+let inflightProbe: { key: string; promise: Promise<RemoteAgentProbeResult> } | null = null;
 
 function stateChanged(prev: RemoteAgentState, next: RemoteAgentState): boolean {
   return (
@@ -70,6 +78,7 @@ function stateChanged(prev: RemoteAgentState, next: RemoteAgentState): boolean {
     prev.token !== next.token ||
     prev.status !== next.status ||
     prev.error !== next.error ||
+    prev.unauthorized !== next.unauthorized ||
     prev.agentsCount !== next.agentsCount
   );
 }
@@ -79,6 +88,58 @@ function updateState(next: RemoteAgentState, forceEmit = false) {
   state = next;
   if ((forceEmit || stateChanged(prev, next)) && typeof window !== "undefined") {
     window.dispatchEvent(new Event(REMOTE_AGENT_EVENT));
+  }
+}
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer !== null) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+}
+
+export function isRemoteHostBackgrounded(): boolean {
+  if (appBackgrounded) return true;
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return true;
+  return false;
+}
+
+export function remoteHostBackgroundSeq(): number {
+  return backgroundSeq;
+}
+
+function scheduleReconnect(): void {
+  clearReconnectTimer();
+  if (!state.url || state.status !== "offline" || state.unauthorized) return;
+  if (isRemoteHostBackgrounded()) return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  const delay = RECONNECT_BACKOFF_MS[Math.min(reconnectAttempt, RECONNECT_BACKOFF_MS.length - 1)];
+  reconnectAttempt++;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (!state.url || state.status !== "offline" || state.unauthorized) return;
+    if (isRemoteHostBackgrounded()) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    void probeRemoteAgent(undefined, undefined, DEFAULT_PROBE_TIMEOUT_MS, { silent: true });
+  }, delay);
+  (reconnectTimer as { unref?: () => void }).unref?.();
+}
+
+export function handleRemoteHostAppState(active: boolean): void {
+  if (!active) {
+    if (!appBackgrounded) {
+      appBackgrounded = true;
+      backgroundSeq++;
+    }
+    clearReconnectTimer();
+    return;
+  }
+  appBackgrounded = false;
+  reconnectAttempt = 0;
+  clearReconnectTimer();
+  clearRemoteAgentCooldown();
+  if (state.url && !state.unauthorized && (state.status === "offline" || state.status === "checking")) {
+    void probeRemoteAgent();
   }
 }
 
@@ -105,6 +166,8 @@ export function clearRemoteAgentCooldown(): void {
 export function markRemoteAgentConnected(agentsCount?: number): void {
   if (!state.url) return;
   offlineUntil = 0;
+  reconnectAttempt = 0;
+  clearReconnectTimer();
   updateState({
     url: state.url,
     token: state.token,
@@ -120,7 +183,10 @@ export function noteRemoteAgentCount(agentsCount: number): void {
   updateState({ ...state, agentsCount, lastCheckedAt: Date.now() });
 }
 
-export function markRemoteAgentOffline(error?: string, opts: { cooldown?: boolean } = {}): void {
+export function markRemoteAgentOffline(
+  error?: string,
+  opts: { cooldown?: boolean; unauthorized?: boolean } = {},
+): void {
   if (!state.url) return;
   if (opts.cooldown !== false) offlineUntil = Date.now() + OFFLINE_COOLDOWN_MS;
   updateState({
@@ -128,9 +194,15 @@ export function markRemoteAgentOffline(error?: string, opts: { cooldown?: boolea
     token: state.token,
     status: "offline",
     error: error || "Couldn't reach remote agent host.",
+    unauthorized: opts.unauthorized ? true : undefined,
     agentsCount: state.agentsCount,
     lastCheckedAt: Date.now(),
   });
+  if (opts.unauthorized || opts.cooldown === false) {
+    clearReconnectTimer();
+  } else {
+    scheduleReconnect();
+  }
 }
 
 /** Saves a validated remote agent host URL and optional bearer token on this device only. */
@@ -150,6 +222,9 @@ export function saveRemoteAgent(
     } catch {}
   }
   offlineUntil = 0;
+  reconnectAttempt = 0;
+  clearReconnectTimer();
+  inflightProbe = null;
   const next: RemoteAgentState = {
     url,
     token,
@@ -170,6 +245,11 @@ export function clearRemoteAgent(): RemoteAgentState {
     } catch {}
   }
   offlineUntil = 0;
+  reconnectAttempt = 0;
+  appBackgrounded = false;
+  backgroundSeq = 0;
+  clearReconnectTimer();
+  inflightProbe = null;
   updateState({ url: null, token: "", status: "off" }, true);
   return state;
 }
@@ -177,8 +257,39 @@ export function clearRemoteAgent(): RemoteAgentState {
 /** Re-reads localStorage (used by tests). */
 export function reloadRemoteAgentFromStorage(): RemoteAgentState {
   offlineUntil = 0;
+  reconnectAttempt = 0;
+  appBackgrounded = false;
+  backgroundSeq = 0;
+  clearReconnectTimer();
+  inflightProbe = null;
   state = initialState();
   return state;
+}
+
+async function fetchProbeOnce(
+  targetUrl: string,
+  targetToken: string,
+  timeoutMs: number,
+): Promise<{ res: Response } | { timedOut: boolean }> {
+  const ctl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctl.abort();
+  }, timeoutMs);
+  try {
+    const res = await fetch(`${targetUrl}/api/agent/profiles`, {
+      method: "GET",
+      headers: targetToken ? { Authorization: `Bearer ${targetToken}` } : undefined,
+      credentials: "omit",
+      signal: ctl.signal,
+    });
+    return { res };
+  } catch {
+    return { timedOut };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
@@ -188,7 +299,8 @@ export function reloadRemoteAgentFromStorage(): RemoteAgentState {
 export async function probeRemoteAgent(
   url?: string,
   token?: string,
-  timeoutMs = 4500,
+  timeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
+  opts: { silent?: boolean } = {},
 ): Promise<RemoteAgentProbeResult> {
   const targetUrl = url !== undefined ? normalizeRemoteAgentUrl(url) : state.url;
   const targetToken = token !== undefined ? token.trim() : state.token;
@@ -196,34 +308,45 @@ export async function probeRemoteAgent(
     return { ok: false, status: "off", error: "Enter a valid http:// or https:// server URL." };
   }
 
-  const isSaved = state.url === targetUrl && state.token === targetToken;
-  if (isSaved) {
-    offlineUntil = 0;
-    if (state.status !== "checking") {
-      updateState({ ...state, status: "checking", error: undefined });
-    }
+  const isStillSaved = () => state.url === targetUrl && state.token === targetToken;
+  const probeKey = `${targetUrl}\0${targetToken}`;
+  if (isStillSaved() && inflightProbe && inflightProbe.key === probeKey) {
+    return inflightProbe.promise;
   }
 
-  const ctl = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    ctl.abort();
-  }, timeoutMs);
+  const run = async (): Promise<RemoteAgentProbeResult> => {
+    if (isStillSaved()) {
+      clearReconnectTimer();
+      // Keep any active offline cooldown intact until the probe actually succeeds so parallel
+      // UI/folder requests don't stampede a dead host; automatic background probes also stay
+      // silent so local fallback chats never flicker into "checking".
+      if (!opts.silent && state.status !== "checking") {
+        updateState({ ...state, status: "checking", error: undefined, unauthorized: undefined });
+      }
+    }
 
-  try {
-    const res = await fetch(`${targetUrl}/api/agent/profiles`, {
-      method: "GET",
-      headers: targetToken ? { Authorization: `Bearer ${targetToken}` } : undefined,
-      credentials: "omit",
-      signal: ctl.signal,
-    });
+    let attempt = await fetchProbeOnce(targetUrl, targetToken, timeoutMs);
+    // On mobile (iOS WKWebView / 5G+), the first request after foregrounding often hits a stale
+    // keep-alive socket and fails immediately; one fresh retry recovers without tripping offline.
+    if (!("res" in attempt) && !attempt.timedOut && timeoutMs >= 500 && !isRemoteHostBackgrounded()) {
+      await new Promise((r) => setTimeout(r, 150));
+      attempt = await fetchProbeOnce(targetUrl, targetToken, timeoutMs);
+    }
 
+    if (!("res" in attempt)) {
+      const error = attempt.timedOut
+        ? "Timed out reaching the remote host."
+        : "Couldn't reach the remote host. Check the address and network.";
+      if (isStillSaved()) markRemoteAgentOffline(error);
+      return { ok: false, status: "offline", error };
+    }
+
+    const { res } = attempt;
     if (res.status === 401) {
       const error = targetToken
         ? "Unauthorized — check your access token."
         : "This server requires an access token.";
-      if (isSaved) markRemoteAgentOffline(error);
+      if (isStillSaved()) markRemoteAgentOffline(error, { unauthorized: true });
       return { ok: false, status: "offline", error, unauthorized: true };
     }
 
@@ -239,32 +362,30 @@ export async function probeRemoteAgent(
       const error =
         (typeof data?.error === "string" && data.error.trim()) ||
         `Server returned HTTP ${res.status}.`;
-      if (isSaved) markRemoteAgentOffline(error);
+      if (isStillSaved()) markRemoteAgentOffline(error);
       return { ok: false, status: "offline", error };
     }
 
     if (!data || !Array.isArray(data.profiles)) {
       const error = "This server didn't return an Etude agent list.";
-      if (isSaved) markRemoteAgentOffline(error);
+      if (isStillSaved()) markRemoteAgentOffline(error);
       return { ok: false, status: "offline", error };
     }
 
     const agentsCount = data.profiles.length;
-    if (isSaved) markRemoteAgentConnected(agentsCount);
+    if (isStillSaved()) markRemoteAgentConnected(agentsCount);
     const profilesData =
       typeof (data as { default?: unknown }).default === "string"
         ? { default: (data as { default: string }).default, profiles: data.profiles }
         : undefined;
     return { ok: true, status: "connected", url: targetUrl, agentsCount, profilesData };
-  } catch {
-    const error = timedOut
-      ? "Timed out reaching the remote host."
-      : "Couldn't reach the remote host. Check the address and network.";
-    if (isSaved) markRemoteAgentOffline(error);
-    return { ok: false, status: "offline", error };
-  } finally {
-    clearTimeout(timer);
-  }
+  };
+
+  const promise = run().finally(() => {
+    if (inflightProbe?.promise === promise) inflightProbe = null;
+  });
+  if (isStillSaved()) inflightProbe = { key: probeKey, promise };
+  return promise;
 }
 
 /** Reactive hook for remote agent host configuration and live status. */
@@ -279,18 +400,33 @@ export function useRemoteAgent(): RemoteAgentState {
   return snap;
 }
 
-// Clear offline cooldown when the device comes back online or returns to the foreground.
+// Recover automatically when the device comes back online or returns to the foreground (web & Capacitor).
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {
+    reconnectAttempt = 0;
+    clearReconnectTimer();
     clearRemoteAgentCooldown();
-    if (state.url && state.status === "offline") void probeRemoteAgent();
+    if (state.url && !state.unauthorized && (state.status === "offline" || state.status === "checking")) {
+      void probeRemoteAgent();
+    }
   });
   window.addEventListener("focus", () => {
     clearRemoteAgentCooldown();
+    if (state.url && !state.unauthorized && state.status === "offline") {
+      reconnectAttempt = 0;
+      void probeRemoteAgent();
+    }
+  });
+  window.addEventListener("pageshow", () => {
+    handleRemoteHostAppState(true);
+  });
+  window.addEventListener("etude:app-state", (e) => {
+    const isActive = (e as CustomEvent<{ isActive?: boolean }>).detail?.isActive;
+    if (typeof isActive === "boolean") handleRemoteHostAppState(isActive);
   });
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") clearRemoteAgentCooldown();
+      handleRemoteHostAppState(document.visibilityState === "visible");
     });
   }
 }

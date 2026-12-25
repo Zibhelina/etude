@@ -148,11 +148,28 @@ export function createFocusWakeTracker(
     notify(false);
   };
 
+  const onAppState = (e: Event) => {
+    const isActive = (e as CustomEvent<{ isActive?: boolean }>).detail?.isActive;
+    if (isActive === false) {
+      blurredIntoIframe = false;
+      clearIframeWatch();
+      lastIframeBounceAt = 0;
+      wasHidden = true;
+    } else if (isActive === true) {
+      blurredIntoIframe = false;
+      clearIframeWatch();
+      lastIframeBounceAt = 0;
+      wasHidden = false;
+      notify(true);
+    }
+  };
+
   const attach = () => {
     if (attached || !win) return;
     attached = true;
     win.addEventListener("blur", onBlur);
     win.addEventListener("focus", onFocus);
+    win.addEventListener("etude:app-state", onAppState);
     doc?.addEventListener("visibilitychange", onVisibilityChange);
   };
 
@@ -161,6 +178,7 @@ export function createFocusWakeTracker(
     attached = false;
     win.removeEventListener("blur", onBlur);
     win.removeEventListener("focus", onFocus);
+    win.removeEventListener("etude:app-state", onAppState);
     doc?.removeEventListener("visibilitychange", onVisibilityChange);
     blurredIntoIframe = false;
     clearIframeWatch();

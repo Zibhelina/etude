@@ -23,7 +23,7 @@ import { PhoneAskStarters, takePhoneAskTool } from "./phone-ask-starters";
 import { PhoneAskAttach } from "@/components/phone-ask-attach";
 import { askOriginLines, clearAskOrigin, useAskOrigin } from "@/components/phone-ask-context";
 import { PhoneAskHistory } from "@/components/phone-ask-history";
-import { askBlock, PhoneAskBlocked, PhoneAskOriginChip, PhoneAskRetry, useOnline } from "@/components/phone-ask-states";
+import { askBlock, PhoneAskBlocked, PhoneAskOriginChip, PhoneAskRemoteBanner, PhoneAskRetry, useOnline } from "@/components/phone-ask-states";
 import { api } from "@/lib/api";
 import { launchAsks } from "@/lib/consent-launch";
 import { useScreenLines } from "@/lib/screen";
@@ -44,6 +44,7 @@ import { ReadAloudSheet, VoiceDictationSheet } from "./phone-ask/voice-sheets";
 import { PullNewChatCue } from "./phone-ask/pull-new-chat";
 import { PhoneMessageLog } from "./phone-ask/message-log";
 import { useRemoteHostRetry } from "./phone-ask/use-remote-host-retry";
+import { openRemoteHostSettings } from "./phone-ask/model";
 import { useAskLabels } from "./phone-ask/use-ask-labels";
 import { usePullNewChat } from "./phone-ask/use-pull-new-chat";
 import { useVoiceInput } from "./phone-ask/use-voice-input";
@@ -123,7 +124,6 @@ export function PhoneAskPage({
   const origin = useAskOrigin();
   useScreenLines("phone-ask-origin", useMemo(() => askOriginLines(origin), [origin]));
   const block = askBlock(readiness, useOnline());
-  const hideComposer = empty && (block === "off" || block === "unconfigured");
   const [historyOpen, setHistoryOpen] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -133,6 +133,8 @@ export function PhoneAskPage({
   }, [openConv]);
   const nativeApp = isNativeApp();
   const remote = useRemoteAgent();
+  const remoteUnavailable = !!remote.url && (remote.status === "offline" || remote.status === "checking");
+  const hideComposer = empty && !remoteUnavailable && (block === "off" || block === "unconfigured");
   const consent = useAiConsent();
   const confirmAiRef = useRef(consent.confirm);
   confirmAiRef.current = consent.confirm;
@@ -260,12 +262,18 @@ export function PhoneAskPage({
   const untouched = !draft || (!!origin?.title && (draft === `${origin.title}:` || draft === `Help me outline "${origin.title}"`));
 
   const showExpandBtn = expanded && canExpand && !fullscreen && voiceState === "idle" && !notConfigured && !unavailable;
+  const showRemoteBanner =
+    !empty &&
+    remoteUnavailable &&
+    (unavailable || block === "agent" || block === "error" || block === "unconfigured" || block === "off");
   const composerPlaceholder = unavailable
-    ? remote.url && remote.status === "offline"
-      ? "Remote host offline"
-      : !remote.url && serverless()
-        ? "Connect host to chat"
-        : "Desktop only"
+    ? remote.url && remote.status === "checking"
+      ? "Connecting to host…"
+      : remote.url && remote.status === "offline"
+        ? "Remote host offline"
+        : !remote.url && serverless()
+          ? "Connect host to chat"
+          : "Desktop only"
     : busy
       ? `Steer ${profileName}…`
       : empty
@@ -365,9 +373,9 @@ export function PhoneAskPage({
           {convLoading ? (
             <ChatLoading />
           ) : empty ? (
-            block && block !== "agent" && !(unavailable && remote.url) ? (
+            block && block !== "agent" && !(remoteUnavailable && (unavailable || block === "error" || block === "unconfigured" || block === "off")) ? (
               <PhoneAskBlocked kind={block} onSettings={openAiSettings} onRetry={readiness.retry} onConsent={reviewConsent} />
-            ) : unavailable || block === "agent" ? (
+            ) : unavailable || block === "agent" || (remoteUnavailable && (block === "error" || block === "unconfigured" || block === "off")) ? (
               <AskEmptyState
                 profile={profile}
                 profiles={profiles}
@@ -453,10 +461,19 @@ export function PhoneAskPage({
               ringRef={pullRingRef}
             />
           )}
-          {!empty && block && (
-            <PhoneAskBlocked kind={block} compact onSettings={openAiSettings} onRetry={readiness.retry} onConsent={reviewConsent} />
+          {showRemoteBanner ? (
+            <PhoneAskRemoteBanner
+              remote={remote}
+              retrying={retryingHost}
+              onRetry={retryRemoteHost}
+              onSettings={openRemoteHostSettings}
+            />
+          ) : (
+            !empty && block && (
+              <PhoneAskBlocked kind={block} compact onSettings={openAiSettings} onRetry={readiness.retry} onConsent={reviewConsent} />
+            )
           )}
-          {origin && !block && voiceState === "idle" && <PhoneAskOriginChip origin={origin} onClear={clearAskOrigin} />}
+          {origin && !block && !showRemoteBanner && voiceState === "idle" && <PhoneAskOriginChip origin={origin} onClear={clearAskOrigin} />}
 
           <div
             ref={composerRef}

@@ -8,6 +8,8 @@ import { PhoneFlashcardsIcon, PhoneNotebookIcon } from "@/components/phone-icons
 import type { AgentReadiness } from "@/lib/agent";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
+import type { RemoteAgentState } from "@/lib/remote-agent";
+import { cn } from "@/lib/utils";
 
 const onlineChanges = (fn: () => void) => {
   window.addEventListener("online", fn);
@@ -87,6 +89,55 @@ export function PhoneAskRetry({ onRetry }: { onRetry(): void }) {
         <RotateCw className="size-3.5" strokeWidth={2.2} aria-hidden="true" />
         {t("compose.retry")}
       </button>
+    </div>
+  );
+}
+
+export function PhoneAskRemoteBanner({
+  remote,
+  retrying,
+  onRetry,
+  onSettings,
+}: {
+  remote: RemoteAgentState;
+  retrying: boolean;
+  onRetry(): void;
+  onSettings(): void;
+}) {
+  const { t } = useI18n();
+  const checking = retrying || remote.status === "checking";
+  const unauthorized = !!remote.unauthorized && !checking;
+  const label = checking
+    ? "Connecting to host…"
+    : unauthorized
+      ? remote.error || "Unauthorized — check your access token."
+      : "Remote host offline";
+  return (
+    <div role="status" data-ask-blocked="remote-host" data-remote-status={remote.status} className="m-ask-banner">
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {unauthorized ? (
+        <button
+          type="button"
+          onClick={() => {
+            haptic("light");
+            onSettings();
+          }}
+        >
+          {t("agent.phone.state.openSettings")}
+        </button>
+      ) : (
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => {
+            haptic("light");
+            onRetry();
+          }}
+        >
+          <RotateCw className={cn("size-3.5", checking && "animate-spin")} strokeWidth={2.2} aria-hidden="true" />
+          {checking ? "Connecting…" : t("compose.retry")}
+        </button>
+      )}
     </div>
   );
 }

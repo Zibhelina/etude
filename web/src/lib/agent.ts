@@ -11,6 +11,7 @@ import { useCallback, useEffect, useState } from "react";
 
 export type { QuestionField, QuestionOption, QuestionPrompt, QuestionResponse, QuestionValue };
 import { onWindowWake } from "@/lib/focus-wake";
+import { REMOTE_AGENT_EVENT, remoteAgentNow } from "@/lib/remote-agent";
 import { apiToken, etudeFetch, isLocal } from "./transport";
 import { safeJsonParse } from "./http";
 import { translateApiError } from "./i18n";
@@ -283,6 +284,9 @@ export function useAgentReadiness(target: AgentTarget | null = {}) {
   useEffect(() => {
     if (query === null) return;
     let current: AbortController | undefined;
+    const initialRemote = remoteAgentNow();
+    let lastRemoteUrl = initialRemote.url;
+    let lastRemoteStatus = initialRemote.status;
     const check = () => {
       current?.abort();
       const ctl = (current = new AbortController());
@@ -293,13 +297,23 @@ export function useAgentReadiness(target: AgentTarget | null = {}) {
         .then((r) => save(["off", "unconfigured", "ready", "unavailable", "error"].includes(r?.status) ? r : { status: "error" }))
         .catch(() => save({ status: "error" }));
     };
+    const onRemote = () => {
+      const next = remoteAgentNow();
+      if (next.status === "checking") return;
+      if (next.url === lastRemoteUrl && next.status === lastRemoteStatus) return;
+      lastRemoteUrl = next.url;
+      lastRemoteStatus = next.status;
+      check();
+    };
     check();
-    // Revalidate silently on external window focus, but revoke the previous result immediately for policy changes.
-    const offWake = onWindowWake(check, { cooldownMs: 1500 });
+    // Revalidate silently on external window focus or iOS/mobile foreground wake, revoking immediately for policy changes.
+    const offWake = onWindowWake(check, { cooldownMs: 1500, visibility: true });
+    window.addEventListener(REMOTE_AGENT_EVENT, onRemote);
     for (const event of readinessEvents) window.addEventListener(event, retry);
     return () => {
       current?.abort();
       offWake();
+      window.removeEventListener(REMOTE_AGENT_EVENT, onRemote);
       for (const event of readinessEvents) window.removeEventListener(event, retry);
     };
   }, [query, revision, retry]);

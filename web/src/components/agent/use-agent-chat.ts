@@ -200,6 +200,10 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // When Sync pulls remote events, refresh the conversation list and quietly sync the open chat if idle.
   useEffect(() => {
     const onSync = () => {
+      const remoteState = remoteAgentNow();
+      // Keep the open remote chat intact while the remote host is offline/reconnecting instead of
+      // letting a local-worker fallback overwrite it with stale local data.
+      if (remoteState.url && remoteState.status !== "connected") return;
       void loadList();
       const cur = convRef.current;
       if (!cur || liveRef.current || sending.current) return;
@@ -207,6 +211,8 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
       void agentApi.get(id).then(
         (next) => {
           if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
+          const afterRemote = remoteAgentNow();
+          if (afterRemote.url && afterRemote.status !== "connected") return;
           const prev = convRef.current;
           const changed =
             !prev ||
@@ -220,10 +226,15 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
               return !n || m.id !== n.id || m.undone !== n.undone || m.created !== n.created;
             });
           if (changed) setConv(next);
+          if (next.running && !liveRef.current && !sending.current) {
+            setLocalRunningConv(next.id, true);
+            setResume({ conv: next.id, turn: next.running });
+          }
         },
         (err) => {
           if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
-          if (isMissing(err)) {
+          const remoteState = remoteAgentNow();
+          if (isMissing(err) && !(remoteState.url && remoteState.status !== "connected")) {
             setConv(null);
             setBgState({ convId: "", tasks: [] });
             kept.current.set(null);
@@ -239,30 +250,42 @@ export function useAgentChat({ onClose, onChanged, takeAsk = true, store = LAST_
   // When a remote agent host connects, disconnects or reconnects, refresh conversations, models and controls.
   useEffect(() => {
     const onRemote = () => {
-      if (remoteAgentNow().status === "checking") return;
+      const st = remoteAgentNow();
+      if (st.status === "checking") return;
+      // While the remote host is offline/reconnecting, keep the open remote chat intact instead of
+      // letting a local-worker 404 wipe it off the screen.
+      if (st.url && st.status === "offline") return;
       void loadList();
       refreshRemote();
       const cur = convRef.current;
       if (cur && !liveRef.current && !sending.current) {
         const id = cur.id;
-        void agentApi.get(id).then(
+        void agentApi.get(id, true).then(
           (next) => {
             if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current) return;
             setConv(next);
+            setBgState({ convId: next.id, tasks: next.tasks ?? [] });
+            setLocalRunningConv(next.id, !!next.running);
+            if (next.running) setResume({ conv: next.id, turn: next.running });
           },
           (err) => {
             if (!mounted.current || convRef.current?.id !== id || liveRef.current || sending.current || !isMissing(err)) return;
+            const latestRemote = remoteAgentNow();
+            if (latestRemote.url && latestRemote.status !== "connected") return;
             setConv(null);
             setBgState({ convId: "", tasks: [] });
             kept.current.set(null);
             setActivePhoneConvId(null);
           },
         );
+      } else if (!cur && !openingRef.current && !liveRef.current && !sending.current) {
+        const savedId = kept.current.get();
+        if (savedId) void openConv(savedId);
       }
     };
     window.addEventListener(REMOTE_AGENT_EVENT, onRemote);
     return () => window.removeEventListener(REMOTE_AGENT_EVENT, onRemote);
-  }, [loadList, refreshRemote]);
+  }, [loadList, refreshRemote, openConv]);
   useLayoutEffect(() => {
     if (active && stick.current) scrollToBottom();
   }, [active, conv?.id, conv?.messages, live, atts.length, scrollToBottom]);

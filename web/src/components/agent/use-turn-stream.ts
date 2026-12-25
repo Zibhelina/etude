@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { agentApi, type AgentEvent, type BackgroundTask, type Conversation, type Item, type Message, type QuestionResponse, type ToolItem } from "@/lib/agent";
 import { setLocalRunningConv } from "@/lib/phone-nav";
-import { isRemoteAgentConnected } from "@/lib/remote-agent";
+import { isRemoteAgentConnected, remoteAgentNow } from "@/lib/remote-agent";
 import { navigate } from "@/lib/router";
 import { autoSync } from "@/lib/sync";
 import { isLocal } from "@/lib/transport";
@@ -536,11 +536,30 @@ export function useTurnStream({ controls, convId, setConv, setConvs, liveRef, se
    */
   const savedAfterBreak = async (id: string, state: Live, signal: AbortSignal) => {
     for (let i = 0; i < 200 && mounted.current && !signal.aborted; i++) {
+      const beforeRemote = remoteAgentNow();
+      if (beforeRemote.url && beforeRemote.status !== "connected") {
+        if (i === 1) {
+          state.lost = true;
+          setLive((l) => (l && l.turnId === state.turnId ? { ...l, lost: true } : l));
+        }
+        await retryDelay(i < 30 ? 500 : 3000, signal);
+        continue;
+      }
       let gone = false;
       const c = await agentApi.get(id, true).catch((e) => {
         gone = isMissing(e);
         return null;
       });
+      const afterRemote = remoteAgentNow();
+      if (afterRemote.url && afterRemote.status !== "connected") {
+        // Don't mistake a local fallback snapshot for the remote turn finishing while the host is offline.
+        if (i === 1) {
+          state.lost = true;
+          setLive((l) => (l && l.turnId === state.turnId ? { ...l, lost: true } : l));
+        }
+        await retryDelay(i < 30 ? 500 : 3000, signal);
+        continue;
+      }
       if (c || gone || signal.aborted || !mounted.current) return c;
       if (i === 1) {
         state.lost = true;

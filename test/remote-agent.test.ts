@@ -8,6 +8,7 @@ import { createApp, isNativeAppOrigin } from "../src/server/app.ts";
 import {
   clearRemoteAgent,
   clearRemoteAgentCooldown,
+  handleRemoteHostAppState,
   isRemoteAgentCooldownActive,
   markRemoteAgentOffline,
   normalizeRemoteAgentUrl,
@@ -559,5 +560,137 @@ test(
         ui: "1",
       },
     ]);
+  }),
+);
+
+test(
+  "mobile resilience: /api/agent/readiness is metadata GET, transient socket glitch retries once, background kill & folder poll don't trip offline, foreground auto-recovers",
+  withFakeBrowserEnv(async () => {
+    const g = globalThis as Record<string, unknown>;
+    assert.equal(isAgentMetadataGet("GET", "/api/agent/readiness"), true);
+
+    g.__etudeTransport = async () =>
+      new Response(JSON.stringify({ source: "local", status: "unavailable" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    saveRemoteAgent("https://my-host.tailnet.ts.net:10006", "tok-mob", { connected: true, agentsCount: 2 });
+
+    // 1. Transient stale-socket error on metadata GET retries once and stays connected
+    let readinessCalls = 0;
+    g.fetch = async (url: string) => {
+      if (url.includes("/api/agent/readiness")) {
+        readinessCalls++;
+        if (readinessCalls === 1) throw new TypeError("Load failed");
+        return new Response(JSON.stringify({ status: "ready" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ profiles: [{ id: "agent-2" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+    const r = await (await etudeFetch("/api/agent/readiness?profile=agent-2")).json();
+    assert.equal(r.status, "ready");
+    assert.equal(readinessCalls, 2);
+    assert.equal(remoteAgentNow().status, "connected");
+
+    // 2. Backgrounded iOS socket abort does NOT mark remote host offline
+    handleRemoteHostAppState(false);
+    g.fetch = async () => {
+      throw new TypeError("Load failed");
+    };
+    await assert.rejects(() => etudeFetch("/api/agent/turns/t1/events"));
+    assert.equal(remoteAgentNow().status, "connected");
+    assert.equal(isRemoteAgentCooldownActive(), false);
+    handleRemoteHostAppState(true);
+
+    // 3. Secondary folder poll failure falls back to local without poisoning remote agent host offline
+    const folderRes = await (await etudeFetch("/api/folders/stamps")).json();
+    assert.equal(folderRes.source, "local");
+    assert.equal(remoteAgentNow().status, "connected");
+
+    // 4. Foreground resume automatically re-probes when offline (unless unauthorized)
+    markRemoteAgentOffline("Timed out reaching the remote host.", { cooldown: false });
+    assert.equal(remoteAgentNow().status, "offline");
+    let probeCalls = 0;
+    g.fetch = async (url: string) => {
+      if (url.endsWith("/api/agent/profiles")) {
+        probeCalls++;
+        return new Response(JSON.stringify({ default: "agent-2", profiles: [{ id: "agent-2", available: true }] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response("{}", { status: 200 });
+    };
+    handleRemoteHostAppState(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(probeCalls, 1);
+    assert.equal(remoteAgentNow().status, "connected");
+    assert.equal(remoteAgentNow().agentsCount, 1);
+
+    // 5. Unauthorized (401) is NOT auto-probed on foreground resume
+    markRemoteAgentOffline("Unauthorized — check your access token.", { cooldown: false, unauthorized: true });
+    assert.equal(remoteAgentNow().unauthorized, true);
+    handleRemoteHostAppState(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(probeCalls, 1);
+    assert.equal(remoteAgentNow().status, "offline");
+
+    // 6. Dual foreground wake (appStateChange + visibilitychange) does NOT mask a real subsequent failure
+    saveRemoteAgent("https://my-host.tailnet.ts.net:10006", "tok-mob", { connected: true });
+    handleRemoteHostAppState(false);
+    handleRemoteHostAppState(true);
+    let dualFailCalls = 0;
+    g.fetch = async () => {
+      dualFailCalls++;
+      // Second wake event fires while the request is already in flight
+      if (dualFailCalls === 1) handleRemoteHostAppState(true);
+      throw new TypeError("Load failed");
+    };
+    const dualFallback = await (await etudeFetch("/api/agent/readiness?profile=agent-2")).json();
+    assert.equal(dualFallback.source, "local");
+    assert.equal(remoteAgentNow().status, "offline");
+
+    // 7. Non-fallback remote folder / fs-note 401 sets unauthorized=true
+    saveRemoteAgent("https://my-host.tailnet.ts.net:10006", "tok-bad", { connected: true });
+    g.fetch = async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 });
+    const fsRes = await etudeFetch("/api/notes/fs%3Afolder1%2Fpage.md");
+    assert.equal(fsRes.status, 401);
+    assert.equal(remoteAgentNow().status, "offline");
+    assert.equal(remoteAgentNow().unauthorized, true);
+
+    // 8. probeRemoteAgent keeps active offline cooldown intact while probing until it succeeds
+    saveRemoteAgent("https://my-host.tailnet.ts.net:10006", "tok-mob", { connected: true });
+    markRemoteAgentOffline("down");
+    assert.equal(isRemoteAgentCooldownActive(), true);
+    let releaseProbe!: (r: Response) => void;
+    g.fetch = () => new Promise<Response>((resolve) => { releaseProbe = resolve; });
+    const pendingProbe = probeRemoteAgent(undefined, undefined, 2000, { silent: true });
+    assert.equal(isRemoteAgentCooldownActive(), true);
+    assert.equal(remoteAgentNow().status, "offline");
+    releaseProbe(new Response(JSON.stringify({ default: "agent-2", profiles: [{ id: "agent-2" }] }), { status: 200 }));
+    const resolvedProbe = await pendingProbe;
+    assert.equal(resolvedProbe.ok, true);
+    assert.equal(isRemoteAgentCooldownActive(), false);
+    assert.equal(remoteAgentNow().status, "connected");
+
+    // 9. Stale in-flight probe does NOT overwrite a newly saved remote host
+    let finishStale!: () => void;
+    g.fetch = () =>
+      new Promise<Response>((_resolve, reject) => {
+        finishStale = () => reject(new TypeError("Load failed"));
+      });
+    const staleProbe = probeRemoteAgent("https://my-host.tailnet.ts.net:10006", "tok-mob", 200);
+    saveRemoteAgent("https://new-host.tailnet.ts.net:10006", "tok-new", { connected: true, agentsCount: 4 });
+    finishStale();
+    await staleProbe;
+    assert.equal(remoteAgentNow().url, "https://new-host.tailnet.ts.net:10006");
+    assert.equal(remoteAgentNow().status, "connected");
+    assert.equal(remoteAgentNow().agentsCount, 4);
   }),
 );

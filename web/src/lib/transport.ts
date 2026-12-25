@@ -4,9 +4,11 @@
 // decks, study, notes, media and Sync stay 100% local in the worker.
 import {
   isRemoteAgentCooldownActive,
+  isRemoteHostBackgrounded,
   markRemoteAgentConnected,
   markRemoteAgentOffline,
   remoteAgentNow,
+  remoteHostBackgroundSeq,
 } from "./remote-agent.ts";
 
 type Transport = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -34,6 +36,7 @@ export const apiToken = () => TOKEN;
 
 const METADATA_GET_PATHS = new Set([
   "/api/agent/profiles",
+  "/api/agent/readiness",
   "/api/agent/conversations",
   "/api/agent/conversations/search",
   "/api/agent/models",
@@ -43,7 +46,30 @@ const METADATA_GET_PATHS = new Set([
   "/api/agent/tts/models",
 ]);
 
-const METADATA_TIMEOUT_MS = 4500;
+const METADATA_TIMEOUT_MS = 8000;
+const TRANSIENT_RETRY_DELAY_MS = 150;
+
+function wasInterruptedByBackground(bgSeq: number): boolean {
+  return isRemoteHostBackgrounded() || bgSeq !== remoteHostBackgroundSeq();
+}
+
+function waitDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason instanceof Error ? signal.reason : new DOMException("The operation was aborted.", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason instanceof Error ? signal.reason : new DOMException("The operation was aborted.", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 function parseOwnUrl(input: RequestInfo | URL): URL | null {
   try {
@@ -138,6 +164,7 @@ async function fetchRemoteWithTimeout(
   init: RequestInit | undefined,
   token: string,
   timeoutMs: number,
+  opts: { markOfflineOnNetworkError?: boolean } = {},
 ): Promise<Response> {
   const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
   if (callerSignal?.aborted) {
@@ -145,6 +172,7 @@ async function fetchRemoteWithTimeout(
       ? callerSignal.reason
       : new DOMException("The operation was aborted.", "AbortError");
   }
+  const bgSeq = remoteHostBackgroundSeq();
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   const onAbort = () => ctl.abort(callerSignal?.reason);
@@ -153,14 +181,16 @@ async function fetchRemoteWithTimeout(
     const { req } = buildRemoteRequestInit(input, init, token, ctl.signal);
     const res = await fetch(url, req);
     if (res.status === 401) {
-      markRemoteAgentOffline(authErrorMessage(!!token));
+      markRemoteAgentOffline(authErrorMessage(!!token), { unauthorized: true });
     } else {
       markRemoteAgentConnected();
     }
     return res;
   } catch (err) {
     if (callerSignal?.aborted) throw err;
-    markRemoteAgentOffline("Couldn't reach the remote host.");
+    if (opts.markOfflineOnNetworkError && !wasInterruptedByBackground(bgSeq)) {
+      markRemoteAgentOffline("Couldn't reach the remote host.");
+    }
     throw err;
   } finally {
     clearTimeout(timer);
@@ -186,7 +216,7 @@ async function fetchViaRemoteFolder(
           const callerSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
           const { req } = buildRemoteRequestInit(input, init, remote.token, callerSignal);
           const r = await fetch(targetUrl, req);
-          if (r.status === 401) markRemoteAgentOffline(authErrorMessage(!!remote.token));
+          if (r.status === 401) markRemoteAgentOffline(authErrorMessage(!!remote.token), { unauthorized: true });
           else markRemoteAgentConnected();
           return r;
         })();
@@ -310,49 +340,77 @@ async function fetchViaRemoteAgent(
         ? callerSignal.reason
         : new DOMException("The operation was aborted.", "AbortError");
     }
-    const ctl = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      ctl.abort();
-    }, METADATA_TIMEOUT_MS);
-    const onCallerAbort = () => ctl.abort(callerSignal?.reason);
-    callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+    const attemptFetch = async (): Promise<{ res: Response } | { timedOut: boolean; err: unknown; bgSeq: number }> => {
+      const bgSeq = remoteHostBackgroundSeq();
+      const ctl = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        ctl.abort();
+      }, METADATA_TIMEOUT_MS);
+      const onCallerAbort = () => ctl.abort(callerSignal?.reason);
+      callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+      try {
+        const res = await fetch(targetUrl, buildInit(ctl.signal));
+        return { res };
+      } catch (err) {
+        if (callerSignal?.aborted) throw err;
+        return { timedOut, err, bgSeq };
+      } finally {
+        clearTimeout(timer);
+        callerSignal?.removeEventListener("abort", onCallerAbort);
+      }
+    };
 
-    try {
-      const res = await fetch(targetUrl, buildInit(ctl.signal));
-      if (res.status === 401) {
-        markRemoteAgentOffline(authErrorMessage(!!remote.token));
+    let attempt = await attemptFetch();
+    // Retry once on transient network/socket errors (e.g. stale iOS WKWebView HTTP/2 connection after backgrounding).
+    if (!("res" in attempt) && !attempt.timedOut && !isRemoteHostBackgrounded()) {
+      await waitDelay(TRANSIENT_RETRY_DELAY_MS, callerSignal);
+      attempt = await attemptFetch();
+    }
+
+    if ("res" in attempt) {
+      if (attempt.res.status === 401) {
+        markRemoteAgentOffline(authErrorMessage(!!remote.token), { unauthorized: true });
         return localTransport(input, init);
       }
       markRemoteAgentConnected();
-      return res;
-    } catch (err) {
-      if (callerSignal?.aborted) throw err;
-      markRemoteAgentOffline(timedOut ? "Timed out reaching the remote host." : "Couldn't reach the remote host.");
-      return localTransport(input, init);
-    } finally {
-      clearTimeout(timer);
-      callerSignal?.removeEventListener("abort", onCallerAbort);
+      return attempt.res;
     }
+
+    if (wasInterruptedByBackground(attempt.bgSeq)) {
+      throw attempt.err;
+    }
+    markRemoteAgentOffline(attempt.timedOut ? "Timed out reaching the remote host." : "Couldn't reach the remote host.");
+    return localTransport(input, init);
   }
 
+  let attemptBgSeq = remoteHostBackgroundSeq();
+  const retryableGet =
+    method === "GET" &&
+    (parsed.pathname === "/api/agent/controls" ||
+      /^\/api\/agent\/conversations\/[^/]+\/attachments\/[^/]+$/.test(parsed.pathname));
   try {
-    const res = await fetch(targetUrl, buildInit(callerSignal));
+    let res: Response;
+    try {
+      res = await fetch(targetUrl, buildInit(callerSignal));
+    } catch (firstErr) {
+      if (callerSignal?.aborted || !retryableGet || isRemoteHostBackgrounded()) throw firstErr;
+      await waitDelay(TRANSIENT_RETRY_DELAY_MS, callerSignal);
+      attemptBgSeq = remoteHostBackgroundSeq();
+      res = await fetch(targetUrl, buildInit(callerSignal));
+    }
     if (res.status === 401) {
-      markRemoteAgentOffline(authErrorMessage(!!remote.token));
+      markRemoteAgentOffline(authErrorMessage(!!remote.token), { unauthorized: true });
     } else {
       markRemoteAgentConnected();
     }
     return res;
   } catch (err) {
     if (callerSignal?.aborted) throw err;
+    if (wasInterruptedByBackground(attemptBgSeq)) throw err;
     markRemoteAgentOffline("Couldn't reach the remote host.");
-    if (
-      method === "GET" &&
-      (parsed.pathname === "/api/agent/controls" ||
-        /^\/api\/agent\/conversations\/[^/]+\/attachments\/[^/]+$/.test(parsed.pathname))
-    ) {
+    if (retryableGet) {
       return localTransport(input, init);
     }
     throw new Error("Couldn't reach the remote agent host. Check your connection or retry in Settings.");

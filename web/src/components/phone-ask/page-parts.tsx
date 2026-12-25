@@ -97,12 +97,25 @@ export function AskEmptyState({ profile, profiles, pickProfile, remote, retrying
         {profileName}
       </h1>
       <p className="mt-2 max-w-[18rem] text-[15px] leading-relaxed text-muted-foreground">
-        {remote.url && remote.status === "offline"
-          ? remote.error || "Remote host offline."
-          : profile.note || "Runs on the computer where it's set up."}
+        {remote.url && (remote.status === "checking" || retryingHost)
+          ? "Connecting to host…"
+          : remote.url && remote.status === "offline"
+            ? remote.error || "Remote host offline."
+            : profile.note || "Runs on the computer where it's set up."}
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-        {remote.url && (remote.status === "offline" || remote.status === "checking") ? (
+        {remote.url && remote.status === "offline" && remote.unauthorized && !retryingHost ? (
+          <button
+            type="button"
+            onClick={() => {
+              haptic("light");
+              openRemoteHostSettings();
+            }}
+            className="inline-flex h-10 items-center gap-1.5 rounded-[var(--et-r-control)] border border-primary/35 bg-primary/14 px-5 text-[14.5px] font-semibold text-primary active:scale-95"
+          >
+            {t("agent.phone.state.openSettings")}
+          </button>
+        ) : remote.url && (remote.status === "offline" || remote.status === "checking") ? (
           <button
             type="button"
             disabled={retryingHost || remote.status === "checking"}
@@ -110,7 +123,7 @@ export function AskEmptyState({ profile, profiles, pickProfile, remote, retrying
             className="inline-flex h-10 items-center gap-1.5 rounded-[var(--et-r-control)] border border-border bg-foreground/[0.06] px-5 text-[14.5px] font-semibold text-foreground active:scale-95 disabled:opacity-60"
           >
             <RotateCw className={cn("size-4", (retryingHost || remote.status === "checking") && "animate-spin")} />
-            Retry host
+            {retryingHost || remote.status === "checking" ? "Connecting…" : "Retry host"}
           </button>
         ) : !remote.url && serverless() ? (
           <button

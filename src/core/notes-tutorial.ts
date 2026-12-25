@@ -61,6 +61,17 @@ const FILES: Record<string, URL> = {
 async function readBundled(url: URL): Promise<Uint8Array> {
   if (url.protocol === "file:") return readFileSync(fileURLToPath(url));
   const r = await fetch(url);
+  if (
+    r.status === 0 &&
+    r.type !== "opaque" &&
+    r.type !== "opaqueredirect" &&
+    r.type !== "error" &&
+    url.protocol !== "http:" &&
+    url.protocol !== "https:"
+  ) {
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.byteLength > 0) return bytes;
+  }
   if (!r.ok) throw new EtudeError(`couldn't load the Notes tutorial (${r.status})`, 502);
   return new Uint8Array(await r.arrayBuffer());
 }

@@ -20,7 +20,7 @@ import {
   type CoursePackage,
   type CourseV2Manifest,
 } from "../src/core/courses.ts";
-import { BUNDLED_COURSE_IDS, installBundledCourse, listBundledCourses, loadBundledCourse } from "../src/core/bundled-courses.ts";
+import { BUNDLED_COURSE_IDS, installBundledCourse, listBundledCourses, loadBundledCourse, readBundledOptional } from "../src/core/bundled-courses.ts";
 import { agentRefusal, mcpRefusal } from "../src/core/agent-guard.ts";
 import { routeOf } from "../src/browser/native-shell.ts";
 import { parseInvocation } from "../src/cli/run.ts";
@@ -985,5 +985,63 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
     } finally {
       tmp.cleanup();
     }
+  });
+
+  it("reads status-0 non-HTTP bundle responses (iOS Capacitor WKURLSchemeHandler media) while rejecting empty, opaque, or HTTP status-0", async () => {
+    const mp4 = new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]);
+    const capUrl = new URL("capacitor://localhost/assets/algo-mergesort-quicksort.mp4");
+    for (const type of ["basic", "default"] as const) {
+      const loaded = await readBundledOptional(capUrl, async () => ({
+        ok: false,
+        status: 0,
+        type,
+        arrayBuffer: async () => mp4.buffer.slice(0),
+      }));
+      assert.deepEqual(loaded, mp4);
+    }
+
+    // Empty status-0 body must still fail.
+    await assert.rejects(
+      () => readBundledOptional(capUrl, async () => ({
+        ok: false,
+        status: 0,
+        type: "default",
+        arrayBuffer: async () => new ArrayBuffer(0),
+      })),
+      /couldn't load bundled course asset \(0\)/,
+    );
+
+    // Opaque status-0 response must still fail.
+    await assert.rejects(
+      () => readBundledOptional(capUrl, async () => ({
+        ok: false,
+        status: 0,
+        type: "opaque",
+        arrayBuffer: async () => mp4.buffer.slice(0),
+      })),
+      /couldn't load bundled course asset \(0\)/,
+    );
+
+    // HTTP/HTTPS status-0 response must still fail.
+    await assert.rejects(
+      () => readBundledOptional(new URL("https://etude.study/app/assets/video.mp4"), async () => ({
+        ok: false,
+        status: 0,
+        type: "default",
+        arrayBuffer: async () => mp4.buffer.slice(0),
+      })),
+      /couldn't load bundled course asset \(0\)/,
+    );
+
+    // 404 returns null for optional assets.
+    assert.equal(
+      await readBundledOptional(capUrl, async () => ({
+        ok: false,
+        status: 404,
+        type: "default",
+        arrayBuffer: async () => new ArrayBuffer(0),
+      })),
+      null,
+    );
   });
 });

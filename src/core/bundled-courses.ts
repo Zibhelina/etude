@@ -60,15 +60,31 @@ const REGISTRY: readonly BundledCourseEntry[] = [
 
 export const BUNDLED_COURSE_IDS: readonly string[] = REGISTRY.map((r) => r.id);
 
-async function readBundledOptional(url: URL): Promise<Uint8Array | null> {
+type BundledFetch = (input: URL) => Promise<Pick<Response, "ok" | "status" | "type" | "arrayBuffer">>;
+
+export async function readBundledOptional(url: URL, fetchImpl: BundledFetch = fetch): Promise<Uint8Array | null> {
   if (url.protocol === "file:") {
     const filePath = fileURLToPath(url);
     if (!existsSync(filePath)) return null;
     const buf = readFileSync(filePath);
     return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
   }
-  const r = await fetch(url);
+  const r = await fetchImpl(url);
   if (r.status === 404) return null;
+  // iOS Capacitor's WKURLSchemeHandler returns a plain URLResponse (not HTTPURLResponse) for media
+  // extensions (.mp4, .mp3, .wav, ...), which WebKit exposes to fetch() as status 0 (ok === false)
+  // even when the local bundle file loaded with its full body.
+  if (
+    r.status === 0 &&
+    r.type !== "opaque" &&
+    r.type !== "opaqueredirect" &&
+    r.type !== "error" &&
+    url.protocol !== "http:" &&
+    url.protocol !== "https:"
+  ) {
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    if (bytes.byteLength > 0) return bytes;
+  }
   if (!r.ok) throw new EtudeError(`couldn't load bundled course asset (${r.status})`, 502);
   return new Uint8Array(await r.arrayBuffer());
 }

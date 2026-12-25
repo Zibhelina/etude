@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { sinucaAudio } from "./audio";
-import { createSinucaFx, spawnImpactSparks, spawnPocketBurst, stepSinucaFx } from "./fx";
+import { createSinucaFx, spawnChalkPuff, spawnImpactSparks, spawnPocketBurst, stepSinucaFx } from "./fx";
 import { clampCuePlacement, computeAimPreview, isTableMoving, stepPhysics } from "./physics";
 import { computeTableLayout, renderSinucaFrame, screenToTable } from "./renderer";
 import { getLegalTargetIds } from "./rules";
@@ -124,6 +124,10 @@ export function SinucaCanvas({
       const state = matchRef.current;
       const { felt: curFelt, aimGuide: curAimGuide, onShotComplete: finishShot } = propsRef.current;
 
+      if (strikeFlashRef.current > 0.92) {
+        const cue = state.balls.find((b) => b.id === 0 && !b.potted);
+        if (cue) spawnChalkPuff(fxRef.current, cue.x, cue.y, aimAngleRef.current);
+      }
       if (strikeFlashRef.current > 0) {
         strikeFlashRef.current = Math.max(0, strikeFlashRef.current - dt * 6);
       }

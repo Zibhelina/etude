@@ -55,6 +55,23 @@ export function spawnPocketBurst(fx: SinucaFxState, x: number, y: number, color:
   });
 }
 
+export function spawnChalkPuff(fx: SinucaFxState, x: number, y: number, angle: number): void {
+  for (let i = 0; i < 9; i++) {
+    const spread = angle + Math.PI + (Math.random() - 0.5) * 1.1;
+    const spd = 25 + Math.random() * 65;
+    fx.particles.push({
+      x: x - Math.cos(angle) * 14,
+      y: y - Math.sin(angle) * 14,
+      vx: Math.cos(spread) * spd,
+      vy: Math.sin(spread) * spd,
+      life: 0,
+      maxLife: 0.35 + Math.random() * 0.2,
+      size: 1.8 + Math.random() * 2.2,
+      color: i % 2 === 0 ? "#8dc4e6" : "#dceef7",
+    });
+  }
+}
+
 export function spawnImpactSparks(fx: SinucaFxState, x: number, y: number, intensity: number): void {
   if (intensity < 0.32) return;
   const count = Math.min(10, Math.floor(intensity * 10));

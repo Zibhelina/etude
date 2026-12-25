@@ -95,62 +95,99 @@ function renderRink(ctx: CanvasRenderingContext2D, state: HockeyState, l: RinkLa
     ctx.scale(l.scale, l.scale);
   }
 
-  // Crisp matte studio ice surface.
+  // Frosted backlit acrylic ice deck with overhead arena lighting & realistic subtle ice micro-scuffs.
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(0, 0, RINK_W, RINK_H, 28);
-  const ice = ctx.createRadialGradient(RINK_W * 0.5, RINK_H * 0.5, 40, RINK_W * 0.5, RINK_H * 0.5, RINK_W * 0.65);
-  ice.addColorStop(0, "#1d2226");
-  ice.addColorStop(1, "#131619");
+  const ice = ctx.createRadialGradient(RINK_W * 0.5, RINK_H * 0.48, 30, RINK_W * 0.5, RINK_H * 0.5, RINK_W * 0.68);
+  ice.addColorStop(0, "#242b31");
+  ice.addColorStop(0.55, "#191e23");
+  ice.addColorStop(1, "#101316");
   ctx.fillStyle = ice;
   ctx.fill();
   ctx.clip();
 
-  // Subtle rink markings (mineral teal + warm coral accents).
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+  // Twin overhead arena spotlights on ice
+  for (const lx of [RINK_W * 0.28, RINK_W * 0.72]) {
+    const spot = ctx.createRadialGradient(lx, RINK_H * 0.5, 10, lx, RINK_H * 0.5, 290);
+    spot.addColorStop(0, "rgba(215, 236, 248, 0.08)");
+    spot.addColorStop(1, "rgba(215, 236, 248, 0)");
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, RINK_W, RINK_H);
+  }
+
+  // Subtle machined air-table perforation dot grid
+  ctx.fillStyle = "rgba(255, 255, 255, 0.032)";
+  for (let gx = 48; gx < RINK_W; gx += 44) {
+    for (let gy = 40; gy < RINK_H; gy += 44) {
+      ctx.fillRect(gx, gy, 1.5, 1.5);
+    }
+  }
+
+  // Crisp rink markings (center line, blue zones, faceoff circles, creases)
+  ctx.strokeStyle = "rgba(125, 176, 179, 0.14)";
+  ctx.lineWidth = 2;
+  for (const bx of [RINK_W * 0.30, RINK_W * 0.70]) {
+    ctx.beginPath();
+    ctx.moveTo(bx, 0);
+    ctx.lineTo(bx, RINK_H);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.13)";
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.moveTo(RINK_W * 0.5, 0);
   ctx.lineTo(RINK_W * 0.5, RINK_H);
   ctx.stroke();
 
-  // Center faceoff circle.
+  // Center faceoff circle + inner dashed ring
   ctx.beginPath();
-  ctx.arc(RINK_W * 0.5, RINK_H * 0.5, 84, 0, Math.PI * 2);
+  ctx.arc(RINK_W * 0.5, RINK_H * 0.5, 86, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.beginPath();
   ctx.arc(RINK_W * 0.5, RINK_H * 0.5, 8, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
   ctx.fill();
 
-  // Goal creases.
-  ctx.strokeStyle = "rgba(125, 176, 179, 0.35)";
+  // Goal creases with soft inner glow
+  ctx.fillStyle = "rgba(125, 176, 179, 0.06)";
+  ctx.strokeStyle = "rgba(125, 176, 179, 0.42)";
   ctx.beginPath();
   ctx.arc(0, RINK_H * 0.5, GOAL_HALF_H, -Math.PI * 0.5, Math.PI * 0.5);
+  ctx.fill();
   ctx.stroke();
 
-  ctx.strokeStyle = "rgba(239, 107, 92, 0.35)";
+  ctx.fillStyle = "rgba(239, 107, 92, 0.06)";
+  ctx.strokeStyle = "rgba(239, 107, 92, 0.42)";
   ctx.beginPath();
   ctx.arc(RINK_W, RINK_H * 0.5, GOAL_HALF_H, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.fill();
   ctx.stroke();
 
   // Goal flash overlay.
   if (goalFlash > 0.02 && state.lastScorer !== null) {
     ctx.fillStyle =
       state.lastScorer === 1
-        ? `rgba(125, 176, 179, ${goalFlash * 0.16})`
-        : `rgba(239, 107, 92, ${goalFlash * 0.16})`;
+        ? `rgba(125, 176, 179, ${goalFlash * 0.18})`
+        : `rgba(239, 107, 92, ${goalFlash * 0.18})`;
     ctx.fillRect(0, 0, RINK_W, RINK_H);
   }
   ctx.restore();
 
-  // Outer rink frame border.
+  // Machined brushed-aluminum outer rail frame
+  ctx.save();
   ctx.beginPath();
   ctx.roundRect(0, 0, RINK_W, RINK_H, 28);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
-  ctx.lineWidth = 4;
+  const railGrad = ctx.createLinearGradient(0, 0, 0, RINK_H);
+  railGrad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
+  railGrad.addColorStop(0.5, "rgba(180, 190, 200, 0.14)");
+  railGrad.addColorStop(1, "rgba(255, 255, 255, 0.22)");
+  ctx.strokeStyle = railGrad;
+  ctx.lineWidth = 6;
   ctx.stroke();
+  ctx.restore();
 
   // Symmetric recessed goal slots on left & right ends.
   ctx.fillStyle = "#08090b";
@@ -230,29 +267,42 @@ function renderRink(ctx: CanvasRenderingContext2D, state: HockeyState, l: RinkLa
     for (const ep of state.extraPucks) drawPuck(ep, true);
   }
 
-  // Player 1 & Player 2 Mallets (scaled dynamically if Giant Mallet power-up is active!).
+  // Player 1 & Player 2 Mallets (3D machined acrylic with glossy bevel highlights).
   const drawMallet = (x: number, y: number, r: number, color: string, ring: string) => {
     ctx.save();
     ctx.beginPath();
-    ctx.arc(x + 2, y + 5, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+    ctx.arc(x + 3, y + 7, r * 1.03, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
     ctx.fill();
 
+    const bodyGrad = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    bodyGrad.addColorStop(0, ring);
+    bodyGrad.addColorStop(0.55, color);
+    bodyGrad.addColorStop(1, "#181a1d");
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = color;
+    ctx.fillStyle = bodyGrad;
     ctx.fill();
     ctx.strokeStyle = ring;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    // Inner recessed grip knob.
+    // Machined recessed inner lip + raised center handle knob
     ctx.beginPath();
-    ctx.arc(x, y, r * 0.46, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
+    ctx.arc(x, y, r * 0.62, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-    ctx.lineWidth = 1.5;
+
+    const knobGrad = ctx.createRadialGradient(x - r * 0.14, y - r * 0.14, 1, x, y, r * 0.42);
+    knobGrad.addColorStop(0, "#ffffff");
+    knobGrad.addColorStop(0.25, ring);
+    knobGrad.addColorStop(1, color);
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.42, 0, Math.PI * 2);
+    ctx.fillStyle = knobGrad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 1.4;
     ctx.stroke();
     ctx.restore();
   };

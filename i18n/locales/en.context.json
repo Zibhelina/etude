@@ -13144,740 +13144,668 @@
     "maxChars": 30
   },
   "games.charades.badge": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Teams",
+    "kind": "label"
   },
   "games.charades.go": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Start round",
+    "kind": "button"
   },
   "games.charades.gotIt": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Got it!",
+    "kind": "button"
   },
   "games.charades.nextTeam": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Up next: {team}",
+    "kind": "label",
+    "vars": {
+      "team": "Active team label (e.g. Team 1)"
+    }
   },
   "games.charades.pass": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pass",
+    "kind": "button"
   },
   "games.charades.playersTag": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 2+ teams",
+    "kind": "button"
   },
   "games.charades.readyHint": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Hand the iPad to the actor. You have {seconds} seconds.",
+    "kind": "label",
+    "vars": {
+      "seconds": "Number of seconds in a round"
+    }
   },
   "games.charades.roundScore": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {team} scored +{n}",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted numeric count or score",
+      "team": "Active team label (e.g. Team 1)"
+    }
   },
   "games.charades.setupHint": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pick a deck and card language, then race the clock. Tap Got it on the right or Pass on the left.",
+    "kind": "label"
   },
   "games.charades.startMatch": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Start game",
+    "kind": "button"
   },
   "games.charades.subtitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Act it out or describe without saying the word. Includes Christmas and Games & Anime decks.",
+    "kind": "label"
   },
   "games.charades.teamN": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Team {n}",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted numeric count or score"
+    }
   },
   "games.charades.teamsLabel": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Teams",
+    "kind": "label"
   },
   "games.charades.timerLabel": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Round timer",
+    "kind": "label"
   },
   "games.charades.title": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Charades",
+    "kind": "label"
   },
   "games.family.heading": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Family & Holiday Table",
+    "kind": "label"
   },
   "games.family.subtitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pass the iPad around the living room or play face-to-face on one screen.",
+    "kind": "label"
   },
   "games.hockey.arcadeOn": {
-    "description": "Games UI string for games.hockey.arcadeOn.",
+    "description": "Games UI text: Arcade",
     "kind": "label"
   },
   "games.hockey.badge": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Multi-touch",
+    "kind": "label"
   },
   "games.hockey.classicOff": {
-    "description": "Games UI string for games.hockey.classicOff.",
+    "description": "Games UI text: Classic",
     "kind": "label"
   },
   "games.hockey.firstTo": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: First to {n}",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted numeric count or score"
+    }
   },
   "games.hockey.goalsToWin": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Goals to win",
+    "kind": "button"
   },
   "games.hockey.hint2P": {
-    "description": "Games UI string for games.hockey.hint2P.",
+    "description": "Games UI text: Drag your mallet on each half to play — power-ups spawn in the middle",
     "kind": "label"
   },
   "games.hockey.hintBot": {
-    "description": "Games UI string for games.hockey.hintBot.",
+    "description": "Games UI text: Drag the left mallet to hit the puck — watch for Arcade power-ups",
     "kind": "label"
   },
   "games.hockey.playersTag": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 1–2 players",
+    "kind": "button"
   },
   "games.hockey.powerUps": {
-    "description": "Games UI string for games.hockey.powerUps.",
+    "description": "Games UI text: Arcade power-ups",
     "kind": "label"
   },
   "games.hockey.reset": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Restart match",
+    "kind": "button"
   },
   "games.hockey.subtitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Fast face-to-face multi-touch table duel with arcade power-ups (Multi-Puck, Giant Mallet, Turbo) or classic play.",
+    "kind": "label"
   },
   "games.hockey.title": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Air Hockey",
+    "kind": "label"
   },
   "games.hub.subtitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Touch-first tabletop and party games built for iPad, web, and desktop.",
+    "kind": "label"
   },
   "games.impostor.badge": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Party",
+    "kind": "label"
   },
   "games.impostor.categoryHint": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Category: {cat}",
+    "kind": "label",
+    "vars": {
+      "cat": "Selected word pack category name"
+    }
   },
   "games.impostor.dealCards": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Deal secret cards",
+    "kind": "button"
   },
   "games.impostor.discussHint": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Category: {cat}. Go around giving one clue each, then vote below.",
+    "kind": "label",
+    "vars": {
+      "cat": "Selected word pack category name"
+    }
   },
   "games.impostor.groupWins": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Impostor caught!",
+    "kind": "label"
   },
   "games.impostor.holdToPeek": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Press and hold to peek",
+    "kind": "label"
   },
   "games.impostor.impostorWins": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: The Impostor escaped!",
+    "kind": "label"
   },
   "games.impostor.impostorsLabel": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Impostors",
+    "kind": "label"
   },
   "games.impostor.namesOptional": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Player names (optional)",
+    "kind": "label"
   },
   "games.impostor.nextRound": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Next round",
+    "kind": "button"
   },
   "games.impostor.passInstruction": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Make sure nobody else is looking, then press and hold below.",
+    "kind": "button"
   },
   "games.impostor.passToNext": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Hide and pass to {name}",
+    "kind": "button",
+    "vars": {
+      "name": "Player name for pass-and-play prompt"
+    }
   },
   "games.impostor.playersLabel": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Players",
+    "kind": "button"
   },
   "games.impostor.playersTag": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 3–10 players",
+    "kind": "button"
   },
   "games.impostor.revealSummary": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Impostor: {impostors} · Secret word: {word}",
+    "kind": "label",
+    "vars": {
+      "impostors": "Comma-separated names of the Impostor players",
+      "word": "Secret word revealed at round end"
+    }
   },
   "games.impostor.setupHint": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: One device, zero typing. Everyone holds the card to peek at their secret role, then gives one clue out loud.",
+    "kind": "label"
   },
   "games.impostor.startDiscussion": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Everyone saw — start round",
+    "kind": "label"
   },
   "games.impostor.startsFirst": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {name} gives the first clue",
+    "kind": "label",
+    "vars": {
+      "name": "Player name for pass-and-play prompt"
+    }
   },
   "games.impostor.subtitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pass the iPad around: everyone sees the secret Christmas, Games & Anime, or everyday word except the Impostor.",
+    "kind": "label"
   },
   "games.impostor.title": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Impostor",
+    "kind": "label"
   },
   "games.impostor.voteTitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Who is the Impostor?",
+    "kind": "label"
   },
   "games.impostor.youAreImpostor": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: You are the Impostor",
+    "kind": "label"
   },
   "games.party.category": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Category",
+    "kind": "label"
   },
   "games.party.changeSettings": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Change setup",
+    "kind": "label"
   },
   "games.party.newRound": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Reset game",
+    "kind": "label"
   },
   "games.party.pause": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pause",
+    "kind": "label"
   },
   "games.party.play": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Play",
+    "kind": "button"
   },
   "games.party.resume": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Resume",
+    "kind": "label"
   },
   "games.party.wordLang": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Card language",
+    "kind": "label"
   },
   "games.sinuca.aimPro": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pro",
+    "kind": "label"
   },
   "games.sinuca.aimShort": {
-    "description": "Games UI string for games.sinuca.aimShort.",
+    "description": "Games UI text: Aim",
     "kind": "label"
   },
   "games.sinuca.aimStandard": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Standard",
+    "kind": "label"
   },
   "games.sinuca.backToGames": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Back to Games",
+    "kind": "button"
   },
   "games.sinuca.badge": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Billiards",
+    "kind": "label"
   },
   "games.sinuca.banner.ballInHand": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Drag the cue ball anywhere, then shoot",
+    "kind": "label"
   },
   "games.sinuca.banner.botThinking": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Bot is lining up a shot…",
+    "kind": "label"
   },
   "games.sinuca.banner.break": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {player} to break — drag table to aim, pull rail to shoot",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.claimedSolids": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {player} claimed Solids",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.claimedStripes": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {player} claimed Stripes",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.continueTurn": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {player} keeps the turn",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.foulScratch": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Foul — scratch! {player} has ball in hand",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.foulWrongBall": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Foul — wrong first contact! {player} has ball in hand",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.nicePot": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Nice shot — {player} shoots again",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.banner.placeCue": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Cue ball returned — drag to place",
+    "kind": "label"
   },
   "games.sinuca.banner.rackCleared": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Table cleared — fresh rack!",
+    "kind": "label"
   },
   "games.sinuca.banner.turnSwitch": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {player}'s turn",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.bot": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Bot",
+    "kind": "label"
   },
   "games.sinuca.cancel": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Cancel",
+    "kind": "button"
   },
   "games.sinuca.desc8Ball": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Solids (1–7) vs Stripes (9–15). Clear your group, then pocket the black 8-ball to win.",
+    "kind": "label"
   },
   "games.sinuca.desc9Ball": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Always strike the lowest ball on the table first. Legally pocket the 9-ball to win.",
+    "kind": "label"
   },
   "games.sinuca.descSinuca7": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Brazilian 7-ball points game: hit and pocket balls 1 through 7 in order. Highest score wins.",
+    "kind": "label"
   },
   "games.sinuca.diffCasual": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Casual",
+    "kind": "label"
   },
   "games.sinuca.diffClub": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Club",
+    "kind": "label"
   },
   "games.sinuca.diffShark": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Shark",
+    "kind": "label"
   },
   "games.sinuca.feltEmerald": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Emerald",
+    "kind": "label"
   },
   "games.sinuca.feltNavy": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Navy",
+    "kind": "label"
   },
   "games.sinuca.feltSlate": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Slate",
+    "kind": "label"
   },
   "games.sinuca.fineAim": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Fine aim",
+    "kind": "label"
   },
   "games.sinuca.fineShort": {
-    "description": "Games UI string for games.sinuca.fineShort.",
+    "description": "Games UI text: Fine",
     "kind": "label"
   },
   "games.sinuca.howToPlayTitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Quick controls",
+    "kind": "label"
   },
   "games.sinuca.mode2PShort": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 2P",
+    "kind": "label"
   },
   "games.sinuca.modeBotShort": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Bot",
+    "kind": "label"
   },
   "games.sinuca.modeFree": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Free Table",
+    "kind": "label"
   },
   "games.sinuca.modeFreeShort": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Free",
+    "kind": "label"
   },
   "games.sinuca.mute": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Mute sound",
+    "kind": "button"
   },
   "games.sinuca.nextBall": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Target #{n}",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted numeric count or score"
+    }
   },
   "games.sinuca.nextShort": {
-    "description": "Games UI string for games.sinuca.nextShort.",
+    "description": "Games UI text: Next",
     "kind": "label"
   },
   "games.sinuca.nudgeLeft": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Aim left",
+    "kind": "label"
   },
   "games.sinuca.nudgeRight": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Aim right",
+    "kind": "label"
   },
   "games.sinuca.openTable": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Open table",
+    "kind": "label"
   },
   "games.sinuca.play2P": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Play 2 Players",
+    "kind": "button"
   },
   "games.sinuca.playAgain": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Play again",
+    "kind": "button"
   },
   "games.sinuca.playBot": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: vs Bot",
+    "kind": "button"
   },
   "games.sinuca.player1": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Player 1",
+    "kind": "button"
   },
   "games.sinuca.player2": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Player 2",
+    "kind": "button"
   },
   "games.sinuca.playersTag": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 1–2 players · iPad & Web",
+    "kind": "button"
   },
   "games.sinuca.pointsCount": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {n} pts",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted numeric count or score"
+    }
   },
   "games.sinuca.pottedCount": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {n} potted",
+    "kind": "label",
+    "vars": {
+      "n": "Formatted numeric count or score"
+    }
   },
   "games.sinuca.powerRailAria": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Cue power control",
+    "kind": "label"
   },
   "games.sinuca.pull": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pull",
+    "kind": "label"
   },
   "games.sinuca.pullToShoot": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pull down to charge cue power, release to shoot",
+    "kind": "label"
   },
   "games.sinuca.rerack": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Re-rack table",
+    "kind": "button"
   },
   "games.sinuca.rules8Ball": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 8-Ball",
+    "kind": "label"
   },
   "games.sinuca.rules9Ball": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: 9-Ball",
+    "kind": "label"
   },
   "games.sinuca.rulesSinuca7": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Sinuca 7",
+    "kind": "label"
   },
   "games.sinuca.settingAimGuide": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Aim guide",
+    "kind": "label"
   },
   "games.sinuca.settingDifficulty": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Bot skill",
+    "kind": "label"
   },
   "games.sinuca.settingFelt": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Felt finish",
+    "kind": "label"
   },
   "games.sinuca.settingMode": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Mode",
+    "kind": "label"
   },
   "games.sinuca.settingRules": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Rules",
+    "kind": "label"
   },
   "games.sinuca.sideShort": {
-    "description": "Games UI string for games.sinuca.sideShort.",
+    "description": "Games UI text: Side",
     "kind": "label"
   },
   "games.sinuca.solids": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Solids",
+    "kind": "label"
   },
   "games.sinuca.spinCenter": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Center",
+    "kind": "label"
   },
   "games.sinuca.spinDraw": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Back spin (draw)",
+    "kind": "label"
   },
   "games.sinuca.spinEnglish": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Side english",
+    "kind": "label"
   },
   "games.sinuca.spinFollow": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Top spin (follow)",
+    "kind": "label"
   },
   "games.sinuca.spinNeutral": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Center strike",
+    "kind": "label"
   },
   "games.sinuca.spinTitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Cue spin",
+    "kind": "label"
   },
   "games.sinuca.statBalls": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Balls potted",
+    "kind": "label"
   },
   "games.sinuca.statBestRun": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Best run",
+    "kind": "label"
   },
   "games.sinuca.statMatches": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Matches",
+    "kind": "label"
   },
   "games.sinuca.statScore": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Final score",
+    "kind": "label"
   },
   "games.sinuca.statsTitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Table record",
+    "kind": "label"
   },
   "games.sinuca.stripes": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Stripes",
+    "kind": "label"
   },
   "games.sinuca.subtitle": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Brazilian pool and classic 8-ball with real cue physics, spin control, and touch-first iPad controls.",
+    "kind": "label"
   },
   "games.sinuca.swapRail": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Swap power rail side",
+    "kind": "label"
   },
   "games.sinuca.tableSettings": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Table settings",
+    "kind": "label"
   },
   "games.sinuca.tipAim": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Drag anywhere on the table to rotate the cue, or tap a target ball to snap your aim.",
+    "kind": "label"
   },
   "games.sinuca.tipPower": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pull down on the power rail and release to shoot. Slide back up to cancel cleanly.",
+    "kind": "label"
   },
   "games.sinuca.tipSpin": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Tap the cue ball icon for follow, draw, or side english, and use Fine aim for long cuts.",
+    "kind": "label"
   },
   "games.sinuca.title": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Sinuca",
+    "kind": "label"
   },
   "games.sinuca.unmute": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Unmute sound",
+    "kind": "button"
   },
   "games.sinuca.win.earlyEight": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Opponent pocketed the 8-ball early.",
+    "kind": "label"
   },
   "games.sinuca.win.eightBall": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Clean 8-ball finish.",
+    "kind": "label"
   },
   "games.sinuca.win.eightBallFoul": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Opponent fouled on the 8-ball.",
+    "kind": "label"
   },
   "games.sinuca.win.headline": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: {player} wins!",
+    "kind": "label",
+    "vars": {
+      "player": "Active or winning player label (e.g. Player 1, You, Bot)"
+    }
   },
   "games.sinuca.win.nineBall": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Pocketed the 9-ball for the match.",
+    "kind": "label"
   },
   "games.sinuca.win.points": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Highest score after clearing all 7 balls.",
+    "kind": "label"
   },
   "games.sinuca.you": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: You",
+    "kind": "label"
   },
   "home.actions.ask": {
     "description": "Quick action to open Ask panel",
@@ -32252,9 +32180,8 @@
     "kind": "label"
   },
   "shell.more.gamesSub": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Sinuca, air hockey and party games for breaks",
+    "kind": "label"
   },
   "shell.more.groupLibrary": {
     "description": "Heading above the collection destinations (Browse, Card types, Market, Archive) on the phone More screen.",
@@ -32378,9 +32305,8 @@
     "kind": "nav"
   },
   "shell.nav.games": {
-    "screen": "Games",
-    "where": "Games hub and playable mini-games",
-    "note": "Keep concise for iPad and mobile HUD."
+    "description": "Games UI text: Games",
+    "kind": "label"
   },
   "shell.nav.group.make": {
     "description": "Sidebar section heading grouping creation/sharing screens (Card types, Market).",

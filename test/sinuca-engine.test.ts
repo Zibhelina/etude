@@ -204,6 +204,25 @@ describe("Air Hockey & Christmas party word packs", () => {
     assert.equal(st.scores[1], 1);
   });
 
+  it("never wedges or pushes the puck outside the rink when pinned into a corner", () => {
+    const st = createHockeyState({ mode: "2p", difficulty: "club", targetScore: 7, arcadeMode: false });
+    // Reproduce exact bottom-left corner pin!
+    st.puck.x = 24;
+    st.puck.y = RINK_H - 24;
+    st.mallets[1].x = 58;
+    st.mallets[1].y = RINK_H - 58;
+    st.mallets[1].targetX = 44;
+    st.mallets[1].targetY = RINK_H - 44;
+
+    for (let i = 0; i < 45; i++) {
+      stepHockey(st, 1 / 60);
+      assert.ok(st.puck.x >= 22.5, `puck escaped left wall: x=${st.puck.x}`);
+      assert.ok(st.puck.y <= RINK_H - 22.5, `puck escaped bottom wall: y=${st.puck.y}`);
+    }
+    // Verify puck popped cleanly away from the dead corner!
+    assert.ok(Math.hypot(st.puck.x - 24, st.puck.y - (RINK_H - 24)) > 30, "puck should escape corner pinch");
+  });
+
   it("provides populated bilingual EN and PT-BR decks including Christmas", () => {
     assert.ok(WORD_PACKS.some((p) => p.id === "christmas"));
     const enXmas = buildWordDeck("christmas", false);

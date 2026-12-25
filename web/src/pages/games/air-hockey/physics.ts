@@ -165,6 +165,87 @@ function updateBotMallet(state: HockeyState, dt: number): void {
   }
 }
 
+const CORNER_ARC_R = 46; // Rounded corner deflection radius so pucks glide out of corners
+
+function clampPuckInsideRink(puck: HockeyPuck, events: HockeyEvent[], inGoalMouth: boolean): { hitWall: boolean; wallNx: number; wallNy: number } {
+  let hitWall = false;
+  let wallNx = 0;
+  let wallNy = 0;
+
+  if (puck.y - PUCK_R < 0) {
+    puck.y = PUCK_R;
+    wallNy = 1;
+    hitWall = true;
+    if (puck.vy < 0) {
+      events.push({ kind: "wall", x: puck.x, y: 0, intensity: Math.min(1, Math.abs(puck.vy) / 900) });
+      puck.vy = -puck.vy * 0.92;
+    }
+  } else if (puck.y + PUCK_R > RINK_H) {
+    puck.y = RINK_H - PUCK_R;
+    wallNy = -1;
+    hitWall = true;
+    if (puck.vy > 0) {
+      events.push({ kind: "wall", x: puck.x, y: RINK_H, intensity: Math.min(1, Math.abs(puck.vy) / 900) });
+      puck.vy = -puck.vy * 0.92;
+    }
+  }
+
+  if (!inGoalMouth) {
+    if (puck.x - PUCK_R < 0) {
+      puck.x = PUCK_R;
+      wallNx = 1;
+      hitWall = true;
+      if (puck.vx < 0) {
+        events.push({ kind: "wall", x: 0, y: puck.y, intensity: Math.min(1, Math.abs(puck.vx) / 900) });
+        puck.vx = -puck.vx * 0.92;
+      }
+    } else if (puck.x + PUCK_R > RINK_W) {
+      puck.x = RINK_W - PUCK_R;
+      wallNx = -1;
+      hitWall = true;
+      if (puck.vx > 0) {
+        events.push({ kind: "wall", x: RINK_W, y: puck.y, intensity: Math.min(1, Math.abs(puck.vx) / 900) });
+        puck.vx = -puck.vx * 0.92;
+      }
+    }
+  }
+
+  // Smooth rounded corners at all 4 rink corners so pucks can never wedge into a 90° dead spot!
+  const cornerCenters: readonly [number, number][] = [
+    [CORNER_ARC_R, CORNER_ARC_R],
+    [RINK_W - CORNER_ARC_R, CORNER_ARC_R],
+    [CORNER_ARC_R, RINK_H - CORNER_ARC_R],
+    [RINK_W - CORNER_ARC_R, RINK_H - CORNER_ARC_R],
+  ];
+  const maxInnerR = CORNER_ARC_R - PUCK_R;
+  for (const [cx, cy] of cornerCenters) {
+    const inCornerQuad =
+      (cx < RINK_W * 0.5 ? puck.x < cx : puck.x > cx) &&
+      (cy < RINK_H * 0.5 ? puck.y < cy : puck.y > cy);
+    if (!inCornerQuad) continue;
+    const dx = puck.x - cx;
+    const dy = puck.y - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxInnerR && dist > 1e-6) {
+      // Push puck back onto the curved corner wall with inward normal (-dx/dist, -dy/dist)
+      const inNx = -dx / dist;
+      const inNy = -dy / dist;
+      puck.x = cx - inNx * maxInnerR;
+      puck.y = cy - inNy * maxInnerR;
+      const vn = puck.vx * inNx + puck.vy * inNy;
+      if (vn < 0) {
+        puck.vx -= 1.9 * vn * inNx;
+        puck.vy -= 1.9 * vn * inNy;
+      }
+      wallNx = inNx;
+      wallNy = inNy;
+      hitWall = true;
+    }
+  }
+
+  return { hitWall, wallNx, wallNy };
+}
+
 export function stepHockey(state: HockeyState, dtSeconds: number): HockeyEvent[] {
   const dt = Math.min(0.035, Math.max(0.001, dtSeconds));
   const events: HockeyEvent[] = [];
@@ -238,59 +319,28 @@ export function stepHockey(state: HockeyState, dtSeconds: number): HockeyEvent[]
       puck.vx *= damp;
       puck.vy *= damp;
 
-      // Top & bottom wall bounces.
-      if (puck.y - PUCK_R < 0) {
-        puck.y = PUCK_R;
-        if (puck.vy < 0) {
-          events.push({ kind: "wall", x: puck.x, y: 0, intensity: Math.min(1, Math.abs(puck.vy) / 900) });
-          puck.vy = -puck.vy * 0.92;
-        }
-      } else if (puck.y + PUCK_R > RINK_H) {
-        puck.y = RINK_H - PUCK_R;
-        if (puck.vy > 0) {
-          events.push({ kind: "wall", x: puck.x, y: RINK_H, intensity: Math.min(1, Math.abs(puck.vy) / 900) });
-          puck.vy = -puck.vy * 0.92;
-        }
-      }
-
       const inGoalMouth = Math.abs(puck.y - RINK_H * 0.5) < GOAL_HALF_H - PUCK_R * 0.45;
 
-      // Left / right walls or goals!
-      if (puck.x - PUCK_R < 0) {
-        if (inGoalMouth) {
-          if (puck.x < -PUCK_R * 0.6) {
-            state.scores[2] += 1;
-            state.lastScorer = 2;
-            state.goalPause = 1.05;
-            if (state.scores[2] >= state.targetScore) state.winner = 2;
-            events.push({ kind: "goal", x: 0, y: RINK_H * 0.5, intensity: 1, scorer: 2 });
-            return events;
-          }
-        } else {
-          puck.x = PUCK_R;
-          if (puck.vx < 0) {
-            events.push({ kind: "wall", x: 0, y: puck.y, intensity: Math.min(1, Math.abs(puck.vx) / 900) });
-            puck.vx = -puck.vx * 0.92;
-          }
-        }
-      } else if (puck.x + PUCK_R > RINK_W) {
-        if (inGoalMouth) {
-          if (puck.x > RINK_W + PUCK_R * 0.6) {
-            state.scores[1] += 1;
-            state.lastScorer = 1;
-            state.goalPause = 1.05;
-            if (state.scores[1] >= state.targetScore) state.winner = 1;
-            events.push({ kind: "goal", x: RINK_W, y: RINK_H * 0.5, intensity: 1, scorer: 1 });
-            return events;
-          }
-        } else {
-          puck.x = RINK_W - PUCK_R;
-          if (puck.vx > 0) {
-            events.push({ kind: "wall", x: RINK_W, y: puck.y, intensity: Math.min(1, Math.abs(puck.vx) / 900) });
-            puck.vx = -puck.vx * 0.92;
-          }
-        }
+      // Check goals first when puck crosses deeply into the goal mouth.
+      if (inGoalMouth && puck.x < -PUCK_R * 0.55) {
+        state.scores[2] += 1;
+        state.lastScorer = 2;
+        state.goalPause = 1.05;
+        if (state.scores[2] >= state.targetScore) state.winner = 2;
+        events.push({ kind: "goal", x: 0, y: RINK_H * 0.5, intensity: 1, scorer: 2 });
+        return events;
       }
+      if (inGoalMouth && puck.x > RINK_W + PUCK_R * 0.55) {
+        state.scores[1] += 1;
+        state.lastScorer = 1;
+        state.goalPause = 1.05;
+        if (state.scores[1] >= state.targetScore) state.winner = 1;
+        events.push({ kind: "goal", x: RINK_W, y: RINK_H * 0.5, intensity: 1, scorer: 1 });
+        return events;
+      }
+
+      // 1. Clamp against walls & rounded corners.
+      clampPuckInsideRink(puck, events, inGoalMouth);
 
       // Power-up orb pickup!
       if (state.powerUp) {
@@ -322,7 +372,7 @@ export function stepHockey(state: HockeyState, dtSeconds: number): HockeyEvent[]
         }
       }
 
-      // Mallet-puck collisions.
+      // 2. Mallet-puck collisions with anti-pinch wall re-clamp so puck can NEVER be pushed out of bounds or stuck!
       for (const pid of [1, 2] as const) {
         const m = state.mallets[pid];
         const mRad = malletRadiusFor(state, pid);
@@ -353,6 +403,34 @@ export function stepHockey(state: HockeyState, dtSeconds: number): HockeyEvent[]
               puck.vy = (puck.vy / spd) * MAX_PUCK_SPEED;
             }
             events.push({ kind: "hit", x: puck.x - nx * PUCK_R, y: puck.y - ny * PUCK_R, intensity: Math.min(1, Math.abs(relNormal) / 950) });
+          }
+
+          // Re-clamp puck strictly inside rink after mallet push; if pinched against a wall/corner,
+          // squeeze the puck cleanly out along the open wall direction (past the mallet) so it NEVER traps!
+          const afterWall = clampPuckInsideRink(puck, events, inGoalMouth);
+          if (afterWall.hitWall) {
+            const pdx = puck.x - m.x;
+            const pdy = puck.y - m.y;
+            const pDist = Math.hypot(pdx, pdy);
+            if (pDist < minDist) {
+              const nearLeft = puck.x < RINK_W * 0.5;
+              const nearTop = puck.y < RINK_H * 0.5;
+              const escX = nearLeft ? 1 : -1;
+              const escY = nearTop ? 1 : -1;
+              // Eject along whichever open wall axis (horizontal vs vertical) is further from the mallet center.
+              const horizClear = Math.abs(m.y - puck.y);
+              const vertClear = Math.abs(m.x - puck.x);
+              if (horizClear >= vertClear) {
+                puck.x = m.x + escX * (minDist + 3);
+                puck.vx = escX * 560;
+                puck.vy = escY * 140;
+              } else {
+                puck.y = m.y + escY * (minDist + 3);
+                puck.vx = escX * 140;
+                puck.vy = escY * 560;
+              }
+              clampPuckInsideRink(puck, events, inGoalMouth);
+            }
           }
         }
       }

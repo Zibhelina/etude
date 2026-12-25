@@ -410,7 +410,7 @@ export function KnowledgeGraph({
           </button>
         </div>
 
-        <div ref={viewportRef} className="cv3-kg-viewport">
+        <div ref={viewportRef} className="cv3-kg-viewport" data-no-swipe>
           <div className="cv3-kg-stage" style={{ width: `${Math.round(layout.width * zoom)}px`, height: `${Math.round(layout.height * zoom)}px` }}>
             <div className="cv3-kg-canvas" style={{ width: `${layout.width}px`, height: `${layout.height}px`, transform: `scale(${zoom})` }}>
               <svg className="cv3-kg-svg" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} aria-hidden="true">

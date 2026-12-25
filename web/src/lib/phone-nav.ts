@@ -289,3 +289,59 @@ export function getPhoneReturnTarget(path: string): string | null {
 export function isOpenedFromMore(path: string): boolean {
   return getPhoneReturnTarget(path) === "/more";
 }
+
+function resolveTouchElement(target: EventTarget | null): Element | null {
+  if (!target || typeof target !== "object") return null;
+  if ("closest" in target && typeof (target as Element).closest === "function") return target as Element;
+  if ("parentElement" in target) return (target as Node).parentElement;
+  return null;
+}
+
+function computedStyleOf(el: Element): CSSStyleDeclaration | null {
+  const view = el.ownerDocument?.defaultView;
+  if (view && typeof view.getComputedStyle === "function") return view.getComputedStyle(el);
+  return typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+}
+
+/**
+ * True when a touch target lives inside a 2D pan/zoom/draw/game/drag surface that owns touch
+ * gestures everywhere (including near the left bezel), so the phone drawer/back swipe must never
+ * hijack panning inside it.
+ */
+export function shouldBlockPhoneDrawerSwipe(target: EventTarget | null): boolean {
+  const start = resolveTouchElement(target);
+  if (!start) return false;
+  if (start.closest('canvas, .excalidraw, [data-no-swipe="all"]')) return true;
+  let el: Element | null = start;
+  const doc = start.ownerDocument;
+  while (el && el !== doc?.body && el !== doc?.documentElement) {
+    const style = computedStyleOf(el);
+    if (style?.touchAction === "none") return true;
+    el = el.parentElement;
+  }
+  return false;
+}
+
+/** True when a touch target owns horizontal gestures (sliders, inputs, carousels, scrollers, canvas). */
+export function shouldIgnoreFullScreenSwipe(target: EventTarget | null): boolean {
+  const start = resolveTouchElement(target);
+  if (!start) return false;
+  if (shouldBlockPhoneDrawerSwipe(start)) return true;
+  if (
+    start.closest(
+      'input, textarea, select, [contenteditable="true"], [role="slider"], [data-slot="slider"], [role="dialog"], iframe, [data-agent-composer], [data-agent-carousel], [data-no-swipe], [data-grab]',
+    )
+  ) {
+    return true;
+  }
+  let el: Element | null = start;
+  const doc = start.ownerDocument;
+  while (el && el !== doc?.body && el !== doc?.documentElement) {
+    if (el.scrollWidth > el.clientWidth + 2) {
+      const ox = computedStyleOf(el)?.overflowX;
+      if (ox === "auto" || ox === "scroll") return true;
+    }
+    el = el.parentElement;
+  }
+  return false;
+}

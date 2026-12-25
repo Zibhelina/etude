@@ -2631,6 +2631,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
         <div className="ag-bar-left">
           <button
             type="button"
+            data-phone-back
             className="note-nav-btn ag-back-btn"
             onClick={() => navigate("/agents", { top: true })}
             aria-label="Back to Etudex"
@@ -2801,6 +2802,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
             ref={setCanvasNode}
             className="ag-canvas-wrap"
             style={canvasStyle}
+            data-no-swipe="all"
             data-panning={isPanning || undefined}
             data-space-pan={spacePan || undefined}
             onPointerDown={handleCanvasPointerDown}

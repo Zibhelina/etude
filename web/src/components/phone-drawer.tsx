@@ -31,6 +31,8 @@ import {
   PHONE_CHAT_STATE_EVENT,
   PHONE_DRAWER_EVENT,
   setPhoneNavDir,
+  shouldBlockPhoneDrawerSwipe,
+  shouldIgnoreFullScreenSwipe,
   type PhoneDrawerDetail,
 } from "@/lib/phone-nav";
 import {
@@ -101,27 +103,6 @@ function SearchRow({ icon, title, sub, q, active, onClick }: {
       <ChevronRight className="size-[15px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
     </button>
   );
-}
-
-/** True when a touch target owns horizontal gestures (sliders, inputs, carousels, code/table scrollers, canvas). */
-function shouldIgnoreFullScreenSwipe(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (
-    target.closest(
-      'input, textarea, select, [contenteditable="true"], [role="slider"], [data-slot="slider"], [role="dialog"], canvas, iframe, .excalidraw, [data-agent-composer], [data-agent-carousel], [data-no-swipe], [data-grab]',
-    )
-  ) {
-    return true;
-  }
-  let el: Element | null = target;
-  while (el && el !== document.body && el !== document.documentElement) {
-    if (el.scrollWidth > el.clientWidth + 2) {
-      const ox = getComputedStyle(el).overflowX;
-      if (ox === "auto" || ox === "scroll") return true;
-    }
-    el = el.parentElement;
-  }
-  return false;
 }
 
 /** Returns the currently visible mobile Back button on screen (when on a nested page), else null. */
@@ -406,6 +387,7 @@ export function PhoneDrawerHost({
         return;
       }
       if (open) return;
+      if (shouldBlockPhoneDrawerSwipe(e.target)) return;
       const edge = t.clientX < 32;
       if (!edge && (studyScreen || shouldIgnoreFullScreenSwipe(e.target))) return;
       const backBtn = findVisiblePhoneBackButton();

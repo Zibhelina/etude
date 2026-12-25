@@ -70,7 +70,9 @@ if (root) {
     if (pushHash && card.dataset.videoId) {
       try {
         history.replaceState(null, "", `#watch=${encodeURIComponent(card.dataset.videoId)}`);
-      } catch {}
+      } catch {
+        // Sandboxed or restricted history environments may reject replaceState; hash sync is optional.
+      }
     }
   }
 
@@ -82,7 +84,9 @@ if (root) {
     if (location.hash.startsWith("#watch=")) {
       try {
         history.replaceState(null, "", location.pathname + location.search);
-      } catch {}
+      } catch {
+        // Sandboxed or restricted history environments may reject replaceState; hash cleanup is optional.
+      }
     }
   }
 

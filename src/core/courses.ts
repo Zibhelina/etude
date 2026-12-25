@@ -7,15 +7,15 @@ import type { Db, Row } from "./db.ts";
 import {
   MAX_PROGRESS_BYTES,
   deriveCourseV2Lessons,
-  isCourseV2,
   isSafeCourseMediaName,
+  isStructuredCourse,
   toUint8Array,
   type AnyCourseManifest,
   type CourseMediaAsset,
   type CourseMediaMap,
   type CoursePackage,
   type CourseProgress,
-  type CourseV2Manifest,
+  type CourseStructuredManifest,
   type InstalledCourse,
 } from "./courses-types.ts";
 import { checkCourse, courseHash, normalizeCourseMedia, serializeCourseMedia } from "./courses-validate.ts";
@@ -68,22 +68,31 @@ CREATE TABLE IF NOT EXISTS course_media (
   }
 }
 
-/** Strips heavy lesson block trees and bundled deck items from course/2 manifests for list payloads. */
-function summarizeCourseV2(manifest: CourseV2Manifest): CourseV2Manifest {
+/** Strips heavy lesson block/beat trees and bundled deck items from course/2 & course/3 manifests for list payloads. */
+function summarizeStructuredCourse(manifest: CourseStructuredManifest): CourseStructuredManifest {
+  const decks = manifest.decks
+    ? manifest.decks.map((deck) => ({ ...deck, pack: { ...deck.pack, items: [] } }))
+    : undefined;
+  if (manifest.etude === "course/3") {
+    return {
+      ...manifest,
+      units: manifest.units.map((u) => ({
+        ...u,
+        lessons: u.lessons.map(({ blocks: _blocks, beats: _beats, ...lesson }) => ({ ...lesson, blocks: [] })),
+      })),
+      ...(decks ? { decks } : {}),
+      ...(manifest.diagnostic
+        ? { diagnostic: { ...manifest.diagnostic, items: [], itemCount: manifest.diagnostic.items.length } }
+        : {}),
+    };
+  }
   return {
     ...manifest,
     units: manifest.units.map((u) => ({
       ...u,
       lessons: u.lessons.map(({ blocks: _blocks, ...lesson }) => ({ ...lesson, blocks: [] })),
     })),
-    ...(manifest.decks
-      ? {
-          decks: manifest.decks.map((deck) => ({
-            ...deck,
-            pack: { ...deck.pack, items: [] },
-          })),
-        }
-      : {}),
+    ...(decks ? { decks } : {}),
   };
 }
 
@@ -97,11 +106,11 @@ export class CourseStore {
   private toView(row: Row, prog?: Row, opts?: { summary?: boolean }): InstalledCourse {
     const rawManifest = JSON.parse(row.manifest) as AnyCourseManifest;
     const withLessons: AnyCourseManifest =
-      isCourseV2(rawManifest) && (!rawManifest.lessons || rawManifest.lessons.length === 0)
+      isStructuredCourse(rawManifest) && (!rawManifest.lessons || rawManifest.lessons.length === 0)
         ? { ...rawManifest, lessons: deriveCourseV2Lessons(rawManifest) }
         : rawManifest;
     const manifest: AnyCourseManifest =
-      opts?.summary && isCourseV2(withLessons) ? summarizeCourseV2(withLessons) : withLessons;
+      opts?.summary && isStructuredCourse(withLessons) ? summarizeStructuredCourse(withLessons) : withLessons;
     const totalFallback = manifest.lessons?.length ?? 0;
     const progress: CourseProgress = prog
       ? {
@@ -195,7 +204,7 @@ export class CourseStore {
   exportPackage(id: string): { manifest: AnyCourseManifest; html: string; media?: CourseMediaMap } | null {
     const pkg = this.packageOf(id);
     if (!pkg) return null;
-    if (isCourseV2(pkg.manifest)) {
+    if (isStructuredCourse(pkg.manifest)) {
       return {
         manifest: pkg.manifest,
         html: pkg.html,

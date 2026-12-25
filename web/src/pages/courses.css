@@ -45,9 +45,9 @@
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  padding: 2px 28px 2px 0;
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+  padding: 2px 56px 2px 0;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 56px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 56px), transparent 100%);
 }
 
 .crs-chips::-webkit-scrollbar {
@@ -111,11 +111,10 @@
 
 .crs-section-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
+  letter-spacing: -0.015em;
+  color: var(--foreground);
 }
 
 .crs-section-sub {
@@ -368,10 +367,8 @@ html.dark .crs-cover-dissolve {
 /* Block formatting context so text-overflow: ellipsis works across inline spans (flex clips without ellipsis). */
 .crs-kicker {
   display: block;
-  font-size: 11.5px;
-  font-weight: 580;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 540;
   color: var(--muted-foreground);
   min-width: 0;
   max-width: 100%;

@@ -1,32 +1,50 @@
-// Course Overview & Syllabus Roadmap view for CourseV2Player.
+// Course Overview with Open Canvas segmented tabs (Mastery Map | Curriculum | Quiz Decks)
+// and Smart Placement Check (`DiagnosticRunner`) for course/2 and course/3 manifests.
+import { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronRight,
   Clock,
+  Compass,
   Layers,
   Loader2,
   Play,
   Plus,
 } from "lucide-react";
-import type { CourseBundledDeck, CourseDeckStatus, CourseV2Manifest } from "@/lib/api/types/courses";
+import type {
+  CourseBundledDeck,
+  CourseDeckStatus,
+  CourseFsrsStatus,
+  CourseStructuredManifest,
+  CourseV3ProgressState,
+} from "@/lib/api/types/courses";
 import { navigate } from "@/lib/router";
 import { Markdown } from "@/components/markdown";
+import { areExpressionsEquivalent } from "../../../../src/shared/math-expr.ts";
 import { InlineMathText } from "./widgets/math-label";
+import { deriveCourseSkillGraph } from "./v3/auto-chunk";
+import { KnowledgeGraph } from "./v3/knowledge-graph";
+import { DiagnosticRunner } from "./v3/diagnostic-runner";
+import type { CourseDiagnosticProgress } from "./v3/v3-types";
+import { formatCourseDuration } from "../courses-cards";
 import {
   CourseHeroCover,
   LessonKindIcon,
   enc,
   inferLessonKind,
-  type CourseV2ProgressState,
   type FlatLesson,
 } from "./player-helpers";
 
+export type OverviewTab = "map" | "curriculum" | "decks";
+
 export interface CourseOverviewViewProps {
   courseId: string;
-  manifest: CourseV2Manifest;
-  state: CourseV2ProgressState;
+  manifest: CourseStructuredManifest;
+  state: CourseV3ProgressState;
+  fsrsStatus: CourseFsrsStatus | null;
   doneCount: number;
   totalCount: number;
   progressPct: number;
@@ -36,15 +54,19 @@ export interface CourseOverviewViewProps {
   nextLessonEntry: FlatLesson | null;
   deckStatusMap: Map<string, CourseDeckStatus>;
   installingDeckId: string | null;
+  initialTab?: OverviewTab;
+  autoOpenDiagnostic?: boolean;
   fmtNumber(n: number): string;
   onOpenLesson(lessonId: string): void;
   onInstallDeck(deck: CourseBundledDeck): void;
+  onDiagnosticComplete(result: CourseDiagnosticProgress): void;
 }
 
 export function CourseOverviewView({
   courseId,
   manifest,
   state,
+  fsrsStatus,
   doneCount,
   totalCount,
   progressPct,
@@ -54,10 +76,79 @@ export function CourseOverviewView({
   nextLessonEntry,
   deckStatusMap,
   installingDeckId,
+  initialTab,
+  autoOpenDiagnostic = false,
   fmtNumber,
   onOpenLesson,
   onInstallDeck,
+  onDiagnosticComplete,
 }: CourseOverviewViewProps) {
+  const skillGraph = useMemo(() => deriveCourseSkillGraph(manifest), [manifest]);
+  const hasDecks = Boolean(manifest.decks && manifest.decks.length > 0);
+  const diagnosticConfig =
+    manifest.etude === "course/3" &&
+    manifest.diagnostic?.enabled &&
+    Array.isArray(manifest.diagnostic.items) &&
+    manifest.diagnostic.items.length > 0
+      ? manifest.diagnostic
+      : null;
+
+  const [activeTab, setActiveTab] = useState<OverviewTab>(() => {
+    if (initialTab) return initialTab;
+    return manifest.etude === "course/3" && skillGraph.length > 0 ? "map" : "curriculum";
+  });
+  const [diagnosticOpen, setDiagnosticOpen] = useState(
+    () => Boolean(autoOpenDiagnostic && diagnosticConfig),
+  );
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (autoOpenDiagnostic && diagnosticConfig) setDiagnosticOpen(true);
+  }, [autoOpenDiagnostic, diagnosticConfig]);
+
+  const placedOutLessonIds = useMemo(() => {
+    const placedSet = new Set(state.diagnostic?.placedOutSkills ?? []);
+    const out = new Set<string>();
+    for (const s of skillGraph) {
+      if (placedSet.has(s.id)) out.add(s.lessonId);
+    }
+    return out;
+  }, [skillGraph, state.diagnostic?.placedOutSkills]);
+
+  if (diagnosticOpen && diagnosticConfig) {
+    return (
+      <div className="cv2-overview-scroll">
+        <div className="cv2-overview-inner" style={{ maxWidth: 740 }}>
+          <div style={{ marginBottom: 14 }}>
+            <button
+              type="button"
+              className="cv2-nav-btn"
+              onClick={() => setDiagnosticOpen(false)}
+            >
+              <ArrowLeft size={15} aria-hidden="true" />
+              <span>Back to overview</span>
+            </button>
+          </div>
+          <DiagnosticRunner
+            courseName={manifest.name}
+            diagnostic={diagnosticConfig}
+            skills={skillGraph}
+            units={manifest.units}
+            evaluateExpression={(u, e, vars) => areExpressionsEquivalent(u, e, vars ?? []).equivalent}
+            onComplete={(res) => {
+              setDiagnosticOpen(false);
+              onDiagnosticComplete(res);
+            }}
+            onCancel={() => setDiagnosticOpen(false)}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="cv2-overview-scroll">
       <div className="cv2-overview-inner">
@@ -102,12 +193,12 @@ export function CourseOverviewView({
                     <Clock size={14} />
                     <span>
                       {doneCount > 0 && remainingMins > 0
-                        ? `~${fmtNumber(remainingMins)} min left`
-                        : `~${fmtNumber(totalEstimatedMins)} min`}
+                        ? `${formatCourseDuration(remainingMins, fmtNumber)} left`
+                        : formatCourseDuration(totalEstimatedMins, fmtNumber)}
                     </span>
                   </span>
                 )}
-                {manifest.decks && manifest.decks.length > 0 && (
+                {hasDecks && manifest.decks && (
                   <span className="cv2-hero-stat">
                     <Layers size={14} />
                     <span>
@@ -116,29 +207,50 @@ export function CourseOverviewView({
                     </span>
                   </span>
                 )}
+                {fsrsStatus && fsrsStatus.dueCount > 0 && (
+                  <span className="cv2-hero-stat" style={{ color: "var(--learn)" }}>
+                    <span>{fmtNumber(fsrsStatus.dueCount)} concepts due</span>
+                  </span>
+                )}
               </div>
             </div>
 
-            {nextLessonEntry && (
+            {(nextLessonEntry || diagnosticConfig) && (
               <div className="cv2-hero-actions">
-                <button
-                  type="button"
-                  className="cv2-hero-cta"
-                  onClick={() => onOpenLesson(nextLessonEntry.lesson.id)}
-                >
-                  <Play size={15} className="fill-current" aria-hidden="true" />
-                  <span>
-                    {doneCount === 0 && !state.currentLessonId
-                      ? "Start course"
-                      : allDone
-                        ? "Review from Start"
-                        : (
-                          <>
-                            Continue: <InlineMathText text={nextLessonEntry.lesson.title} />
-                          </>
-                        )}
-                  </span>
-                </button>
+                {nextLessonEntry && (
+                  <button
+                    type="button"
+                    className="cv2-hero-cta"
+                    onClick={() => onOpenLesson(nextLessonEntry.lesson.id)}
+                  >
+                    <Play size={15} className="fill-current" aria-hidden="true" />
+                    <span>
+                      {doneCount === 0 && !state.currentLessonId
+                        ? "Start course"
+                        : allDone
+                          ? "Review from start"
+                          : (
+                            <>
+                              Continue: <InlineMathText text={nextLessonEntry.lesson.title} />
+                            </>
+                          )}
+                    </span>
+                  </button>
+                )}
+                {diagnosticConfig && (
+                  <button
+                    type="button"
+                    className="cv2-hero-secondary"
+                    onClick={() => setDiagnosticOpen((open) => !open)}
+                  >
+                    <Compass size={15} aria-hidden="true" />
+                    <span>
+                      {state.diagnostic?.completedAt
+                        ? "Retake placement check"
+                        : `Placement check · ~${diagnosticConfig.estimatedMinutes ?? 5} min`}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -146,10 +258,53 @@ export function CourseOverviewView({
           <CourseHeroCover courseId={courseId} manifest={manifest} />
         </section>
 
-        {manifest.decks && manifest.decks.length > 0 && (
+        <div className="cv2-overview-tabs" role="tablist" aria-label="Course view">
+          <button
+            type="button"
+            role="tab"
+            className={`cv2-overview-tab${activeTab === "map" ? " is-active" : ""}`}
+            aria-selected={activeTab === "map"}
+            onClick={() => setActiveTab("map")}
+          >
+            Mastery map
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className={`cv2-overview-tab${activeTab === "curriculum" ? " is-active" : ""}`}
+            aria-selected={activeTab === "curriculum"}
+            onClick={() => setActiveTab("curriculum")}
+          >
+            Curriculum
+          </button>
+          {hasDecks && manifest.decks && (
+            <button
+              type="button"
+              role="tab"
+              className={`cv2-overview-tab${activeTab === "decks" ? " is-active" : ""}`}
+              aria-selected={activeTab === "decks"}
+              onClick={() => setActiveTab("decks")}
+            >
+              Quiz decks ({fmtNumber(manifest.decks.length)})
+            </button>
+          )}
+        </div>
+
+        {activeTab === "map" && (
+          <KnowledgeGraph
+            skills={skillGraph}
+            units={manifest.units}
+            progress={state}
+            fsrsStatus={fsrsStatus}
+            refreshThreshold={manifest.etude === "course/3" ? manifest.masteryPolicy?.refreshThreshold : undefined}
+            onOpenLesson={(lessonId) => onOpenLesson(lessonId)}
+          />
+        )}
+
+        {activeTab === "decks" && manifest.decks && manifest.decks.length > 0 && (
           <section aria-label="Bundled quiz decks">
             <div className="cv2-sec-head">
-              <h2 className="cv2-sec-title">Quiz Decks</h2>
+              <h2 className="cv2-sec-title">Quiz decks</h2>
               <span className="cv2-sec-meta">
                 Spaced-repetition flashcards paired with each unit
               </span>
@@ -196,7 +351,7 @@ export function CourseOverviewView({
                           onClick={() => navigate(`/study?deck=${enc(deck.deckName)}`)}
                         >
                           <Play size={12} className="fill-current" aria-hidden="true" />
-                          <span>Study Deck</span>
+                          <span>Study deck</span>
                         </button>
                       ) : (
                         <button
@@ -221,92 +376,95 @@ export function CourseOverviewView({
           </section>
         )}
 
-        <section aria-label="Course curriculum">
-          <div className="cv2-sec-head">
-            <h2 className="cv2-sec-title">Curriculum</h2>
-            <span className="cv2-sec-meta">
-              {fmtNumber(manifest.units.length)} {manifest.units.length === 1 ? "unit" : "units"} ·{" "}
-              {fmtNumber(totalCount)} {totalCount === 1 ? "lesson" : "lessons"}
-            </span>
-          </div>
+        {activeTab === "curriculum" && (
+          <section aria-label="Course curriculum">
+            <div className="cv2-sec-head">
+              <h2 className="cv2-sec-title">Curriculum</h2>
+              <span className="cv2-sec-meta">
+                {fmtNumber(manifest.units.length)} {manifest.units.length === 1 ? "unit" : "units"} ·{" "}
+                {fmtNumber(totalCount)} {totalCount === 1 ? "lesson" : "lessons"}
+              </span>
+            </div>
 
-          <div className="cv2-units">
-            {manifest.units.map((unit) => {
-              const unitDone = unit.lessons.reduce(
-                (acc, l) => acc + (state.completedLessons[l.id] ? 1 : 0),
-                0,
-              );
-              const unitComplete = unit.lessons.length > 0 && unitDone >= unit.lessons.length;
-              return (
-                <article key={unit.id} className="cv2-unit" data-course-unit={unit.id}>
-                  <header className="cv2-unit-head">
-                    <div className="min-w-0">
-                      <div className="cv2-unit-kicker">Unit {unit.number}</div>
-                      <h3 className="cv2-unit-title">
-                        <InlineMathText text={unit.title} />
-                      </h3>
-                      {unit.summary && (
-                        <div className="cv2-unit-summary">
-                          <Markdown>{unit.summary}</Markdown>
-                        </div>
-                      )}
-                    </div>
-                    <span className={`cv2-unit-pill${unitComplete ? " is-done" : ""}`}>
-                      {unitComplete && <Check size={12} strokeWidth={2.4} aria-hidden="true" />}
-                      <span>
-                        {fmtNumber(unitDone)} / {fmtNumber(unit.lessons.length)}
+            <div className="cv2-units">
+              {manifest.units.map((unit) => {
+                const unitDone = unit.lessons.reduce(
+                  (acc, l) => acc + (state.completedLessons[l.id] ? 1 : 0),
+                  0,
+                );
+                const unitComplete = unit.lessons.length > 0 && unitDone >= unit.lessons.length;
+                return (
+                  <article key={unit.id} className="cv2-unit" data-course-unit={unit.id}>
+                    <header className="cv2-unit-head">
+                      <div className="min-w-0">
+                        <div className="cv2-unit-kicker">Unit {unit.number}</div>
+                        <h3 className="cv2-unit-title">
+                          <InlineMathText text={unit.title} />
+                        </h3>
+                        {unit.summary && (
+                          <div className="cv2-unit-summary">
+                            <Markdown>{unit.summary}</Markdown>
+                          </div>
+                        )}
+                      </div>
+                      <span className={`cv2-unit-pill${unitComplete ? " is-done" : ""}`}>
+                        {unitComplete && <Check size={12} strokeWidth={2.4} aria-hidden="true" />}
+                        <span>
+                          {fmtNumber(unitDone)} / {fmtNumber(unit.lessons.length)}
+                        </span>
                       </span>
-                    </span>
-                  </header>
+                    </header>
 
-                  <div className="cv2-lesson-list">
-                    {unit.lessons.map((lesson, idx) => {
-                      const isDone = Boolean(state.completedLessons[lesson.id]);
-                      const isNext = nextLessonEntry?.lesson.id === lesson.id && !isDone;
-                      const kindInfo = inferLessonKind(lesson);
-                      return (
-                        <button
-                          key={lesson.id}
-                          type="button"
-                          className="cv2-lesson-row"
-                          data-course-lesson={lesson.id}
-                          onClick={() => onOpenLesson(lesson.id)}
-                        >
-                          <span
-                            className={`cv2-lesson-check${isDone ? " is-done" : isNext ? " is-next" : ""}`}
-                            aria-hidden="true"
+                    <div className="cv2-lesson-list">
+                      {unit.lessons.map((lesson, idx) => {
+                        const isDone = Boolean(state.completedLessons[lesson.id]);
+                        const isPlacedOut = !isDone && placedOutLessonIds.has(lesson.id);
+                        const isNext = nextLessonEntry?.lesson.id === lesson.id && !isDone;
+                        const kindInfo = inferLessonKind(lesson);
+                        return (
+                          <button
+                            key={lesson.id}
+                            type="button"
+                            className="cv2-lesson-row"
+                            data-course-lesson={lesson.id}
+                            onClick={() => onOpenLesson(lesson.id)}
                           >
-                            {isDone ? <Check size={13} strokeWidth={2.5} /> : idx + 1}
-                          </span>
-                          <span className="cv2-lesson-info">
-                            <span className="cv2-lesson-title">
-                              <InlineMathText text={lesson.title} />
+                            <span
+                              className={`cv2-lesson-check${isDone ? " is-done" : isNext ? " is-next" : ""}`}
+                              aria-hidden="true"
+                            >
+                              {isDone ? <Check size={13} strokeWidth={2.5} /> : isPlacedOut ? "◇" : idx + 1}
                             </span>
-                            {(lesson.subtitle || lesson.summary) && (
-                              <span className="cv2-lesson-sub">
-                                <InlineMathText text={lesson.subtitle || lesson.summary || ""} />
+                            <span className="cv2-lesson-info">
+                              <span className="cv2-lesson-title">
+                                <InlineMathText text={lesson.title} />
                               </span>
-                            )}
-                          </span>
-                          <span className="cv2-lesson-meta">
-                            <span className="cv2-kind-badge">
-                              <LessonKindIcon kind={kindInfo.kind} />
-                              <span>{kindInfo.label}</span>
+                              {(lesson.subtitle || lesson.summary) && (
+                                <span className="cv2-lesson-sub">
+                                  <InlineMathText text={lesson.subtitle || lesson.summary || ""} />
+                                </span>
+                              )}
                             </span>
-                            {typeof lesson.minutes === "number" && lesson.minutes > 0 && (
-                              <span>{fmtNumber(lesson.minutes)} min</span>
-                            )}
-                            <ChevronRight size={15} aria-hidden="true" />
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
+                            <span className="cv2-lesson-meta">
+                              <span className="cv2-kind-badge">
+                                <LessonKindIcon kind={kindInfo.kind} />
+                                <span>{kindInfo.label}</span>
+                              </span>
+                              {typeof lesson.minutes === "number" && lesson.minutes > 0 && (
+                                <span>{fmtNumber(lesson.minutes)} min</span>
+                              )}
+                              <ChevronRight size={15} aria-hidden="true" />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
     </div>
   );

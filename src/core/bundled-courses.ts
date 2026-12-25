@@ -9,9 +9,11 @@ import {
   courseMediaMime,
   coursesFor,
   deriveCourseV2Lessons,
+  flattenLessonBlocks,
+  isStructuredCourse,
   type CourseMediaAsset,
   type CoursePackage,
-  type CourseV2Manifest,
+  type CourseStructuredManifest,
   type InstalledCourse,
 } from "./courses.ts";
 import { BUNDLED_CATALOG_1, type BundledCourseEntry } from "./bundled-courses-catalog-1.ts";
@@ -59,13 +61,13 @@ async function readBundledOptional(url: URL): Promise<Uint8Array | null> {
   return new Uint8Array(await r.arrayBuffer());
 }
 
-function readLocalManifestSync(entry: BundledCourseEntry): CourseV2Manifest | null {
+function readLocalManifestSync(entry: BundledCourseEntry): CourseStructuredManifest | null {
   if (entry.manifestUrl.protocol !== "file:") return null;
   const filePath = fileURLToPath(entry.manifestUrl);
   if (!existsSync(filePath)) return null;
   try {
-    const parsed = JSON.parse(readFileSync(filePath, "utf8")) as CourseV2Manifest;
-    return parsed?.etude === "course/2" ? parsed : null;
+    const parsed = JSON.parse(readFileSync(filePath, "utf8")) as CourseStructuredManifest;
+    return parsed && isStructuredCourse(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -119,14 +121,23 @@ export async function loadBundledCourse(id: string): Promise<CoursePackage> {
   if (!rawManifest) {
     throw new EtudeError(`bundled course "${id}" assets are not present in this install`, 404);
   }
-  let manifest: CourseV2Manifest;
+  let manifest: CourseStructuredManifest;
   try {
-    manifest = JSON.parse(new TextDecoder().decode(rawManifest)) as CourseV2Manifest;
+    manifest = JSON.parse(new TextDecoder().decode(rawManifest)) as CourseStructuredManifest;
   } catch (e) {
     throw new EtudeError(`bundled course "${id}" manifest is invalid JSON: ${(e as Error).message}`, 500);
   }
-  if (manifest?.etude !== "course/2") {
-    throw new EtudeError(`bundled course "${id}" must declare etude: "course/2"`, 500);
+  if (!manifest || !isStructuredCourse(manifest)) {
+    throw new EtudeError(`bundled course "${id}" must declare etude: "course/2" or "course/3"`, 500);
+  }
+  if (manifest.etude === "course/3") {
+    manifest = {
+      ...manifest,
+      units: manifest.units.map((u) => ({
+        ...u,
+        lessons: u.lessons.map((l) => (Array.isArray(l.blocks) ? l : { ...l, blocks: flattenLessonBlocks(l) })),
+      })),
+    };
   }
   if (!manifest.lessons || manifest.lessons.length === 0) {
     manifest = { ...manifest, lessons: deriveCourseV2Lessons(manifest) };

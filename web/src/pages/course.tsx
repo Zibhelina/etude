@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, Download, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type InstalledCourseInfo } from "@/lib/api";
-import { isCourseV2Manifest } from "@/lib/api/courses";
+import { isStructuredCourseManifest } from "@/lib/api/courses";
 import { useI18n } from "@/lib/i18n";
 import { usePhone } from "@/lib/phone";
 import { navigate } from "@/lib/router";
@@ -23,6 +23,7 @@ import { courseProgressLabel } from "@/components/library-courses";
 import { SessionTop } from "./study/session-top";
 import { CourseSkeleton } from "./study/session-skeleton";
 import { CourseV2Player } from "./course/player";
+import type { CoursePlayerSaveControl } from "./course/player-helpers";
 import "./study-desktop.css";
 
 const COURSE_THEME_VARS = [
@@ -116,6 +117,7 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
   courseRef.current = course;
   const saveTimer = useRef<number | null>(null);
   const reader = useRef<CourseReader | null>(null);
+  const playerSaveControlRef = useRef<CoursePlayerSaveControl | null>(null);
 
   useEffect(() => {
     setFrameReady(false);
@@ -166,7 +168,7 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
 
   // Serverless mode: fetch legacy course/1 HTML from the local worker and render via srcDoc with the page's CSP nonce.
   useEffect(() => {
-    if (!local || !course || isCourseV2Manifest(course.manifest)) {
+    if (!local || !course || isStructuredCourseManifest(course.manifest)) {
       setLocalHtml(null);
       return;
     }
@@ -317,6 +319,7 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
     pendingSave.deleting = new Promise<void>((resolve) => { finish = resolve; });
     setBusy(true);
     try {
+      await playerSaveControlRef.current?.cancelPendingSave();
       await pendingSave.writing;
       if (remove) await api.removeCourse(id);
       else await api.resetCourseProgress(id);
@@ -324,6 +327,7 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
       pendingSave.generation = ++nextGeneration;
       pendingSave.current = null;
     } catch (e) {
+      playerSaveControlRef.current?.resumeSaving();
       if (pendingSave.current) scheduleSave();
       toast.error(t(remove ? "decks.courses.removeError" : "decks.courses.resetError"), { description: (e as Error).message });
       return;
@@ -392,13 +396,14 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
     );
   }
 
-  if (course && isCourseV2Manifest(course.manifest)) {
+  if (course && isStructuredCourseManifest(course.manifest)) {
     return (
       <div className="sx flex h-full min-h-0 flex-col overflow-hidden bg-background phone:h-auto phone:min-h-dvh phone:overflow-visible" data-course-page={id}>
         <CourseV2Player
           course={course}
           manifest={course.manifest}
           initialLessonId={lesson}
+          saveControlRef={playerSaveControlRef}
           onCourseUpdated={(updated) => setCourse(updated)}
           onResetProgress={() => resetProgressOrRemoveCourse("reset")}
           onExportCourse={exportPkg}
@@ -486,8 +491,8 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
                 </>
               ) : (
                 <div className="mx-auto flex flex-col items-center gap-1.5">
-                  <div className="m-shimmer h-4 w-32 rounded-full" />
-                  <div className="m-shimmer h-3 w-20 rounded-full" />
+                  <div className="m-shimmer h-4 w-32 rounded-[6px]" />
+                  <div className="m-shimmer h-3 w-20 rounded-[6px]" />
                 </div>
               )}
             </div>
@@ -531,23 +536,23 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
           <>
             {phone && !frameReady && (
               <div className="m-reveal pointer-events-none absolute inset-0 z-10 flex flex-col gap-5 bg-background px-5 pt-7" aria-hidden="true">
-                <div className="m-shimmer h-3 w-28 rounded-full" />
+                <div className="m-shimmer h-3 w-28 rounded-[6px]" />
                 <div className="flex flex-col gap-2.5">
-                  <div className="m-shimmer h-8 w-[82%] rounded-xl" />
-                  <div className="m-shimmer h-8 w-[58%] rounded-xl" />
+                  <div className="m-shimmer h-7 w-[82%] rounded-[6px]" />
+                  <div className="m-shimmer h-7 w-[58%] rounded-[6px]" />
                 </div>
                 <div className="flex gap-2">
-                  <div className="m-shimmer h-7 w-20 rounded-full" />
-                  <div className="m-shimmer h-7 w-20 rounded-full" />
-                  <div className="m-shimmer h-7 w-24 rounded-full" />
+                  <div className="m-shimmer h-7 w-20 rounded-[8px]" />
+                  <div className="m-shimmer h-7 w-20 rounded-[8px]" />
+                  <div className="m-shimmer h-7 w-24 rounded-[8px]" />
                 </div>
                 <div className="flex flex-col gap-2.5 pt-2">
-                  <div className="m-shimmer h-4 w-full rounded-full" />
-                  <div className="m-shimmer h-4 w-[94%] rounded-full" />
-                  <div className="m-shimmer h-4 w-[86%] rounded-full" />
-                  <div className="m-shimmer h-4 w-[68%] rounded-full" />
+                  <div className="m-shimmer h-4 w-full rounded-[6px]" />
+                  <div className="m-shimmer h-4 w-[94%] rounded-[6px]" />
+                  <div className="m-shimmer h-4 w-[86%] rounded-[6px]" />
+                  <div className="m-shimmer h-4 w-[68%] rounded-[6px]" />
                 </div>
-                <div className="m-shimmer mt-2 h-40 w-full rounded-[22px]" />
+                <div className="m-shimmer mt-2 h-40 w-full rounded-[12px]" />
               </div>
             )}
             <iframe
@@ -570,23 +575,23 @@ export function CoursePage({ id, lesson }: { id: string; lesson?: string | null 
           </>
         ) : phone ? (
           <div className="m-reveal flex size-full flex-col gap-5 bg-background px-5 pt-7" aria-label={t("decks.course.loading")}>
-            <div className="m-shimmer h-3 w-28 rounded-full" />
+            <div className="m-shimmer h-3 w-28 rounded-[6px]" />
             <div className="flex flex-col gap-2.5">
-              <div className="m-shimmer h-8 w-[82%] rounded-xl" />
-              <div className="m-shimmer h-8 w-[58%] rounded-xl" />
+              <div className="m-shimmer h-7 w-[82%] rounded-[6px]" />
+              <div className="m-shimmer h-7 w-[58%] rounded-[6px]" />
             </div>
             <div className="flex gap-2">
-              <div className="m-shimmer h-7 w-20 rounded-full" />
-              <div className="m-shimmer h-7 w-20 rounded-full" />
-              <div className="m-shimmer h-7 w-24 rounded-full" />
+              <div className="m-shimmer h-7 w-20 rounded-[8px]" />
+              <div className="m-shimmer h-7 w-20 rounded-[8px]" />
+              <div className="m-shimmer h-7 w-24 rounded-[8px]" />
             </div>
             <div className="flex flex-col gap-2.5 pt-2">
-              <div className="m-shimmer h-4 w-full rounded-full" />
-              <div className="m-shimmer h-4 w-[94%] rounded-full" />
-              <div className="m-shimmer h-4 w-[86%] rounded-full" />
-              <div className="m-shimmer h-4 w-[68%] rounded-full" />
+              <div className="m-shimmer h-4 w-full rounded-[6px]" />
+              <div className="m-shimmer h-4 w-[94%] rounded-[6px]" />
+              <div className="m-shimmer h-4 w-[86%] rounded-[6px]" />
+              <div className="m-shimmer h-4 w-[68%] rounded-[6px]" />
             </div>
-            <div className="m-shimmer mt-2 h-40 w-full rounded-[22px]" />
+            <div className="m-shimmer mt-2 h-40 w-full rounded-[12px]" />
           </div>
         ) : (
           <CourseSkeleton label={t("decks.course.loading")} />

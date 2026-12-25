@@ -10,7 +10,7 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from "react";
-import type { WidgetProps } from "./calc-plot";
+import type { WidgetChallengeSpec, WidgetGoalTelemetry, WidgetProps } from "./calc-plot";
 import { CourseMath, InlineMathText } from "./math-label";
 import { CourseWidgetSkeleton } from "./skeleton";
 
@@ -22,6 +22,8 @@ export interface CourseWidgetBlockInput {
   title?: string;
   caption?: string;
   config?: Record<string, unknown>;
+  challenge?: WidgetChallengeSpec;
+  frameless?: boolean;
   [key: string]: unknown;
 }
 
@@ -58,6 +60,7 @@ export function lazyWidgetFromMap(
 const loadEtudimWidget = () => import("./widget-etudim");
 const loadCalcWidgets = () => import("./calc-widgets");
 const loadCalcWidgetsV2 = () => import("./calc-widgets-v2");
+const loadCalcWidgetsV3 = () => import("./widget-calc-v3");
 const loadChemWidgets = () => import("./chem-widgets");
 const loadChemWidgetsV2 = () => import("./chem-widgets-v2");
 const loadLaWidgets = () => import("./la-widgets");
@@ -84,6 +87,10 @@ export const RiemannIntegralWidget = lazyWidget(loadCalcWidgets, "RiemannIntegra
 export const FtcAccumulatorWidget = lazyWidget(loadCalcWidgets, "FtcAccumulatorWidget");
 export const TaylorApproximatorWidget = lazyWidget(loadCalcWidgetsV2, "TaylorApproximatorWidget");
 export const VolumeRevolverWidget = lazyWidget(loadCalcWidgetsV2, "VolumeRevolverWidget");
+export const BottleCovariationWidget = lazyWidget(loadCalcWidgetsV3, "BottleCovariationWidget");
+export const CirclePeelerWidget = lazyWidget(loadCalcWidgetsV3, "CirclePeelerWidget");
+export const GearboxChainWidget = lazyWidget(loadCalcWidgetsV3, "GearboxChainWidget");
+export const PathologyZoomWidget = lazyWidget(loadCalcWidgetsV3, "PathologyZoomWidget");
 export const AtomBuilderWidget = lazyWidget(loadChemWidgets, "AtomBuilderWidget");
 export const PeriodicTrendsWidget = lazyWidget(loadChemWidgets, "PeriodicTrendsWidget");
 export const BondPolarityWidget = lazyWidget(loadChemWidgets, "BondPolarityWidget");
@@ -168,6 +175,10 @@ export const COURSE_WIDGET_REGISTRY: Readonly<Record<string, LazyCourseWidget>> 
   "ftc-accumulator": FtcAccumulatorWidget,
   "taylor-approximator": TaylorApproximatorWidget,
   "volume-revolver": VolumeRevolverWidget,
+  "bottle-covariation": BottleCovariationWidget,
+  "circle-peeler": CirclePeelerWidget,
+  "gearbox-chain": GearboxChainWidget,
+  "pathology-zoom": PathologyZoomWidget,
 
   // High School Chemistry
   "atom-builder": AtomBuilderWidget,
@@ -312,13 +323,31 @@ class WidgetErrorBoundary extends Component<WidgetBoundaryProps, WidgetBoundaryS
   }
 }
 
-export function CourseWidgetBlockView({ block }: { block: CourseWidgetBlockInput }) {
+export function CourseWidgetBlockView({
+  block,
+  challenge,
+  onGoalChange,
+  frameless,
+  solved,
+}: {
+  block: CourseWidgetBlockInput;
+  challenge?: WidgetChallengeSpec;
+  onGoalChange?: (telemetry: WidgetGoalTelemetry) => void;
+  frameless?: boolean;
+  solved?: boolean;
+}) {
   const kind = String(block.widgetType ?? block.widget ?? "").trim();
   const WidgetComponent = isRegisteredCourseWidget(kind) ? COURSE_WIDGET_REGISTRY[kind] : null;
   const resetKey = `${kind}:${block.id ?? ""}`;
+  const effectiveChallenge = challenge ?? block.challenge;
+  const effectiveFrameless = frameless ?? Boolean(block.frameless);
 
   return (
-    <section className="cw-root" data-widget-type={kind || "unknown"}>
+    <section
+      className={effectiveFrameless ? "cw-root cw-frameless" : "cw-root"}
+      data-widget-type={kind || "unknown"}
+      data-frameless={effectiveFrameless ? "true" : undefined}
+    >
       {(block.title || block.caption) && (
         <header className="cw-header">
           {block.title && (
@@ -335,8 +364,14 @@ export function CourseWidgetBlockView({ block }: { block: CourseWidgetBlockInput
       )}
       {WidgetComponent ? (
         <WidgetErrorBoundary resetKey={resetKey} kind={kind}>
-          <Suspense fallback={<CourseWidgetSkeleton />}>
-            <WidgetComponent config={block.config} />
+          <Suspense fallback={<CourseWidgetSkeleton compact={effectiveFrameless} />}>
+            <WidgetComponent
+              config={block.config}
+              challenge={effectiveChallenge}
+              onGoalChange={onGoalChange}
+              frameless={effectiveFrameless}
+              solved={solved}
+            />
           </Suspense>
         </WidgetErrorBoundary>
       ) : (
@@ -349,4 +384,4 @@ export function CourseWidgetBlockView({ block }: { block: CourseWidgetBlockInput
 }
 
 export { CourseMath, InlineMathText, CourseWidgetSkeleton };
-export type { WidgetProps };
+export type { WidgetProps, WidgetGoalTelemetry, WidgetChallengeSpec };

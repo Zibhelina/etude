@@ -1,0 +1,469 @@
+/* Etude Courses v3 — Dual-Lens Guided Flow Player & Next Best Step Strip
+ * Pure achromatic Open Editorial Canvas across Obsidian / Snow / Paper / OLED,
+ * 3px segmented beat rail (--et-r-micro: 4px), centered 740px stage, sticky quiet footer,
+ * @container split-pane responsiveness, zero boxed-card soup, zero uppercase eyebrows. */
+
+.cv3-guided-shell {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ---- Top 3px Segmented Beat Rail ---- */
+.cv3-beat-rail-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 780px;
+  margin-inline: auto;
+  padding: 10px clamp(16px, 3vw, 24px) 6px;
+}
+
+.cv3-beat-rail {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.cv3-beat-seg {
+  position: relative;
+  flex: 1;
+  min-width: 8px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.cv3-beat-seg::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: var(--et-r-micro, 4px);
+  background: var(--muted);
+  transition: background-color 160ms ease, height 140ms ease;
+}
+
+.cv3-beat-seg:hover::before {
+  height: 5px;
+  background: color-mix(in oklab, var(--foreground) 35%, var(--muted));
+}
+
+.cv3-beat-seg.is-done::before {
+  background: var(--foreground);
+}
+
+.cv3-beat-seg.is-mastered::before {
+  background: var(--success);
+}
+
+.cv3-beat-seg.is-active::before {
+  height: 4px;
+  background: var(--primary);
+}
+
+.cv3-beat-seg.is-retry::before {
+  background: color-mix(in oklab, var(--learn) 75%, var(--muted));
+}
+
+.cv3-beat-seg:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: var(--et-r-micro, 4px);
+}
+
+.cv3-beat-counter {
+  flex: none;
+  font-size: 12px;
+  font-weight: 530;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+/* ---- Centered 740px Open Editorial Canvas Stage ---- */
+.cv3-guided-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: clip;
+  scroll-behavior: smooth;
+}
+
+.cv3-guided {
+  width: 100%;
+  max-width: 740px;
+  margin-inline: auto;
+  padding: 12px clamp(16px, 3vw, 24px) 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cv3-beat-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cv3-beat-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+  font-size: 12.5px;
+  font-weight: 520;
+  color: var(--muted-foreground);
+}
+
+.cv3-beat-context-unit {
+  min-width: 0;
+}
+
+.cv3-beat-context-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.cv3-beat-context-kind::before {
+  content: "·";
+  opacity: 0.65;
+}
+
+.cv3-beat-lesson-title {
+  margin: 0;
+  font-size: clamp(1.38rem, 2.5vw, 1.8rem);
+  font-weight: 630;
+  line-height: 1.16;
+  letter-spacing: -0.028em;
+  color: var(--foreground);
+}
+
+.cv3-beat-title {
+  margin: 0;
+  font-size: clamp(1.12rem, 1.9vw, 1.38rem);
+  font-weight: 610;
+  line-height: 1.24;
+  letter-spacing: -0.024em;
+  color: var(--foreground);
+}
+
+.cv3-beat-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.cv3-beat-reveal {
+  padding-top: 20px;
+  border-top: 1px solid var(--et-hairline, var(--border));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  animation: cv3-fade-in 180ms ease-out;
+}
+
+.cv3-beat-reveal-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--success);
+}
+
+@keyframes cv3-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---- Sticky Quiet Bottom Action Bar ---- */
+.cv3-guided-footer {
+  flex: none;
+  border-top: 1px solid var(--et-hairline, var(--border));
+  background: var(--background);
+  z-index: 15;
+}
+
+.cv3-guided-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  max-width: 780px;
+  min-height: 56px;
+  margin-inline: auto;
+  padding: 8px clamp(16px, 3vw, 24px);
+}
+
+.cv3-guided-footer-left,
+.cv3-guided-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cv3-footer-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: var(--et-r-control, 8px);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 540;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.cv3-footer-btn:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.cv3-footer-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.cv3-footer-btn.is-ghost {
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+
+.cv3-footer-btn.is-ghost:hover:not(:disabled) {
+  color: var(--foreground);
+  background: var(--muted);
+}
+
+.cv3-footer-btn.cv3-nav-btn--secondary {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-weight: 530;
+}
+
+.cv3-footer-btn.cv3-nav-btn--secondary:hover:not(:disabled) {
+  background: var(--muted);
+  border-color: color-mix(in oklab, var(--foreground) 22%, var(--border));
+  color: var(--foreground);
+}
+
+.cv3-footer-btn.is-primary {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: var(--et-r-md, 12px);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 590;
+}
+
+.cv3-footer-btn.is-primary:hover:not(:disabled) {
+  opacity: 0.9;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+/* Phone sticky footer safe area */
+[data-device="phone"] .cv3-guided {
+  padding-bottom: 88px;
+}
+
+[data-device="phone"] .cv3-guided-footer {
+  position: sticky;
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+[data-device="phone"] .cv3-guided-footer-inner {
+  min-height: 60px;
+}
+
+[data-device="phone"] .cv3-footer-btn {
+  min-height: 44px;
+}
+
+[data-device="phone"] .cv3-footer-btn.is-primary {
+  min-height: 46px;
+}
+
+/* Container-responsive narrow split pane */
+@container (max-width: 540px) {
+  .cv3-beat-rail-bar {
+    padding-inline: 14px;
+  }
+
+  .cv3-guided {
+    padding: 10px 14px 32px;
+    gap: 10px;
+  }
+
+  .cv3-beat-context {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .cv3-beat-context-kind {
+    font-size: 11.5px;
+    color: color-mix(in oklab, var(--muted-foreground) 85%, transparent);
+  }
+
+  .cv3-beat-context-kind::before {
+    content: none;
+  }
+
+  .cv3-guided-footer-inner {
+    padding-inline: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv3-beat-reveal {
+    animation: none;
+  }
+
+  .cv3-beat-seg::before {
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Calm "Next Best Step" Daily Launcher Strip (/courses)
+   ========================================================================== */
+.cv3-next-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 16px 0;
+  margin-bottom: 26px;
+  border-top: 1px solid var(--et-hairline, var(--border));
+  border-bottom: 1px solid var(--et-hairline, var(--border));
+}
+
+.cv3-next-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.cv3-next-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+}
+
+.cv3-next-kicker.is-due {
+  color: var(--learn);
+}
+
+.cv3-next-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  color: var(--foreground);
+}
+
+.cv3-next-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.cv3-next-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: none;
+}
+
+.cv3-next-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: var(--et-r-control, 8px);
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 580;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.cv3-next-primary:hover {
+  opacity: 0.9;
+}
+
+.cv3-next-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--et-r-control, 8px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 520;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cv3-next-link:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+@media (pointer: coarse) {
+  .cv3-next-primary,
+  .cv3-next-link {
+    min-height: 44px;
+  }
+}

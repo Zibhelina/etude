@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { isCourseV2Manifest } from "@/lib/api/courses";
-import type { BundledCourseSummary, InstalledCourseInfo } from "@/lib/api/types/courses";
+import { isStructuredCourseManifest } from "@/lib/api/courses";
+import type { BundledCourseSummary, CourseFsrsStatus, InstalledCourseInfo } from "@/lib/api/types/courses";
 import { announceDataChange } from "@/lib/agent-events";
 import { DATA_EVENT } from "@/lib/agent";
 import { haptic } from "@/lib/haptics";
@@ -47,6 +47,8 @@ import {
   courseLevel,
   courseSubject,
 } from "./courses-cards";
+import { CourseNextStepStrip } from "./course/v3/course-next-step-strip";
+import type { NextBestStepRecommendation } from "./course/v3/v3-types";
 import "./courses.css";
 
 const enc = encodeURIComponent;
@@ -55,6 +57,7 @@ export function CoursesPage() {
   const { t, fmtNumber } = useI18n();
   const phone = usePhone();
   const [courses, setCourses] = useState<InstalledCourseInfo[] | null>(null);
+  const [fsrsByCourse, setFsrsByCourse] = useState<Record<string, CourseFsrsStatus | undefined>>({});
   const [bundled, setBundled] = useState<BundledCourseSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -76,10 +79,30 @@ export function CoursesPage() {
     const p = api
       .courses()
       .then((res) => {
-        setCourses(res.courses ?? []);
+        const list = res.courses ?? [];
+        setCourses(list);
         setBundled(res.bundled ?? []);
         setError(null);
         lastFetchedRef.current = Date.now();
+        const structured = list.filter((c) => isStructuredCourseManifest(c.manifest));
+        if (structured.length > 0) {
+          void Promise.all(
+            structured.map(async (c) => {
+              try {
+                const st = await api.courseFsrsStatus(c.id);
+                return [c.id, st] as const;
+              } catch {
+                return [c.id, undefined] as const;
+              }
+            }),
+          ).then((entries) => {
+            const map: Record<string, CourseFsrsStatus | undefined> = {};
+            for (const [id, st] of entries) map[id] = st;
+            setFsrsByCourse(map);
+          });
+        } else {
+          setFsrsByCourse({});
+        }
       })
       .catch((e) => {
         setError((e as Error).message || t("decks.course.loadError"));
@@ -117,21 +140,27 @@ export function CoursesPage() {
     [bundled],
   );
 
-  // Dynamic subject filter chips across installed and available featured courses.
+  const hasCatalog = uninstalledBundled.length > 0;
+
+  // Dynamic subject filter chips: live inside Featured Courses when the catalog is present,
+  // or filter installed courses when all bundled courses are already installed.
   const subjects = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const c of installedList) {
-      const s = courseSubject(c);
-      if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
-    }
-    for (const b of uninstalledBundled) {
-      if (b.subject?.trim()) {
-        const s = b.subject.trim();
-        counts.set(s, (counts.get(s) ?? 0) + 1);
+    if (hasCatalog) {
+      for (const b of uninstalledBundled) {
+        if (b.subject?.trim()) {
+          const s = b.subject.trim();
+          counts.set(s, (counts.get(s) ?? 0) + 1);
+        }
+      }
+    } else {
+      for (const c of installedList) {
+        const s = courseSubject(c);
+        if (s) counts.set(s, (counts.get(s) ?? 0) + 1);
       }
     }
     return Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [installedList, uninstalledBundled]);
+  }, [hasCatalog, installedList, uninstalledBundled]);
 
   useEffect(() => {
     if (subject !== "all" && !subjects.some(([s]) => s === subject)) {
@@ -144,7 +173,7 @@ export function CoursesPage() {
   const filteredInstalled = useMemo(() => {
     return installedList.filter((c) => {
       const subj = courseSubject(c);
-      if (subject !== "all" && subj !== subject) return false;
+      if (!hasCatalog && subject !== "all" && subj !== subject) return false;
       if (!q) return true;
       const hay = [
         c.manifest.name,
@@ -158,7 +187,7 @@ export function CoursesPage() {
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [installedList, subject, q]);
+  }, [hasCatalog, installedList, subject, q]);
 
   const filteredBundled = useMemo(() => {
     return uninstalledBundled.filter((b) => {
@@ -177,12 +206,42 @@ export function CoursesPage() {
       setPhoneNavDir("push");
     }
     let lessonId: string | null = null;
-    if (target !== "overview" && isCourseV2Manifest(c.manifest)) {
-      const firstId = c.manifest.units.flatMap((u) => u.lessons)[0]?.id ?? null;
+    if (target !== "overview" && isStructuredCourseManifest(c.manifest)) {
+      let firstId: string | null = null;
+      for (const u of c.manifest.units) {
+        if (u.lessons[0]?.id) {
+          firstId = u.lessons[0].id;
+          break;
+        }
+      }
       lessonId = target === "resume" ? (c.progress.currentId || firstId) : firstId;
     }
     const lessonParam = lessonId ? `&lesson=${enc(lessonId)}` : "";
     navigate(`/course?id=${enc(c.id)}${lessonParam}`);
+  };
+
+  const handleNextBestStep = (rec: NextBestStepRecommendation) => {
+    if (phone) {
+      haptic("light");
+      setPhoneNavDir("push");
+    }
+    if (rec.kind === "diagnostic-placement") {
+      navigate(`/course?id=${enc(rec.courseId)}&diagnostic=1`);
+      return;
+    }
+    if (rec.lessonId) {
+      navigate(`/course?id=${enc(rec.courseId)}&lesson=${enc(rec.lessonId)}`);
+      return;
+    }
+    navigate(`/course?id=${enc(rec.courseId)}&tab=map`);
+  };
+
+  const handleViewMasteryMap = (courseId: string) => {
+    if (phone) {
+      haptic("light");
+      setPhoneNavDir("push");
+    }
+    navigate(`/course?id=${enc(courseId)}&tab=map`);
   };
 
   const handleImportCourse = () => {
@@ -340,7 +399,10 @@ export function CoursesPage() {
     }
   };
 
-  const subjectChips = subjects.length > 0 && (
+  const showHeaderSubjectChips = !hasCatalog && subjects.length > 1;
+  const showCatalogSubjectChips = hasCatalog && subjects.length > 1;
+
+  const subjectChips = subjects.length > 1 && (
     <div className="crs-chips" role="group" aria-label="Filter by subject">
       <button
         type="button"
@@ -422,6 +484,15 @@ export function CoursesPage() {
         </div>
       )}
 
+      {courses !== null && installedList.length > 0 && !q && (hasCatalog || subject === "all") && (
+        <CourseNextStepStrip
+          courses={installedList}
+          fsrsByCourse={fsrsByCourse}
+          onAction={handleNextBestStep}
+          onViewMasteryMap={handleViewMasteryMap}
+        />
+      )}
+
       {courses !== null && filteredInstalled.length > 0 && (
         <section className="crs-section" aria-label="Installed courses">
           {uninstalledBundled.length > 0 && (
@@ -451,7 +522,7 @@ export function CoursesPage() {
         </section>
       )}
 
-      {courses !== null && filteredBundled.length > 0 && (
+      {courses !== null && (filteredBundled.length > 0 || (hasCatalog && subject !== "all")) && (
         <section className="crs-section" aria-label="Featured courses">
           <div className="crs-section-head">
             <div>
@@ -471,16 +542,34 @@ export function CoursesPage() {
               </Action>
             )}
           </div>
-          <div className="crs-grid">
-            {filteredBundled.map((item) => (
-              <BundledCourseCard
-                key={item.id}
-                item={item}
-                busy={installingAll || installingId === item.id}
-                onInstall={(b) => void handleInstallBundled(b)}
-              />
-            ))}
-          </div>
+          {showCatalogSubjectChips && subjectChips}
+          {filteredBundled.length > 0 ? (
+            <div className="crs-grid">
+              {filteredBundled.map((item) => (
+                <BundledCourseCard
+                  key={item.id}
+                  item={item}
+                  busy={installingAll || installingId === item.id}
+                  onInstall={(b) => void handleInstallBundled(b)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="crs-no-match" role="status">
+              No featured courses match your current filter.
+              <div className="mt-3 flex justify-center">
+                <Action
+                  variant="outline"
+                  onClick={() => {
+                    setQuery("");
+                    setSubject("all");
+                  }}
+                >
+                  Clear filters
+                </Action>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -565,7 +654,7 @@ export function CoursesPage() {
               clearLabel="Clear search"
             />
           )}
-          {subjectChips}
+          {showHeaderSubjectChips && subjectChips}
           {mainContent}
         </div>
         {sheetCourse && (
@@ -680,7 +769,7 @@ export function CoursesPage() {
             </DropdownMenu>
           </div>
         </div>
-        {subjectChips}
+        {showHeaderSubjectChips && subjectChips}
       </header>
 
       {mainContent}

@@ -5,16 +5,18 @@ import { bundledPlugin, bundledPlugins, describePermission, pluginsFor, type Plu
 import {
   ALLOWED_COURSE_MEDIA_MIMES,
   coursesFor,
+  getCourseFsrsStatus,
   installCourseDeck,
-  isCourseV2,
   isSafeCourseMediaName,
+  isStructuredCourse,
   listCourseDecks,
   packageFromHtml,
+  reviewCourseMnemonic,
   type AnyCourseManifest,
   type CourseMediaAsset,
   type CourseMediaMap,
   type CoursePackage,
-  type CourseV2Manifest,
+  type CourseStructuredManifest,
 } from "../core/courses.ts";
 import { installAllBundledCourses, installBundledCourse, listBundledCourses } from "../core/bundled-courses.ts";
 import { isRecord } from "../shared/guards.ts";
@@ -125,9 +127,9 @@ export function extensionRoutes(app: Hono, etude: Etude) {
     >(c);
     const asPackage = (obj: Partial<CoursePackage>): CoursePackage | null => {
       if (!obj || !isRecord(obj.manifest)) return null;
-      if (obj.manifest.etude === "course/2") {
+      if (obj.manifest.etude === "course/2" || obj.manifest.etude === "course/3") {
         return {
-          manifest: obj.manifest as CourseV2Manifest,
+          manifest: obj.manifest as CourseStructuredManifest,
           html: typeof obj.html === "string" ? obj.html : "",
           ...(obj.media !== undefined ? { media: obj.media } : {}),
         };
@@ -145,10 +147,10 @@ export function extensionRoutes(app: Hono, etude: Etude) {
       pkg = asPackage(b.content);
     } else if (b.manifest && isRecord(b.manifest)) {
       pkg = asPackage({ manifest: b.manifest, html: typeof b.html === "string" ? b.html : undefined, media: b.media });
-    } else if (b.etude === "course/2") {
+    } else if (b.etude === "course/2" || b.etude === "course/3") {
       const { media: bodyMedia, source: _source, ...manifestFields } = b;
       pkg = {
-        manifest: manifestFields as unknown as CourseV2Manifest,
+        manifest: manifestFields as unknown as CourseStructuredManifest,
         html: "",
         ...(bodyMedia !== undefined ? { media: bodyMedia } : {}),
       };
@@ -165,7 +167,7 @@ export function extensionRoutes(app: Hono, etude: Etude) {
       });
     }
     if (!pkg) {
-      throw new EtudeError("expected a course/1 ({ manifest, html }), course/2 ({ manifest, media? }), or { html } payload", 400);
+      throw new EtudeError("expected a course/1 ({ manifest, html }), course/2 or course/3 ({ manifest, media? }), or { html } payload", 400);
     }
     const source = b.source === "market" ? "market" : b.source === "bundled" ? "bundled" : "local";
     return c.json(courses.install(pkg, { source }));
@@ -174,7 +176,7 @@ export function extensionRoutes(app: Hono, etude: Etude) {
     const id = c.req.param("id");
     const found = courses.get(id);
     if (!found) throw new EtudeError(`unknown course "${id}"`, 404);
-    if (isCourseV2(found.manifest) && found.manifest.decks?.length) {
+    if (isStructuredCourse(found.manifest) && found.manifest.decks?.length) {
       return c.json({ ...found, decksStatus: listCourseDecks(etude, id) });
     }
     return c.json(found);
@@ -183,6 +185,25 @@ export function extensionRoutes(app: Hono, etude: Etude) {
   app.post("/api/courses/:id/decks/:deckId/install", (c) =>
     c.json(installCourseDeck(etude, c.req.param("id"), c.req.param("deckId"))),
   );
+  app.post("/api/courses/:id/mnemonics/:mnemonicId/review", async (c) => {
+    const b = await body(c);
+    if (typeof b.rating !== "number" || !Number.isInteger(b.rating) || b.rating < 1 || b.rating > 4) {
+      throw new EtudeError("rating must be 1 (again), 2 (hard), 3 (good), or 4 (easy)", 400);
+    }
+    if (b.durationMs !== undefined && (typeof b.durationMs !== "number" || !Number.isFinite(b.durationMs) || b.durationMs < 0)) {
+      throw new EtudeError("durationMs must be a non-negative number", 400);
+    }
+    return c.json(
+      reviewCourseMnemonic(
+        etude,
+        c.req.param("id"),
+        c.req.param("mnemonicId"),
+        b.rating as 1 | 2 | 3 | 4,
+        b.durationMs,
+      ),
+    );
+  });
+  app.get("/api/courses/:id/fsrs-status", (c) => c.json(getCourseFsrsStatus(etude, c.req.param("id"))));
   app.get("/api/courses/:id/media/:name", (c) => {
     const id = c.req.param("id");
     const name = c.req.param("name");

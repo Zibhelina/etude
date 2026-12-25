@@ -5,7 +5,7 @@ import {
   courseHash,
   coursesFor,
   installCourseDeck,
-  isCourseV2,
+  isStructuredCourse,
   listCourseDecks,
   loadCourseSource,
   normalizeCourseMedia,
@@ -63,7 +63,7 @@ command({
   run(ctx) {
     const c = coursesFor(ctx.e).get(ctx.args.id);
     if (!c) throw new CliError(`unknown course "${ctx.args.id}"`, "not_found");
-    if (isCourseV2(c.manifest) && c.manifest.decks?.length) {
+    if (isStructuredCourse(c.manifest) && c.manifest.decks?.length) {
       return { ...c, decksStatus: listCourseDecks(ctx.e, ctx.args.id) };
     }
     return c;

@@ -14,8 +14,8 @@ import {
   MAX_COURSE_MEDIA_TOTAL_BYTES,
   courseMediaMime,
   deriveCourseV2Lessons,
-  isCourseV2,
   isSafeCourseMediaName,
+  isStructuredCourse,
   slugify,
   toUint8Array,
   type AnyCourseManifest,
@@ -24,8 +24,9 @@ import {
   type CourseMediaAsset,
   type CourseMediaMap,
   type CoursePackage,
-  type CourseV2Manifest,
+  type CourseStructuredManifest,
 } from "./courses-types.ts";
+import { checkCourseV3Diagnostic, checkCourseV3LessonBlocks, checkCourseV3Skills } from "./courses-v3-validate.ts";
 
 /** Normalizes either an array of CourseMediaAsset or a base64 map into name-sorted CourseMediaAsset[]. */
 export function normalizeCourseMedia(media: CourseMediaAsset[] | CourseMediaMap | undefined): CourseMediaAsset[] {
@@ -58,8 +59,8 @@ export function serializeCourseMedia(assets: readonly CourseMediaAsset[]): Cours
 export function courseHash(pkg: CoursePackage): string {
   const h = createHash("sha256");
   const sortedManifest = canonicalJson(pkg.manifest);
-  if (pkg.manifest.etude === "course/2") {
-    h.update("course/2\0manifest\0");
+  if (pkg.manifest.etude === "course/2" || pkg.manifest.etude === "course/3") {
+    h.update(`${pkg.manifest.etude}\0manifest\0`);
     h.update(sortedManifest);
     for (const asset of normalizeCourseMedia(pkg.media)) {
       const bytesHash = createHash("sha256").update(asset.data).digest("hex");
@@ -161,6 +162,8 @@ export function checkCourseMedia(media: unknown, errors: string[]) {
 }
 
 export function checkCourseV2(m: Record<string, unknown>, html: unknown, media: unknown, errors: string[]) {
+  const isV3 = m.etude === "course/3";
+  const courseId = typeof m.id === "string" ? m.id : "";
   if (m.subject !== undefined && (typeof m.subject !== "string" || m.subject.length > 80)) errors.push("manifest.subject must be text (up to 80 chars)");
   if (m.level !== undefined && (typeof m.level !== "string" || m.level.length > 80)) errors.push("manifest.level must be text (up to 80 chars)");
   if (m.cover !== undefined && (typeof m.cover !== "string" || !isSafeCourseMediaName(m.cover))) errors.push("manifest.cover must be a safe media asset name");
@@ -169,11 +172,11 @@ export function checkCourseV2(m: Record<string, unknown>, html: unknown, media: 
     errors.push("manifest.estimatedMinutes must be a non-negative number");
   }
 
+  const unitIds = new Set<string>();
+  const lessonIds = new Set<string>();
   if (!Array.isArray(m.units) || m.units.length === 0 || m.units.length > 64) {
     errors.push("manifest.units must be a non-empty array of up to 64 units");
   } else {
-    const unitIds = new Set<string>();
-    const lessonIds = new Set<string>();
     let totalLessons = 0;
     for (let ui = 0; ui < m.units.length; ui++) {
       const u = m.units[ui];
@@ -224,7 +227,9 @@ export function checkCourseV2(m: Record<string, unknown>, html: unknown, media: 
         if (l.minutes !== undefined && (typeof l.minutes !== "number" || !Number.isFinite(l.minutes) || l.minutes < 0)) {
           errors.push(`manifest.units[${ui}].lessons[${li}].minutes must be a non-negative number`);
         }
-        if (!Array.isArray(l.blocks) || l.blocks.length > 200) {
+        if (isV3) {
+          checkCourseV3LessonBlocks(l, `manifest.units[${ui}].lessons[${li}]`, courseId, errors);
+        } else if (!Array.isArray(l.blocks) || l.blocks.length > 200) {
           errors.push(`manifest.units[${ui}].lessons[${li}].blocks must be an array (up to 200 blocks)`);
         } else {
           for (let bi = 0; bi < l.blocks.length; bi++) {
@@ -237,7 +242,12 @@ export function checkCourseV2(m: Record<string, unknown>, html: unknown, media: 
         }
       }
     }
-    if (totalLessons > 256) errors.push("course/2 may contain at most 256 lessons");
+    if (totalLessons > 256) errors.push(`${isV3 ? "course/3" : "course/2"} may contain at most 256 lessons`);
+  }
+
+  if (isV3) {
+    const skillIds = checkCourseV3Skills(m.skills, unitIds, lessonIds, errors);
+    checkCourseV3Diagnostic(m.diagnostic, skillIds, courseId, errors);
   }
 
   if (m.decks !== undefined) {
@@ -318,8 +328,8 @@ export function checkCourse(pkg: unknown): string[] {
   if (!pkg || typeof pkg !== "object" || Array.isArray(pkg)) return ["course package must be an object { manifest, html }"];
   const { manifest: m, html, media } = pkg as { manifest?: unknown; html?: unknown; media?: unknown };
   if (!isRecord(m)) return ["manifest must be an object"];
-  if (m.etude !== "course/1" && m.etude !== "course/2") {
-    errors.push('manifest.etude must be "course/1" or "course/2"');
+  if (m.etude !== "course/1" && m.etude !== "course/2" && m.etude !== "course/3") {
+    errors.push('manifest.etude must be "course/1", "course/2", or "course/3"');
   }
   if (typeof m.id !== "string" || !COURSE_ID.test(m.id)) errors.push("manifest.id must be a lowercase slug (2-64 chars: a-z, 0-9, -)");
   if (typeof m.name !== "string" || !m.name.trim() || m.name.length > 120) errors.push("manifest.name is required (1-120 chars)");
@@ -333,7 +343,7 @@ export function checkCourse(pkg: unknown): string[] {
     errors.push("manifest.tags must be up to 12 short strings");
   }
 
-  if (m.etude === "course/2") {
+  if (m.etude === "course/2" || m.etude === "course/3") {
     checkCourseV2(m, html, media, errors);
     return errors;
   }
@@ -455,7 +465,7 @@ function applyOverrides<T extends AnyCourseManifest>(manifest: T, overrides: Cou
     ...(overrides.icon ? { icon: overrides.icon } : {}),
     ...(overrides.tags ? { tags: overrides.tags } : {}),
   } as T;
-  if (isCourseV2(merged) && (!merged.lessons || merged.lessons.length === 0)) {
+  if (isStructuredCourse(merged) && (!merged.lessons || merged.lessons.length === 0)) {
     merged.lessons = deriveCourseV2Lessons(merged);
   }
   return merged;
@@ -555,7 +565,7 @@ export function loadCourseSource(source: string, overrides: CourseOverrides = {}
   const st = statSync(p);
   if (st.isDirectory()) {
     const cfgPath = join(p, "course.json");
-    let cfg: (CourseConfig & Partial<CourseV2Manifest>) | null = null;
+    let cfg: (CourseConfig & Partial<CourseStructuredManifest>) | null = null;
     if (existsSync(cfgPath)) {
       try {
         cfg = JSON.parse(readFileSync(cfgPath, "utf8"));
@@ -563,8 +573,8 @@ export function loadCourseSource(source: string, overrides: CourseOverrides = {}
         throw new EtudeError(`course.json is invalid JSON: ${(e as Error).message}`, 400);
       }
     }
-    if (cfg && cfg.etude === "course/2") {
-      const manifest = applyOverrides(cfg as CourseV2Manifest, overrides);
+    if (cfg && (cfg.etude === "course/2" || cfg.etude === "course/3")) {
+      const manifest = applyOverrides(cfg as CourseStructuredManifest, overrides);
       const media = loadMediaFolder(p);
       return { manifest, html: "", ...(media.length ? { media } : {}) };
     }
@@ -607,14 +617,14 @@ export function loadCourseSource(source: string, overrides: CourseOverrides = {}
   const pkg = (parsed?.etudeMarket === 1 && parsed?.kind === "course" && parsed?.content ? parsed.content : parsed) as
     | (Partial<CoursePackage> & { etude?: unknown })
     | null;
-  if (pkg && isRecord(pkg) && pkg.etude === "course/2") {
-    const manifest = applyOverrides(pkg as unknown as CourseV2Manifest, overrides);
+  if (pkg && isRecord(pkg) && (pkg.etude === "course/2" || pkg.etude === "course/3")) {
+    const manifest = applyOverrides(pkg as unknown as CourseStructuredManifest, overrides);
     const media = loadMediaFolder(dirname(p));
     return { manifest, html: "", ...(media.length ? { media } : {}) };
   }
   if (pkg?.manifest && isRecord(pkg.manifest)) {
-    if (pkg.manifest.etude === "course/2") {
-      const manifest = applyOverrides(pkg.manifest as CourseV2Manifest, overrides);
+    if (pkg.manifest.etude === "course/2" || pkg.manifest.etude === "course/3") {
+      const manifest = applyOverrides(pkg.manifest as CourseStructuredManifest, overrides);
       return {
         manifest,
         html: typeof pkg.html === "string" ? pkg.html : "",
@@ -626,5 +636,5 @@ export function loadCourseSource(source: string, overrides: CourseOverrides = {}
       return { manifest: merged, html: pkg.html };
     }
   }
-  throw new EtudeError("unrecognized course file format (expected .html, course/1 or course/2 JSON, or Market course entry)", 400);
+  throw new EtudeError("unrecognized course file format (expected .html, course/1, course/2, or course/3 JSON, or Market course entry)", 400);
 }

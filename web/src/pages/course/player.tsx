@@ -1,6 +1,6 @@
-// Native Course v2 Overview & Focused Lesson Player (`/course?id=<id>&lesson=<lessonId>`).
-// Renders interactive lessons with Markdown/KaTeX, matte callouts, Manim video explainers,
-// interactive math/chemistry widgets, exercises, mini-games, and 1-click spaced-repetition quiz decks.
+// Native Structured Course Player (`course/2` & `course/3`, `/course?id=<id>&lesson=<lessonId>`).
+// Coordinates Dual-Lens Guided Flow / Reference View, live FSRS-6 mnemonic sync, FIRe mastery
+// credit & knockdown, Interactive Mastery Map, and Adaptive Placement Check.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
@@ -13,39 +13,40 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
-import { api } from "@/lib/api";
 import type { CourseBundledDeck, CourseDeckStatus } from "@/lib/api/types/courses";
-import { announceDataChange } from "@/lib/agent-events";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
-import { guardLocalSave } from "@/lib/local-save";
 import { usePhone } from "@/lib/phone";
 import { setPhoneNavDir } from "@/lib/phone-nav";
 import { navigate } from "@/lib/router";
 import { ActionSheet, PhoneGlassButton } from "@/components/phone-shell";
 import { CommandItem, CompactMenu } from "@/components/ui/workspace";
 import { DropdownMenu, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import {
-  buildCourseProgressPayload,
-  enc,
-  parseCourseState,
-  type CourseV2PlayerProps,
-  type CourseV2ProgressState,
-  type FlatLesson,
-} from "./player-helpers";
+import { enc, type CourseV2PlayerProps, type FlatLesson } from "./player-helpers";
 import { InlineMathText } from "./widgets/math-label";
-import { CourseOverviewView } from "./player-overview";
+import { deriveCourseSkillGraph } from "./v3/auto-chunk";
+import { CourseOverviewView, type OverviewTab } from "./player-overview";
 import { CourseLessonView } from "./player-lesson";
 import { MobileSyllabusSheet } from "./player-syllabus";
+import { useCoursePlayerState } from "./use-course-player-state";
 import "./player.css";
 
 export type { CourseV2PlayerProps } from "./player-helpers";
+
+function readInitialOverviewParams(): { tab?: OverviewTab; diagnostic: boolean } {
+  if (typeof window === "undefined") return { diagnostic: false };
+  const params = new URLSearchParams(window.location.search);
+  const rawTab = params.get("tab");
+  const tab: OverviewTab | undefined =
+    rawTab === "map" || rawTab === "curriculum" || rawTab === "decks" ? rawTab : undefined;
+  return { tab, diagnostic: params.get("diagnostic") === "1" };
+}
 
 export function CourseV2Player({
   course,
   manifest,
   initialLessonId,
+  saveControlRef,
   onCourseUpdated,
   onResetProgress,
   onExportCourse,
@@ -54,6 +55,8 @@ export function CourseV2Player({
 }: CourseV2PlayerProps) {
   const { t, fmtNumber } = useI18n();
   const phone = usePhone();
+  const overviewParams = useMemo(() => readInitialOverviewParams(), []);
+  const skillGraph = useMemo(() => deriveCourseSkillGraph(manifest), [manifest]);
 
   const flatLessons = useMemo<FlatLesson[]>(() => {
     const out: FlatLesson[] = [];
@@ -77,156 +80,13 @@ export function CourseV2Player({
     return map;
   }, [manifest.decks]);
 
-  const [state, setState] = useState<CourseV2ProgressState>(() => parseCourseState(course.progress.state));
   const [activeLessonId, setActiveLessonId] = useState<string | null>(() =>
     initialLessonId && lessonMap.has(initialLessonId) ? initialLessonId : null,
   );
-  const [railOpen, setRailOpen] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 1024 : true,
-  );
   const [mobileSyllabusOpen, setMobileSyllabusOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [decksStatus, setDecksStatus] = useState<CourseDeckStatus[]>(course.decksStatus ?? []);
-  const [installingDeckId, setInstallingDeckId] = useState<string | null>(null);
-
   const readerScrollRef = useRef<HTMLDivElement>(null);
-  const courseRef = useRef(course);
-  courseRef.current = course;
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const pendingStateRef = useRef<CourseV2ProgressState | null>(null);
-  const saveTimerRef = useRef<number | null>(null);
-  const savingRef = useRef<Promise<boolean> | null>(null);
 
-  // Sync if URL lesson query param changes externally.
-  useEffect(() => {
-    if (initialLessonId && lessonMap.has(initialLessonId)) {
-      setActiveLessonId(initialLessonId);
-    } else if (initialLessonId === null) {
-      // Keep current lesson if navigating internally; only reset if course changed.
-    }
-  }, [initialLessonId, lessonMap]);
-
-  // Reset local progress state if progress was reset on the server.
-  useEffect(() => {
-    if (course.progress.updatedAt === null && course.progress.doneCount === 0) {
-      setState(parseCourseState(course.progress.state));
-    }
-  }, [course.id, course.progress.updatedAt, course.progress.doneCount]);
-
-  // Load or refresh bundled quiz deck statuses.
-  const reloadDecks = useCallback(async () => {
-    if (!manifest.decks?.length) {
-      setDecksStatus([]);
-      return;
-    }
-    try {
-      const res = await api.courseDecks(course.id);
-      setDecksStatus(res.decks ?? []);
-    } catch {
-      // Non-fatal: deck blocks still show bundled deck preview cleanly.
-    }
-  }, [course.id, manifest.decks?.length]);
-
-  useEffect(() => {
-    if (course.decksStatus?.length) {
-      setDecksStatus(course.decksStatus);
-    } else if (manifest.decks?.length) {
-      void reloadDecks();
-    }
-  }, [course.id, course.decksStatus, manifest.decks?.length, reloadDecks]);
-
-  const deckStatusMap = useMemo(() => {
-    const map = new Map<string, CourseDeckStatus>();
-    for (const s of decksStatus) map.set(s.id, s);
-    return map;
-  }, [decksStatus]);
-
-  const buildProgressPayload = useCallback(
-    (next: CourseV2ProgressState) => buildCourseProgressPayload(flatLessons, lessonMap, next),
-    [flatLessons, lessonMap],
-  );
-
-  const flushSave = useCallback(async (): Promise<boolean> => {
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    if (savingRef.current) return savingRef.current;
-    if (!pendingStateRef.current) return true;
-
-    const drain = async (): Promise<boolean> => {
-      while (pendingStateRef.current) {
-        const snapshot = pendingStateRef.current;
-        pendingStateRef.current = null;
-        try {
-          const payload = buildProgressPayload(snapshot);
-          const progress = await api.saveCourseProgress(courseRef.current.id, payload);
-          if (!pendingStateRef.current) {
-            onCourseUpdated({ ...courseRef.current, progress });
-          }
-        } catch (err) {
-          pendingStateRef.current = pendingStateRef.current ?? snapshot;
-          toast.error(t("notes.view.saveError", { error: String(err instanceof Error ? err.message : err) }));
-          return false;
-        }
-      }
-      return true;
-    };
-
-    savingRef.current = drain().finally(() => {
-      savingRef.current = null;
-    });
-    return savingRef.current;
-  }, [buildProgressPayload, onCourseUpdated, t]);
-
-  const persistState = useCallback(
-    (next: CourseV2ProgressState, immediate = false) => {
-      setState(next);
-      stateRef.current = next;
-      pendingStateRef.current = next;
-      const optimistic = buildProgressPayload(next);
-      onCourseUpdated({
-        ...courseRef.current,
-        progress: {
-          ...courseRef.current.progress,
-          ...optimistic,
-          updatedAt: new Date().toISOString(),
-        },
-      });
-      if (immediate) {
-        void flushSave();
-        return;
-      }
-      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = window.setTimeout(() => {
-        saveTimerRef.current = null;
-        void flushSave();
-      }, 350);
-    },
-    [buildProgressPayload, flushSave, onCourseUpdated],
-  );
-
-  useEffect(() => {
-    const unguard = guardLocalSave(
-      () => Boolean(pendingStateRef.current || savingRef.current),
-      flushSave,
-    );
-    const flushNow = () => void flushSave();
-    const onVis = () => {
-      if (document.visibilityState === "hidden") flushNow();
-    };
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("pagehide", flushNow);
-    return () => {
-      unguard();
-      document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("pagehide", flushNow);
-      flushNow();
-    };
-  }, [flushSave]);
-
-  // Keep URL query synchronized with active lesson without polluting history stack.
   const syncUrlLesson = useCallback(
     (lessonId: string | null) => {
       const nextUrl = lessonId
@@ -234,13 +94,48 @@ export function CourseV2Player({
         : `/course?id=${enc(course.id)}`;
       if (typeof window !== "undefined") {
         const current = `${window.location.pathname}${window.location.search}`;
-        if (current !== nextUrl) {
-          navigate(nextUrl, { replace: true });
-        }
+        if (current !== nextUrl) navigate(nextUrl, { replace: true });
       }
     },
     [course.id],
   );
+
+  const openLessonRef = useRef<(lessonId: string) => void>(() => {});
+  const openOverviewRef = useRef<() => void>(() => {});
+
+  const saveErrorText = useCallback(
+    (error: string) => t("notes.view.saveError", { error }),
+    [t],
+  );
+
+  const playerState = useCoursePlayerState({
+    course,
+    manifest,
+    flatLessons,
+    lessonMap,
+    skillGraph,
+    phone,
+    saveControlRef,
+    fmtNumber,
+    saveErrorText,
+    onCourseUpdated,
+    onOpenLesson: useCallback((id: string) => openLessonRef.current(id), []),
+    onOpenOverview: useCallback(() => openOverviewRef.current(), []),
+  });
+
+  const { state, stateRef, decksStatus, fsrsStatus, installingDeckId, flushSave, persistState } = playerState;
+  const lens: "guided" | "reference" =
+    state.lens ?? (manifest.etude === "course/3" ? "guided" : "reference");
+
+  const [railOpen, setRailOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 1024 && lens === "reference" : false,
+  );
+
+  useEffect(() => {
+    if (initialLessonId && lessonMap.has(initialLessonId)) {
+      setActiveLessonId(initialLessonId);
+    }
+  }, [initialLessonId, lessonMap]);
 
   const openLesson = useCallback(
     (lessonId: string) => {
@@ -248,23 +143,19 @@ export function CourseV2Player({
       if (phone) haptic("light");
       setActiveLessonId(lessonId);
       setMobileSyllabusOpen(false);
-      if (typeof window !== "undefined" && window.innerWidth < 960) {
-        setRailOpen(false);
-      }
+      if (typeof window !== "undefined" && window.innerWidth < 960) setRailOpen(false);
       syncUrlLesson(lessonId);
       if (stateRef.current.currentLessonId !== lessonId) {
         persistState({ ...stateRef.current, currentLessonId: lessonId }, false);
       }
       requestAnimationFrame(() => {
-        if (readerScrollRef.current) {
-          readerScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
-        } else {
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }
+        if (readerScrollRef.current) readerScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+        else window.scrollTo({ top: 0, behavior: "smooth" });
       });
     },
-    [lessonMap, persistState, phone, syncUrlLesson],
+    [lessonMap, persistState, phone, stateRef, syncUrlLesson],
   );
+  openLessonRef.current = openLesson;
 
   const openOverview = useCallback(() => {
     if (phone) haptic("light");
@@ -273,6 +164,7 @@ export function CourseV2Player({
     syncUrlLesson(null);
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   }, [phone, syncUrlLesson]);
+  openOverviewRef.current = openOverview;
 
   const backToCourses = useCallback(() => {
     void flushSave();
@@ -283,103 +175,24 @@ export function CourseV2Player({
     navigate("/courses");
   }, [flushSave, phone]);
 
-  const toggleLessonComplete = useCallback(
-    (lessonId: string) => {
-      const prev = stateRef.current;
-      const nextDone = !prev.completedLessons[lessonId];
-      if (phone) haptic(nextDone ? "success" : "light");
-      const nextCompleted = { ...prev.completedLessons };
-      if (nextDone) nextCompleted[lessonId] = true;
-      else delete nextCompleted[lessonId];
-      persistState(
-        {
-          ...prev,
-          completedLessons: nextCompleted,
-          currentLessonId: lessonId,
-        },
-        true,
-      );
+  const setLens = useCallback(
+    (nextLens: "guided" | "reference") => {
+      if (nextLens === lens) return;
+      if (phone) haptic("selection");
+      persistState({ ...stateRef.current, lens: nextLens }, false);
     },
-    [persistState, phone],
+    [lens, persistState, phone, stateRef],
   );
 
-  const advanceFromLesson = useCallback(
-    (lessonId: string, nextLessonId: string | null) => {
-      if (!stateRef.current.completedLessons[lessonId]) {
-        toggleLessonComplete(lessonId);
-      }
-      if (nextLessonId) openLesson(nextLessonId);
-      else openOverview();
-    },
-    [openLesson, openOverview, toggleLessonComplete],
-  );
+  const toggleLens = useCallback(() => {
+    setLens(lens === "guided" ? "reference" : "guided");
+  }, [lens, setLens]);
 
-  const handleExerciseResult = useCallback(
-    (blockId: string, passed: boolean) => {
-      const prev = stateRef.current;
-      const existing = prev.exercises[blockId];
-      const next: CourseV2ProgressState = {
-        ...prev,
-        exercises: {
-          ...prev.exercises,
-          [blockId]: {
-            passed: passed || Boolean(existing?.passed),
-            attempts: (existing?.attempts ?? 0) + 1,
-          },
-        },
-      };
-      persistState(next, false);
-    },
-    [persistState],
-  );
-
-  const handleGameComplete = useCallback(
-    (gameId: string, score: number) => {
-      const prev = stateRef.current;
-      const best = Math.max(prev.games[gameId] ?? 0, score);
-      if (best === prev.games[gameId]) return;
-      persistState(
-        {
-          ...prev,
-          games: { ...prev.games, [gameId]: best },
-        },
-        false,
-      );
-    },
-    [persistState],
-  );
-
-  const handleInstallDeck = useCallback(
-    async (deck: CourseBundledDeck) => {
-      if (installingDeckId) return;
-      if (phone) haptic("medium");
-      setInstallingDeckId(deck.id);
-      try {
-        const res = await api.installCourseDeck(course.id, deck.id);
-        announceDataChange();
-        await reloadDecks();
-        if (phone) haptic("success");
-        toast.success(`Added “${deck.title}” to Decks`, {
-          description: `${fmtNumber(res.totalCards)} cards ready to study`,
-          action: {
-            label: "Study Deck",
-            onClick: () => navigate(`/study?deck=${enc(res.deckName)}`),
-          },
-        });
-      } catch (e) {
-        if (phone) haptic("error");
-        toast.error(`Couldn’t add ${deck.title}`, { description: (e as Error).message });
-      } finally {
-        setInstallingDeckId(null);
-      }
-    },
-    [course.id, fmtNumber, installingDeckId, phone, reloadDecks],
-  );
-
-  const handleDeckInstalled = useCallback(() => {
-    announceDataChange();
-    void reloadDecks();
-  }, [reloadDecks]);
+  const deckStatusMap = useMemo(() => {
+    const map = new Map<string, CourseDeckStatus>();
+    for (const s of decksStatus) map.set(s.id, s);
+    return map;
+  }, [decksStatus]);
 
   const doneCount = useMemo(
     () => flatLessons.reduce((acc, e) => acc + (state.completedLessons[e.lesson.id] ? 1 : 0), 0),
@@ -404,19 +217,45 @@ export function CourseV2Player({
     return flatLessons.reduce((acc, e) => acc + (e.lesson.minutes ?? 10), 0);
   }, [flatLessons, manifest.estimatedMinutes]);
 
-  // Recommended next lesson for the Overview Hero CTA.
   const nextLessonEntry = useMemo<FlatLesson | null>(() => {
     if (!flatLessons.length) return null;
     if (state.currentLessonId && lessonMap.has(state.currentLessonId) && !state.completedLessons[state.currentLessonId]) {
       return lessonMap.get(state.currentLessonId)!;
     }
-    const firstIncomplete = flatLessons.find((e) => !state.completedLessons[e.lesson.id]);
-    return firstIncomplete ?? flatLessons[0];
-  }, [flatLessons, lessonMap, state.completedLessons, state.currentLessonId]);
+    if (
+      state.diagnostic?.recommendedLessonId &&
+      lessonMap.has(state.diagnostic.recommendedLessonId) &&
+      !state.completedLessons[state.diagnostic.recommendedLessonId]
+    ) {
+      return lessonMap.get(state.diagnostic.recommendedLessonId)!;
+    }
+    return flatLessons.find((e) => !state.completedLessons[e.lesson.id]) ?? flatLessons[0];
+  }, [flatLessons, lessonMap, state.completedLessons, state.currentLessonId, state.diagnostic?.recommendedLessonId]);
 
   const activeEntry = activeLessonId ? lessonMap.get(activeLessonId) ?? null : null;
   const prevEntry = activeEntry && activeEntry.index > 0 ? flatLessons[activeEntry.index - 1] : null;
   const nextEntry = activeEntry && activeEntry.index < flatLessons.length - 1 ? flatLessons[activeEntry.index + 1] : null;
+
+  const lensSwitch = activeEntry && (
+    <div className="cv2-lens-toggle" role="group" aria-label="Lesson view lens">
+      <button
+        type="button"
+        className={`cv2-lens-btn${lens === "guided" ? " is-active" : ""}`}
+        aria-pressed={lens === "guided"}
+        onClick={() => setLens("guided")}
+      >
+        Guided
+      </button>
+      <button
+        type="button"
+        className={`cv2-lens-btn${lens === "reference" ? " is-active" : ""}`}
+        aria-pressed={lens === "reference"}
+        onClick={() => setLens("reference")}
+      >
+        Reference
+      </button>
+    </div>
+  );
 
   const desktopMenu = (
     <DropdownMenu>
@@ -469,17 +308,11 @@ export function CourseV2Player({
 
         <div className="cv2-phone-header-actions">
           {activeEntry && (
-            <PhoneGlassButton
-              label="Course syllabus"
-              onClick={() => setMobileSyllabusOpen(true)}
-            >
+            <PhoneGlassButton label="Course syllabus" onClick={() => setMobileSyllabusOpen(true)}>
               <List className="size-[19px]" />
             </PhoneGlassButton>
           )}
-          <PhoneGlassButton
-            label={t("decks.course.optionsAria")}
-            onClick={() => setMenuOpen(true)}
-          >
+          <PhoneGlassButton label={t("decks.course.optionsAria")} onClick={() => setMenuOpen(true)}>
             <MoreHorizontal className="size-[19px]" />
           </PhoneGlassButton>
         </div>
@@ -516,8 +349,9 @@ export function CourseV2Player({
         {activeEntry && (
           <>
             <span className="cv2-crumb-sep" aria-hidden="true">/</span>
-            <button type="button" className="cv2-nav-btn" onClick={openOverview}>
-              Overview
+            <button type="button" className="cv2-nav-btn cv2-crumb-overview" onClick={openOverview}>
+              <ChevronLeft size={15} className="cv2-crumb-back-icon" aria-hidden="true" />
+              <span>Overview</span>
             </button>
           </>
         )}
@@ -532,7 +366,10 @@ export function CourseV2Player({
         </div>
       </div>
 
-      <div className="cv2-top-right">{desktopMenu}</div>
+      <div className="cv2-top-right">
+        {lensSwitch}
+        {desktopMenu}
+      </div>
 
       <div
         className="cv2-progress-line"
@@ -548,12 +385,13 @@ export function CourseV2Player({
   );
 
   return (
-    <div className="cv2-root" data-course-v2-player={course.id}>
+    <div className="cv2-root" data-course-v2-player={course.id} data-course-version={manifest.etude}>
       {header}
       {activeEntry ? (
         <CourseLessonView
           courseId={course.id}
           manifest={manifest}
+          lens={lens}
           phone={phone}
           railOpen={railOpen}
           readerScrollRef={readerScrollRef}
@@ -561,6 +399,7 @@ export function CourseV2Player({
           prevEntry={prevEntry}
           nextEntry={nextEntry}
           state={state}
+          fsrsStatus={fsrsStatus}
           doneCount={doneCount}
           totalCount={totalCount}
           progressPct={progressPct}
@@ -569,20 +408,31 @@ export function CourseV2Player({
           installingDeckId={installingDeckId}
           fmtNumber={fmtNumber}
           onCloseRail={() => setRailOpen(false)}
+          onToggleLens={toggleLens}
           onOpenOverview={openOverview}
           onOpenLesson={openLesson}
-          onInstallDeck={(deck) => void handleInstallDeck(deck)}
-          onToggleLessonComplete={toggleLessonComplete}
-          onAdvanceFromLesson={advanceFromLesson}
-          onExerciseResult={handleExerciseResult}
-          onGameComplete={handleGameComplete}
-          onDeckInstalled={handleDeckInstalled}
+          onInstallDeck={(deck) => void playerState.handleInstallDeck(deck)}
+          onToggleLessonComplete={playerState.toggleLessonComplete}
+          onAdvanceFromLesson={playerState.advanceFromLesson}
+          onBeatChange={playerState.handleBeatChange}
+          onBeatComplete={playerState.handleBeatComplete}
+          onExerciseResult={playerState.handleExerciseResult}
+          onGameComplete={playerState.handleGameComplete}
+          onDeckInstalled={playerState.handleDeckInstalled}
+          onChallengeResult={playerState.handleChallengeResult}
+          onDrillProgress={playerState.handleDrillProgress}
+          onDrillMastered={playerState.handleDrillMastered}
+          onDrillMisconception={playerState.handleDrillMisconception}
+          onWorkedExampleProgress={playerState.handleWorkedExampleProgress}
+          onProofResult={playerState.handleProofResult}
+          onMnemonicRated={playerState.handleMnemonicRated}
         />
       ) : (
         <CourseOverviewView
           courseId={course.id}
           manifest={manifest}
           state={state}
+          fsrsStatus={fsrsStatus}
           doneCount={doneCount}
           totalCount={totalCount}
           progressPct={progressPct}
@@ -592,9 +442,12 @@ export function CourseV2Player({
           nextLessonEntry={nextLessonEntry}
           deckStatusMap={deckStatusMap}
           installingDeckId={installingDeckId}
+          initialTab={overviewParams.tab}
+          autoOpenDiagnostic={overviewParams.diagnostic}
           fmtNumber={fmtNumber}
           onOpenLesson={openLesson}
-          onInstallDeck={(deck) => void handleInstallDeck(deck)}
+          onInstallDeck={(deck) => void playerState.handleInstallDeck(deck)}
+          onDiagnosticComplete={playerState.handleDiagnosticComplete}
         />
       )}
 
@@ -607,7 +460,7 @@ export function CourseV2Player({
           installingDeckId={installingDeckId}
           onOpenOverview={openOverview}
           onOpenLesson={openLesson}
-          onInstallDeck={(deck) => void handleInstallDeck(deck)}
+          onInstallDeck={(deck) => void playerState.handleInstallDeck(deck)}
           onClose={() => setMobileSyllabusOpen(false)}
         />
       )}
@@ -622,6 +475,14 @@ export function CourseV2Player({
             [
               ...(activeEntry
                 ? [
+                    {
+                      label: lens === "guided" ? "Switch to Reference view" : "Switch to Guided flow",
+                      icon: BookOpen,
+                      onClick: () => {
+                        setMenuOpen(false);
+                        toggleLens();
+                      },
+                    },
                     {
                       label: "Course overview",
                       icon: BookOpen,
@@ -655,6 +516,7 @@ export function CourseV2Player({
                 label: t("decks.course.removeCourse"),
                 icon: Trash2,
                 tone: "danger",
+                disabled: busy,
                 onClick: () => {
                   setMenuOpen(false);
                   onRequestRemove();

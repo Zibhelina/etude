@@ -1,5 +1,5 @@
-// Shared types, progress-state helpers, icons, cover, and figure blocks for CourseV2Player.
-import { useEffect, useState } from "react";
+// Shared types, progress-state helpers, icons, cover, and figure blocks for CourseV2Player (course/2 & course/3).
+import { useEffect, useState, type MutableRefObject } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -15,37 +15,45 @@ import { api } from "@/lib/api";
 import type {
   CourseFigureBlock,
   CourseLesson,
+  CourseStructuredManifest,
   CourseUnit,
-  CourseV2Manifest,
+  CourseV3Lesson,
+  CourseV3ProgressState,
+  CourseV3Unit,
   InstalledCourseInfo,
+  SkillMasteryRecord,
 } from "@/lib/api/types/courses";
 import { useEtudeSrc } from "@/lib/local-url";
 import { Markdown } from "@/components/markdown";
+import { flattenLessonBlocks } from "./v3/auto-chunk";
+import { parseCourseState, type ExerciseResult } from "./v3/course-state";
+import { applyFireKnockdown, applyFireMasteryCredit } from "./v3/fire-engine";
+import type { CourseSkillNode } from "./v3/v3-types";
 
-export interface ExerciseResult {
-  passed: boolean;
-  attempts: number;
-}
+export { parseCourseState, type ExerciseResult };
 
-export interface CourseV2ProgressState {
-  completedLessons: Record<string, boolean>;
-  exercises: Record<string, ExerciseResult>;
-  games: Record<string, number>;
-  currentLessonId: string | null;
-}
+export type CourseV2ProgressState = CourseV3ProgressState;
+export type StructuredLesson = CourseLesson | CourseV3Lesson;
+export type StructuredUnit = CourseUnit | CourseV3Unit;
 
 export interface FlatLesson {
-  unit: CourseUnit;
-  lesson: CourseLesson;
+  unit: StructuredUnit;
+  lesson: StructuredLesson;
   index: number;
   unitIndex: number;
   lessonIndexInUnit: number;
 }
 
+export interface CoursePlayerSaveControl {
+  cancelPendingSave(): Promise<void>;
+  resumeSaving(): void;
+}
+
 export interface CourseV2PlayerProps {
   course: InstalledCourseInfo;
-  manifest: CourseV2Manifest;
+  manifest: CourseStructuredManifest;
   initialLessonId?: string | null;
+  saveControlRef?: MutableRefObject<CoursePlayerSaveControl | null>;
   onCourseUpdated(course: InstalledCourseInfo): void;
   onResetProgress(): Promise<void>;
   onExportCourse(): Promise<void>;
@@ -55,49 +63,38 @@ export interface CourseV2PlayerProps {
 
 export const enc = encodeURIComponent;
 
-export function parseCourseState(raw: Record<string, unknown> | undefined | null): CourseV2ProgressState {
-  const completedLessons: Record<string, boolean> = {};
-  const exercises: Record<string, ExerciseResult> = {};
-  const games: Record<string, number> = {};
-  let currentLessonId: string | null = null;
-
-  if (raw && typeof raw === "object") {
-    const rawDone = raw.completedLessons;
-    if (rawDone && typeof rawDone === "object" && !Array.isArray(rawDone)) {
-      for (const [k, v] of Object.entries(rawDone as Record<string, unknown>)) {
-        if (v === true) completedLessons[k] = true;
-      }
-    }
-    const rawEx = raw.exercises;
-    if (rawEx && typeof rawEx === "object" && !Array.isArray(rawEx)) {
-      for (const [k, v] of Object.entries(rawEx as Record<string, unknown>)) {
-        if (v && typeof v === "object") {
-          const rec = v as Record<string, unknown>;
-          exercises[k] = {
-            passed: rec.passed === true,
-            attempts: typeof rec.attempts === "number" && Number.isFinite(rec.attempts) ? rec.attempts : 0,
-          };
-        }
-      }
-    }
-    const rawGames = raw.games;
-    if (rawGames && typeof rawGames === "object" && !Array.isArray(rawGames)) {
-      for (const [k, v] of Object.entries(rawGames as Record<string, unknown>)) {
-        if (typeof v === "number" && Number.isFinite(v)) games[k] = v;
-      }
-    }
-    if (typeof raw.currentLessonId === "string" && raw.currentLessonId.trim()) {
-      currentLessonId = raw.currentLessonId.trim();
-    }
+export function applySkillsMastered(
+  graph: readonly CourseSkillNode[],
+  prevSkills: Record<string, SkillMasteryRecord> | undefined,
+  skillIds: readonly string[] | undefined,
+): Record<string, SkillMasteryRecord> | undefined {
+  if (!skillIds?.length || graph.length === 0) return prevSkills;
+  const nowIso = new Date().toISOString();
+  let acc = prevSkills;
+  for (const id of skillIds) {
+    acc = applyFireMasteryCredit(graph, acc, id, nowIso);
   }
+  return acc;
+}
 
-  return { completedLessons, exercises, games, currentLessonId };
+export function applySkillsMisconception(
+  graph: readonly CourseSkillNode[],
+  prevSkills: Record<string, SkillMasteryRecord> | undefined,
+  skillIds: readonly string[] | undefined,
+): Record<string, SkillMasteryRecord> | undefined {
+  if (!skillIds?.length || graph.length === 0) return prevSkills;
+  const nowIso = new Date().toISOString();
+  let acc = prevSkills;
+  for (const id of skillIds) {
+    acc = applyFireKnockdown(graph, acc, id, undefined, nowIso);
+  }
+  return acc;
 }
 
 export function buildCourseProgressPayload(
   flatLessons: FlatLesson[],
   lessonMap: Map<string, FlatLesson>,
-  next: CourseV2ProgressState,
+  next: CourseV3ProgressState,
 ) {
   const totalCount = flatLessons.length;
   let doneCount = 0;
@@ -120,8 +117,8 @@ export function buildCourseProgressPayload(
   };
 }
 
-export function inferLessonKind(lesson: CourseLesson): { label: string; kind: string } {
-  const explicit = ((lesson as CourseLesson & { kind?: string }).kind ?? "").trim().toLowerCase();
+export function inferLessonKind(lesson: StructuredLesson): { label: string; kind: string } {
+  const explicit = ((lesson as StructuredLesson & { kind?: string }).kind ?? "").trim().toLowerCase();
   if (explicit === "lab" || explicit === "interactive" || explicit === "interactive-lab") {
     return { label: "Interactive Lab", kind: "lab" };
   }
@@ -138,11 +135,13 @@ export function inferLessonKind(lesson: CourseLesson): { label: string; kind: st
     return { label: "Explainer", kind: "explainer" };
   }
 
-  const types = new Set(lesson.blocks.map((b) => b.type));
+  const types = new Set(flattenLessonBlocks(lesson).map((b) => b.type));
   if (types.has("game") || types.has("minigame")) return { label: "Mini-Game", kind: "game" };
-  if (types.has("widget")) return { label: "Interactive Lab", kind: "lab" };
+  if (types.has("widget") || types.has("interactive-challenge")) return { label: "Interactive Lab", kind: "lab" };
   if (types.has("deck") && !types.has("video")) return { label: "Quiz", kind: "quiz" };
-  if (types.has("exercise") || types.has("practice")) return { label: "Practice", kind: "practice" };
+  if (types.has("drill") || types.has("exercise") || types.has("practice") || types.has("proof-builder")) {
+    return { label: "Practice", kind: "practice" };
+  }
   return { label: "Explainer", kind: "explainer" };
 }
 
@@ -183,7 +182,13 @@ export function CalloutIcon({ variant }: { variant?: string }) {
   }
 }
 
-export function CourseHeroCover({ courseId, manifest }: { courseId: string; manifest: CourseV2Manifest }) {
+export function CourseHeroCover({
+  courseId,
+  manifest,
+}: {
+  courseId: string;
+  manifest: CourseStructuredManifest;
+}) {
   const rawUrl = manifest.cover ? api.courseMediaUrl(courseId, manifest.cover) : null;
   const resolved = useEtudeSrc(rawUrl);
   const [failed, setFailed] = useState(false);

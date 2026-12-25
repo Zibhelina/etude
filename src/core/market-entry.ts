@@ -10,7 +10,7 @@ import {
   checkCourse,
   courseHash,
   deriveCourseV2Lessons,
-  isCourseV2,
+  isStructuredCourse,
   normalizeCourseMedia,
   serializeCourseMedia,
   type CoursePackage,
@@ -328,11 +328,11 @@ export function summarize(file: MarketFile): MarketSummary {
   }
   if (file.kind === "course") {
     const pkg = file.content;
-    const lessons = pkg.manifest.lessons?.length ? pkg.manifest.lessons : isCourseV2(pkg.manifest) ? deriveCourseV2Lessons(pkg.manifest) : [];
-    const units = isCourseV2(pkg.manifest)
+    const lessons = pkg.manifest.lessons?.length ? pkg.manifest.lessons : isStructuredCourse(pkg.manifest) ? deriveCourseV2Lessons(pkg.manifest) : [];
+    const units = isStructuredCourse(pkg.manifest)
       ? pkg.manifest.units.map((u) => `Unit ${u.number} · ${u.title}`)
       : (pkg.manifest.units ?? []);
-    const kit = isCourseV2(pkg.manifest) ? undefined : pkg.manifest.kit;
+    const kit = isStructuredCourse(pkg.manifest) ? undefined : pkg.manifest.kit;
     return {
       course: {
         id: pkg.manifest.id,

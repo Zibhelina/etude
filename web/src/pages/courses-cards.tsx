@@ -14,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import { isCourseV2Manifest } from "@/lib/api/courses";
+import { isStructuredCourseManifest } from "@/lib/api/courses";
 import type { BundledCourseSummary, InstalledCourseInfo } from "@/lib/api/types/courses";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
@@ -63,14 +63,14 @@ export const BUNDLED_COVERS: Record<string, string> = {
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {
-  if (isCourseV2Manifest(c.manifest) && c.manifest.subject?.trim()) {
+  if (isStructuredCourseManifest(c.manifest) && c.manifest.subject?.trim()) {
     return c.manifest.subject.trim();
   }
   return null;
 }
 
 export function courseLevel(c: InstalledCourseInfo): string | null {
-  if (isCourseV2Manifest(c.manifest) && c.manifest.level?.trim()) {
+  if (isStructuredCourseManifest(c.manifest) && c.manifest.level?.trim()) {
     return c.manifest.level.trim();
   }
   return null;
@@ -78,20 +78,20 @@ export function courseLevel(c: InstalledCourseInfo): string | null {
 
 export function courseLessonTotal(c: InstalledCourseInfo): number {
   if (c.progress.totalCount > 0) return c.progress.totalCount;
-  if (isCourseV2Manifest(c.manifest)) {
+  if (isStructuredCourseManifest(c.manifest)) {
     return c.manifest.units.reduce((acc, u) => acc + u.lessons.length, 0);
   }
   return c.manifest.lessons?.length ?? 0;
 }
 
 export function courseDeckCount(c: InstalledCourseInfo): number {
-  if (isCourseV2Manifest(c.manifest)) return c.manifest.decks?.length ?? 0;
+  if (isStructuredCourseManifest(c.manifest)) return c.manifest.decks?.length ?? 0;
   return 0;
 }
 
 export function courseEstimatedMins(c: InstalledCourseInfo): number | null {
   if (typeof c.progress.minsLeft === "number" && c.progress.minsLeft > 0) return c.progress.minsLeft;
-  if (isCourseV2Manifest(c.manifest)) {
+  if (isStructuredCourseManifest(c.manifest)) {
     if (typeof c.manifest.estimatedMinutes === "number" && c.manifest.estimatedMinutes > 0) {
       return c.manifest.estimatedMinutes;
     }
@@ -102,6 +102,16 @@ export function courseEstimatedMins(c: InstalledCourseInfo): number | null {
     return sum > 0 ? sum : null;
   }
   return null;
+}
+
+export function formatCourseDuration(minutes: number, fmtNumber: (n: number) => string): string {
+  if (minutes >= 120) {
+    const halfHrs = Math.round((minutes / 60) * 2) / 2;
+    const label = Number.isInteger(halfHrs) ? fmtNumber(halfHrs) : String(halfHrs);
+    return `~${label} hrs`;
+  }
+  const rounded = Math.max(5, Math.round(minutes / 5) * 5);
+  return `~${fmtNumber(rounded)} min`;
 }
 
 export function courseFallbackGlyph(icon: string | undefined, name: string | null | undefined): string {
@@ -117,7 +127,7 @@ export function InstalledCourseCover({
   course: InstalledCourseInfo;
   menuTrigger: ReactNode;
 }) {
-  const v2 = isCourseV2Manifest(course.manifest) ? course.manifest : null;
+  const v2 = isStructuredCourseManifest(course.manifest) ? course.manifest : null;
   const rawCoverUrl = v2?.cover ? api.courseMediaUrl(course.id, v2.cover) : null;
   const resolvedSrc = useEtudeSrc(rawCoverUrl);
   const [imgFailed, setImgFailed] = useState(false);
@@ -213,7 +223,7 @@ export function InstalledCourseCard({
   onRequestRemove,
 }: InstalledCourseCardProps) {
   const { t, fmtNumber } = useI18n();
-  const v2 = isCourseV2Manifest(c.manifest) ? c.manifest : null;
+  const v2 = isStructuredCourseManifest(c.manifest) ? c.manifest : null;
   const total = courseLessonTotal(c);
   const done = c.progress.doneCount;
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
@@ -232,7 +242,7 @@ export function InstalledCourseCard({
         : done > 0
           ? `${fmtNumber(done)} of ${fmtNumber(total)} lessons`
           : mins
-            ? `${fmtNumber(total)} lessons · ~${fmtNumber(mins)} min`
+            ? `${fmtNumber(total)} lessons · ${formatCourseDuration(mins, fmtNumber)}`
             : `${fmtNumber(total)} lessons`
       : courseProgressLabel(c);
 
@@ -406,7 +416,7 @@ export function BundledCourseCard({ item, busy, onInstall }: BundledCourseCardPr
               <BookOpen size={13} aria-hidden="true" />
               <span>
                 {fmtNumber(item.lessonCount)} lessons
-                {item.estimatedMinutes > 0 ? ` · ~${fmtNumber(item.estimatedMinutes)} min` : ""}
+                {item.estimatedMinutes > 0 ? ` · ${formatCourseDuration(item.estimatedMinutes, fmtNumber)}` : ""}
               </span>
             </span>
             {item.deckCount > 0 && (

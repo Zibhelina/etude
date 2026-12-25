@@ -4,6 +4,7 @@
 
 /* Keep tabular-nums off .cv2-root: Inter's tnum feature substitutes ASCII '-' with a wide tabular minus in prose/headings. */
 .cv2-root {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -89,6 +90,29 @@
   justify-content: flex-end;
   gap: 6px;
   min-width: 0;
+}
+
+.cv2-crumb-back-icon {
+  display: none;
+  flex: none;
+}
+
+@container (max-width: 720px) {
+  .cv2-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 0 10px;
+  }
+  .cv2-top-center {
+    display: none;
+  }
+  .cv2-top-left > .cv2-crumb-sep,
+  .cv2-top-left > .cv2-nav-btn:nth-of-type(2) {
+    display: none;
+  }
+  .cv2-crumb-back-icon {
+    display: inline-block;
+  }
 }
 
 .cv2-nav-btn {
@@ -226,10 +250,10 @@
   width: 100%;
   max-width: 1040px;
   margin-inline: auto;
-  padding: 32px clamp(18px, 3.5vw, 40px) 72px;
+  padding: 22px clamp(18px, 3.5vw, 40px) 72px;
   display: flex;
   flex-direction: column;
-  gap: 36px;
+  gap: 22px;
 }
 
 [data-device="phone"] .cv2-overview-inner {
@@ -241,9 +265,9 @@
 .cv2-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
-  gap: 28px 36px;
+  gap: 20px 32px;
   align-items: center;
-  padding-bottom: 32px;
+  padding-bottom: 22px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -258,7 +282,7 @@
 .cv2-hero-copy {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
   min-width: 0;
 }
 
@@ -267,10 +291,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  font-size: 12px;
-  font-weight: 590;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 540;
   color: var(--muted-foreground);
 }
 
@@ -399,6 +421,161 @@
   outline-offset: 2px;
 }
 
+.cv2-hero-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--et-r-md, 12px);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.cv2-hero-secondary:hover {
+  background: var(--muted);
+  border-color: color-mix(in oklab, var(--foreground) 24%, var(--border));
+}
+
+.cv2-hero-secondary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Open Canvas Overview Segmented Tabs (Mastery map | Curriculum | Quiz decks) */
+.cv2-overview-tabs {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--et-hairline, var(--border));
+  margin-top: -12px;
+}
+
+.cv2-overview-tab {
+  position: relative;
+  height: 40px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 530;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+.cv2-overview-tab:hover {
+  color: var(--foreground);
+}
+
+.cv2-overview-tab.is-active {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.cv2-overview-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--foreground);
+}
+
+.cv2-overview-tab:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Topbar [Guided | Reference] Segmented Lens Toggle */
+.cv2-lens-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-control, 8px);
+  background: var(--muted);
+  gap: 2px;
+}
+
+.cv2-lens-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--et-r-xs, 6px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 540;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cv2-lens-btn:hover {
+  color: var(--foreground);
+}
+
+.cv2-lens-btn.is-active {
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 590;
+}
+
+.cv2-lens-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.cv2-ref-expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-xs, 6px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 530;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.cv2-ref-expand-btn:hover,
+.cv2-ref-expand-btn[aria-pressed="true"] {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+@container (max-width: 640px) {
+  .cv2-topbar {
+    padding: 0 10px;
+    gap: 8px;
+  }
+
+  .cv2-top-center {
+    display: none;
+  }
+}
+
 .cv2-hero-cover {
   position: relative;
   width: 100%;
@@ -439,11 +616,10 @@
 
 .cv2-sec-title {
   margin: 0;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
+  letter-spacing: -0.015em;
+  color: var(--foreground);
 }
 
 .cv2-sec-meta {
@@ -590,10 +766,8 @@
 }
 
 .cv2-unit-kicker {
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 550;
   color: var(--muted-foreground);
 }
 
@@ -851,10 +1025,8 @@
 
 .cv2-rail-unit-label {
   padding: 0 8px 5px;
-  font-size: 11px;
-  font-weight: 620;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 560;
   color: var(--muted-foreground);
 }
 
@@ -1011,10 +1183,8 @@
 }
 
 .cv2-lesson-kicker {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 540;
   color: var(--muted-foreground);
 }
 
@@ -1065,10 +1235,8 @@
 
 .cv2-objectives-title {
   margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 580;
   color: var(--muted-foreground);
 }
 
@@ -1264,10 +1432,8 @@
   .cv2-block-md .prose-etude table.cv2-table-cards tbody td::before {
     content: attr(data-label);
     display: block;
-    font-size: 11px;
-    font-weight: 620;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 11.5px;
+    font-weight: 580;
     color: var(--muted-foreground);
     margin-bottom: 2px;
   }
@@ -1491,10 +1657,8 @@
 }
 
 .cv2-step-kicker {
-  font-size: 11px;
-  font-weight: 560;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 11.5px;
+  font-weight: 540;
   opacity: 0.72;
 }
 

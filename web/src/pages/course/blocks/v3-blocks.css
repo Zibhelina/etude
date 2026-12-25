@@ -1,0 +1,1061 @@
+/* Etude Courses v3 — Interactive Block Renderers (.cv3-*)
+ * Open Editorial Canvas first, pure achromatic Obsidian / Snow / Paper / OLED tokens,
+ * uniform 1px hairlines (zero thick border-left bars), sentence-case typography,
+ * Architectural Soft-Rect radii, Computer Modern KaTeX math, zero cartoon gamification. */
+
+/* ==========================================================================
+   Shared Block Primitives
+   ========================================================================== */
+.cv3-block {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--foreground);
+}
+
+.cv3-block *,
+.cv3-block *::before,
+.cv3-block *::after {
+  box-sizing: border-box;
+}
+
+.cv3-surface {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-lg, 16px);
+  padding: 20px;
+}
+
+.cv3-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.cv3-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.cv3-head-main {
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.cv3-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+  margin-bottom: 3px;
+}
+
+.cv3-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.32;
+  color: var(--foreground);
+}
+
+.cv3-subtitle {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.cv3-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.cv3-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--et-r-pill, 9999px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 520;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.cv3-badge.is-success {
+  border-color: color-mix(in oklab, var(--success) 42%, var(--border));
+  background: color-mix(in oklab, var(--success) 12%, transparent);
+  color: var(--success);
+}
+
+.cv3-badge.is-warn {
+  border-color: color-mix(in oklab, var(--learn) 42%, var(--border));
+  background: color-mix(in oklab, var(--learn) 12%, transparent);
+  color: var(--learn);
+}
+
+.cv3-badge.is-danger {
+  border-color: color-mix(in oklab, var(--danger) 42%, var(--border));
+  background: color-mix(in oklab, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.cv3-prompt {
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--foreground);
+  margin-bottom: 14px;
+}
+
+.cv3-prompt p:first-child { margin-top: 0; }
+.cv3-prompt p:last-child { margin-bottom: 0; }
+
+/* Architectural soft-rect buttons */
+.cv3-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: var(--et-r-control, 8px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 540;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.cv3-btn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--foreground) 8%, var(--muted));
+  border-color: color-mix(in oklab, var(--foreground) 20%, var(--border));
+}
+
+.cv3-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.cv3-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cv3-btn.is-primary {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--et-r-md, 12px);
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 580;
+}
+
+.cv3-btn.is-primary:hover:not(:disabled) {
+  opacity: 0.9;
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+.cv3-btn.is-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+}
+
+.cv3-btn.is-ghost:hover:not(:disabled) {
+  background: var(--muted);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+.cv3-btn.is-sm {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.cv3-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Inputs & live KaTeX preview */
+.cv3-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--input, var(--border));
+  border-radius: var(--et-r-control, 8px);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 14.5px;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+
+.cv3-input:focus {
+  border-color: var(--primary);
+}
+
+.cv3-input[data-state="correct"] {
+  border-color: var(--success);
+}
+
+.cv3-input[data-state="wrong"] {
+  border-color: var(--danger);
+}
+
+.cv3-latex-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  margin-top: 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-radius: var(--et-r-control, 8px);
+  background: color-mix(in oklab, var(--foreground) 2%, var(--background));
+  font-size: 14px;
+  color: var(--foreground);
+  overflow-x: auto;
+}
+
+.cv3-latex-preview-label {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  flex: none;
+}
+
+/* Feedback, hints & explanation disclosures */
+.cv3-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: var(--et-r-md, 12px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.cv3-feedback[data-tone="correct"] {
+  border-color: color-mix(in oklab, var(--success) 40%, var(--border));
+  background: color-mix(in oklab, var(--success) 9%, var(--background));
+}
+
+.cv3-feedback[data-tone="wrong"] {
+  border-color: color-mix(in oklab, var(--danger) 40%, var(--border));
+  background: color-mix(in oklab, var(--danger) 8%, var(--background));
+}
+
+.cv3-feedback[data-tone="warn"] {
+  border-color: color-mix(in oklab, var(--learn) 42%, var(--border));
+  background: color-mix(in oklab, var(--learn) 9%, var(--background));
+}
+
+.cv3-feedback-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.cv3-feedback[data-tone="correct"] .cv3-feedback-icon { color: var(--success); }
+.cv3-feedback[data-tone="wrong"] .cv3-feedback-icon { color: var(--danger); }
+.cv3-feedback[data-tone="warn"] .cv3-feedback-icon { color: var(--learn); }
+
+.cv3-feedback-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.cv3-feedback-body p:first-child { margin-top: 0; }
+.cv3-feedback-body p:last-child { margin-bottom: 0; }
+
+.cv3-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cv3-hint-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-radius: var(--et-r-control, 8px);
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.cv3-hint-label {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 580;
+  color: var(--muted-foreground);
+}
+
+.cv3-explanation {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-radius: var(--et-r-md, 12px);
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.cv3-explanation-head {
+  font-size: 12.5px;
+  font-weight: 580;
+  color: var(--muted-foreground);
+  margin-bottom: 6px;
+}
+
+/* ==========================================================================
+   1. Interactive Challenge Block (.cv3-ic-*)
+   ========================================================================== */
+.cv3-ic-head {
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+
+.cv3-ic-head-inline {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.cv3-ic-head-inline .cv3-kicker {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+.cv3-ic-head-inline .cv3-title {
+  font-size: 15.5px;
+  line-height: 1.28;
+}
+
+.cv3-ic-block .cv3-prompt {
+  font-size: 14.5px;
+  line-height: 1.5;
+  margin-bottom: 9px;
+}
+
+.cv3-ic-block .cv3-toolbar {
+  margin-top: 10px;
+}
+
+.cv3-ic-goal-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-bottom: 0;
+  border-radius: var(--et-r-md, 12px) var(--et-r-md, 12px) 0 0;
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+}
+
+.cv3-ic-goal-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--foreground);
+}
+
+.cv3-ic-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+}
+
+.cv3-ic-readout.is-passed {
+  color: var(--success);
+}
+
+.cv3-ic-track {
+  width: 100%;
+  height: 1px;
+  background: var(--et-hairline, var(--border));
+  border-radius: 0;
+  transition: background-color 160ms ease-out, height 160ms ease-out;
+}
+
+.cv3-ic-track.is-passed {
+  height: 2px;
+  background: var(--success);
+}
+
+.cv3-ic-stage {
+  border: 1px solid var(--et-hairline, var(--border));
+  border-top: 0;
+  border-radius: 0 0 var(--et-r-md, 12px) var(--et-r-md, 12px);
+  padding: 9px 11px;
+  background: var(--background);
+}
+
+.cv3-ic-stage .cw-root {
+  margin: 0;
+}
+
+.cv3-ic-stage .cw-body {
+  gap: 8px;
+}
+
+/* InteractiveChallengeBlock renders its own top goal strip; suppress the widget's inner duplicate strip. */
+.cv3-ic-stage .cw-goal-strip {
+  display: none;
+}
+
+/* ==========================================================================
+   2. Inline FSRS-6 Mnemonic Card (.cv3-mn-*)
+   ========================================================================== */
+.cv3-mn-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-lg, 16px);
+  padding: 20px;
+}
+
+.cv3-mn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--et-hairline, var(--border));
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.cv3-mn-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 550;
+  color: var(--muted-foreground);
+}
+
+.cv3-mn-prompt {
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+
+.cv3-mn-cloze-blank {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 9px;
+  margin: 0 2px;
+  border-radius: var(--et-r-xs, 6px);
+  border: 1px dashed color-mix(in oklab, var(--foreground) 34%, var(--border));
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.92em;
+  font-weight: 540;
+}
+
+.cv3-mn-cloze-revealed {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  margin: 0 2px;
+  border-radius: var(--et-r-xs, 6px);
+  border: 1px solid color-mix(in oklab, var(--success) 42%, var(--border));
+  background: color-mix(in oklab, var(--success) 12%, transparent);
+  color: var(--foreground);
+  font-weight: 560;
+}
+
+.cv3-mn-answer {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--et-hairline, var(--border));
+  font-size: 15px;
+  line-height: 1.62;
+  color: var(--foreground);
+}
+
+.cv3-mn-extra {
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+.cv3-mn-rate-label {
+  margin: 16px 0 8px;
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+}
+
+.cv3-mn-ratings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cv3-mn-rate-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 8px 6px;
+  border-radius: var(--et-r-md, 12px);
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cv3-mn-rate-btn:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.cv3-mn-rate-btn[data-rating="1"]:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--danger) 55%, var(--border));
+  color: var(--danger);
+}
+
+.cv3-mn-rate-btn[data-rating="2"]:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--learn) 55%, var(--border));
+  color: var(--learn);
+}
+
+.cv3-mn-rate-btn[data-rating="3"]:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--success) 55%, var(--border));
+  color: var(--success);
+}
+
+.cv3-mn-rate-btn[data-rating="4"]:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--new) 55%, var(--border));
+  color: var(--new);
+}
+
+.cv3-mn-rate-name {
+  font-size: 13.5px;
+  font-weight: 580;
+}
+
+.cv3-mn-rate-hint {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.cv3-mn-rated-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--et-hairline, var(--border));
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+/* ==========================================================================
+   3. Parameterized Diagnostic Drill (.cv3-dr-*)
+   ========================================================================== */
+.cv3-dr-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cv3-dr-segments {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.cv3-dr-seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 0;
+  background: var(--muted);
+  transition: background-color 180ms ease;
+}
+
+.cv3-dr-seg.is-filled {
+  background: var(--success);
+}
+
+.cv3-dr-meter-label {
+  font-size: 12px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.cv3-dr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cv3-dr-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.cv3-dr-multi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.cv3-dr-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cv3-dr-field-label {
+  font-size: 12.5px;
+  font-weight: 540;
+  color: var(--muted-foreground);
+}
+
+.cv3-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cv3-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-md, 12px);
+  background: var(--background);
+  color: var(--foreground);
+  text-align: left;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cv3-option:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--foreground) 28%, var(--border));
+  background: color-mix(in oklab, var(--foreground) 3%, var(--background));
+}
+
+.cv3-option[data-state="selected"] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 6%, var(--background));
+}
+
+.cv3-option[data-state="correct"] {
+  border-color: var(--success);
+  background: color-mix(in oklab, var(--success) 10%, var(--background));
+}
+
+.cv3-option[data-state="wrong"] {
+  border-color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 9%, var(--background));
+}
+
+.cv3-option-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: var(--et-r-xs, 6px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.cv3-option-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cv3-option-body p:first-child { margin-top: 0; }
+.cv3-option-body p:last-child { margin-bottom: 0; }
+
+/* ==========================================================================
+   4. Backward-Faded Worked Example (.cv3-we-*)
+   ========================================================================== */
+.cv3-we-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.cv3-we-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-radius: var(--et-r-md, 12px);
+  background: var(--background);
+}
+
+.cv3-we-step.is-faded {
+  border-color: var(--border);
+  background: color-mix(in oklab, var(--foreground) 2%, var(--background));
+}
+
+.cv3-we-step.is-done {
+  border-color: color-mix(in oklab, var(--success) 38%, var(--border));
+}
+
+.cv3-we-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--et-r-pill, 9999px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  margin-top: 1px;
+}
+
+.cv3-we-step.is-done .cv3-we-num {
+  border-color: color-mix(in oklab, var(--success) 45%, var(--border));
+  background: color-mix(in oklab, var(--success) 14%, transparent);
+  color: var(--success);
+}
+
+.cv3-we-step-body {
+  min-width: 0;
+}
+
+.cv3-we-step-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 0.55fr);
+  gap: 8px 16px;
+  align-items: baseline;
+}
+
+.cv3-we-rationale {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+
+.cv3-we-faded-label {
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--foreground);
+  margin-bottom: 10px;
+}
+
+.cv3-we-takeaway {
+  margin-top: 14px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in oklab, var(--success) 38%, var(--border));
+  border-radius: var(--et-r-md, 12px);
+  background: color-mix(in oklab, var(--success) 7%, var(--background));
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   5. Proof Builder (.cv3-pb-*)
+   ========================================================================== */
+.cv3-pb-theorem {
+  padding: 13px 15px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-radius: var(--et-r-md, 12px);
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+  margin-bottom: 14px;
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.cv3-pb-zone-label {
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--muted-foreground);
+  margin: 12px 0 8px;
+}
+
+.cv3-pb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 52px;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--et-r-md, 12px);
+  background: var(--background);
+}
+
+.cv3-pb-list.is-filled {
+  border-style: solid;
+  border-color: var(--et-hairline, var(--border));
+}
+
+.cv3-pb-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-control, 8px);
+  background: var(--card);
+  cursor: grab;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cv3-pb-step:active {
+  cursor: grabbing;
+}
+
+.cv3-pb-step.is-dragging {
+  opacity: 0.55;
+}
+
+.cv3-pb-step.is-error {
+  border-color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 7%, var(--card));
+}
+
+.cv3-pb-step.is-valid {
+  border-color: color-mix(in oklab, var(--success) 48%, var(--border));
+}
+
+.cv3-pb-step-content {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cv3-pb-step-just {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.cv3-pb-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.cv3-pb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--et-r-xs, 6px);
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.cv3-pb-icon-btn:hover:not(:disabled) {
+  background: var(--muted);
+}
+
+.cv3-pb-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.cv3-pb-bank {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cv3-pb-bank-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--et-r-control, 8px);
+  background: var(--background);
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.cv3-pb-bank-item:hover {
+  border-color: color-mix(in oklab, var(--foreground) 28%, var(--border));
+  background: var(--muted);
+}
+
+.cv3-pb-gap-prose {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--foreground);
+  margin-bottom: 12px;
+}
+
+.cv3-pb-gap-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 1px 10px;
+  margin: 0 3px;
+  border-radius: var(--et-r-xs, 6px);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 540;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+.cv3-pb-gap-btn.is-active {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 10%, var(--background));
+}
+
+.cv3-pb-gap-btn.is-correct {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.cv3-pb-gap-btn.is-wrong {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.cv3-pb-gap-picker {
+  padding: 12px;
+  border: 1px solid var(--et-hairline, var(--border));
+  border-radius: var(--et-r-md, 12px);
+  background: color-mix(in oklab, var(--foreground) 2%, var(--background));
+  margin-bottom: 12px;
+}
+
+/* Responsive & touch ergonomics */
+@media (max-width: 640px) {
+  .cv3-surface,
+  .cv3-mn-card {
+    padding: 16px;
+  }
+
+  .cv3-we-step-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .cv3-we-rationale {
+    text-align: left;
+  }
+
+  .cv3-mn-ratings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cv3-dr-input-row {
+    flex-direction: column;
+  }
+}
+
+@media (pointer: coarse) {
+  .cv3-input {
+    font-size: 16px;
+    min-height: 46px;
+  }
+
+  .cv3-btn {
+    min-height: 44px;
+  }
+
+  .cv3-pb-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+@media (hover: none) {
+  .cv3-kbd-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cv3-ic-track-fill,
+  .cv3-dr-seg,
+  .cv3-btn,
+  .cv3-option {
+    transition: none;
+  }
+}

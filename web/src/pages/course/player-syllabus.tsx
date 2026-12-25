@@ -1,12 +1,12 @@
 // Shared syllabus list, quiz deck shortcuts, desktop rail, and phone bottom sheet for CourseV2Player.
 import { BookOpen, Check, X } from "lucide-react";
-import type { CourseBundledDeck, CourseDeckStatus, CourseV2Manifest } from "@/lib/api/types/courses";
+import type { CourseBundledDeck, CourseDeckStatus, CourseStructuredManifest } from "@/lib/api/types/courses";
 import { navigate } from "@/lib/router";
 import { compactRailDeckTitle, enc } from "./player-helpers";
 import { InlineMathText } from "./widgets/math-label";
 
 export interface SyllabusListProps {
-  manifest: CourseV2Manifest;
+  manifest: CourseStructuredManifest;
   activeLessonId: string | null;
   completedLessons: Record<string, boolean>;
   onOpenLesson(lessonId: string): void;
@@ -108,7 +108,7 @@ export function RailQuizDecks({
 }
 
 export interface DesktopSyllabusRailProps {
-  manifest: CourseV2Manifest;
+  manifest: CourseStructuredManifest;
   activeLessonId: string | null;
   completedLessons: Record<string, boolean>;
   deckStatusMap: Map<string, CourseDeckStatus>;
@@ -160,7 +160,7 @@ export function DesktopSyllabusRail({
 }
 
 export interface MobileSyllabusSheetProps {
-  manifest: CourseV2Manifest;
+  manifest: CourseStructuredManifest;
   activeLessonId: string | null;
   completedLessons: Record<string, boolean>;
   deckStatusMap: Map<string, CourseDeckStatus>;

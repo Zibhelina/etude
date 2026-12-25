@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Mark } from "@/components/phone-mark";
 import { api, type DeckNode, type InstalledCourseInfo, type LibraryStats, type Stats } from "@/lib/api";
+import { isCourseImportPayload } from "@/lib/api/types/courses";
 import { DATA_EVENT } from "@/lib/agent";
 import { EtudeImg } from "@/lib/local-url";
 import { useScreenRefresh } from "@/lib/screen-refresh";
@@ -311,21 +312,7 @@ export function useImportPicker(onDone: () => void) {
   return () => pickImportFiles(onDone, importPackOrCourse);
 }
 
-export function isCourseImportPayload(parsed: unknown): boolean {
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
-  const obj = parsed as Record<string, unknown>;
-  const manifest = obj.manifest && typeof obj.manifest === "object" ? (obj.manifest as Record<string, unknown>) : null;
-  const pkg = obj.package && typeof obj.package === "object" ? (obj.package as Record<string, unknown>) : null;
-  const pkgManifest = pkg?.manifest && typeof pkg.manifest === "object" ? (pkg.manifest as Record<string, unknown>) : null;
-  return (
-    (manifest?.etude === "course/1" && typeof obj.html === "string") ||
-    manifest?.etude === "course/2" ||
-    obj.etude === "course/2" ||
-    (pkgManifest?.etude === "course/1" && typeof pkg?.html === "string") ||
-    pkgManifest?.etude === "course/2" ||
-    (obj.etudeMarket === 1 && obj.kind === "course")
-  );
-}
+export { isCourseImportPayload };
 
 async function importPackOrCourse(file: File) {
   const html = /\.(html|htm)$/i.test(file.name);

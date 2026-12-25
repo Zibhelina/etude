@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.10.6
+
+- **Etude Signature Default Deck Skins & Expanded Art Library:** Added 63 new built-in 3-slot (`Card`, `Square`, and 16:9 `Banner`) deck covers across three new collections — **Etude** (22 grainy mineral-petrol × warm-peach editorial prints blended with transparent Manim & LaTeX overlays, now the default cover family), **Manim** (22 native mathematical visualization covers), and **Atelier** (19 dark studio still-life museum plates) — expanding Etude's built-in library to 129 skins across 10 collections, fully localized across all 18 languages.
+- **Skin Picker scrolling & overlay polish:** Added smooth bounded scrolling (`max-height` + `grid-auto-rows: max-content`) to the Skin Picker grid so large art libraries keep crisp 3:4 thumbnails and the Save/Cancel footer visible on desktop, and turned off redundant Etudim overlays on default/Manim/Atelier covers while preserving them for Editorial landscapes and custom uploads.
+
 ## 3.10.5
 
 - **Notebook Folder Explorer layout:** Centered Folder Explorer (`1064px` max-width with `36px` minimum side margins and a 4-column card grid) to match the Notebook Start card scale, keeping Quick Peek centered cleanly without double margins and relaxing folder card aspect ratios on narrow/touch screens.

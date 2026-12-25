@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.10.7
+
+- **Etude Games Hub (`/games`):** Added a touch-first Games hub featuring **Sinuca** (WebGL2 ray-traced PBR balls and table, 480 Hz physics, spin/english, 8-Ball and Brazilian Sinuca rules, 2-player / vs Bot / Free Table), **Air Hockey** (multi-touch with Arcade power-ups), **Impostor**, and **Charades**.
+- **BC Mortgage Services Mastery (2026) Course:** Bundled a 21-chapter independent BC Mortgage Services licensing exam-prep course (`course/2` format, 4 Manim math animations, 7 matte plates, and 6 FSRS flashcard decks totaling 180 cards) directly into `/courses` for 1-click install across Desktop, Phone, Tablet, and Web Edition.
+- **Phone Navigation Drawer:** Added **Courses** and **Games** directly to the mobile navigation drawer for 1-tap access on phones and Web Edition.
+
 ## 3.10.6
 
 - **Etude Signature Default Deck Skins & Expanded Art Library:** Added 63 new built-in 3-slot (`Card`, `Square`, and 16:9 `Banner`) deck covers across three new collections — **Etude** (22 grainy mineral-petrol × warm-peach editorial prints blended with transparent Manim & LaTeX overlays, now the default cover family), **Manim** (22 native mathematical visualization covers), and **Atelier** (19 dark studio still-life museum plates) — expanding Etude's built-in library to 129 skins across 10 collections, fully localized across all 18 languages.

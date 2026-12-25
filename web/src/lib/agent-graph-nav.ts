@@ -1,12 +1,17 @@
 // Pure camera math and input classification for the Agent Clusters graph canvas.
 // Kept DOM-free so trackpad pinch/pan, mouse wheel, and keyboard shortcuts can be unit-tested directly.
 
-export const GRAPH_MIN_SCALE = 0.2;
+export const GRAPH_MIN_SCALE = 0.15;
 export const GRAPH_MAX_SCALE = 2.5;
 export const KEY_PAN_SPEED_PX_PER_SEC = 560;
 export const KEY_PAN_SHIFT_MULT = 2.4;
 export const NODE_NUDGE_PX = 20;
 export const NODE_NUDGE_SHIFT_PX = 60;
+export const TOUCH_TAP_SLOP_PX = 10;
+export const TOUCH_DOUBLE_TAP_MS = 320;
+export const TOUCH_DOUBLE_TAP_SLOP_PX = 32;
+export const TOUCH_INERTIA_MIN_SPEED = 0.025;
+export const TOUCH_INERTIA_DECAY_PER_FRAME = 0.92;
 
 export interface CameraState {
   x: number;
@@ -67,6 +72,61 @@ export function zoomCameraAt(
     y: anchorY - (anchorY - camera.y) * ratio,
     scale: nextScale,
     animate,
+  };
+}
+
+/**
+ * Computes next camera for a 2-finger touch pinch+pan gesture while keeping the world point
+ * under `startMid` locked beneath the live midpoint `curMid`.
+ */
+export function applyPinchToCamera(
+  startCamX: number,
+  startCamY: number,
+  startScale: number,
+  startMidX: number,
+  startMidY: number,
+  startDist: number,
+  curMidX: number,
+  curMidY: number,
+  curDist: number,
+): CameraState {
+  const nextScale = clamp(startScale * (curDist / Math.max(10, startDist)), GRAPH_MIN_SCALE, GRAPH_MAX_SCALE);
+  const ratio = nextScale / startScale;
+  return {
+    x: curMidX - (startMidX - startCamX) * ratio,
+    y: curMidY - (startMidY - startCamY) * ratio,
+    scale: nextScale,
+    animate: false,
+  };
+}
+
+/** Advances touch pan momentum by `dtMs` milliseconds using smooth frame-rate-independent decay. */
+export function stepTouchInertia(
+  camera: CameraState,
+  vx: number,
+  vy: number,
+  dtMs: number,
+): { camera: CameraState; vx: number; vy: number; active: boolean } {
+  const clampedDt = clamp(dtMs, 0, 50);
+  const speed = Math.hypot(vx, vy);
+  if (speed < TOUCH_INERTIA_MIN_SPEED || clampedDt <= 0) {
+    return { camera, vx: 0, vy: 0, active: false };
+  }
+  const decay = Math.pow(TOUCH_INERTIA_DECAY_PER_FRAME, clampedDt / 16.667);
+  const nextVx = vx * decay;
+  const nextVy = vy * decay;
+  const nextCam: CameraState = {
+    ...camera,
+    x: camera.x + vx * clampedDt,
+    y: camera.y + vy * clampedDt,
+    animate: false,
+  };
+  const nextSpeed = Math.hypot(nextVx, nextVy);
+  return {
+    camera: nextCam,
+    vx: nextSpeed < TOUCH_INERTIA_MIN_SPEED ? 0 : nextVx,
+    vy: nextSpeed < TOUCH_INERTIA_MIN_SPEED ? 0 : nextVy,
+    active: nextSpeed >= TOUCH_INERTIA_MIN_SPEED,
   };
 }
 

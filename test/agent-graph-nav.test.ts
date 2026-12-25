@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyPinchToCamera,
   applyWheelToCamera,
   classifyGraphShortcut,
   GRAPH_MAX_SCALE,
@@ -11,6 +12,7 @@ import {
   NODE_NUDGE_PX,
   NODE_NUDGE_SHIFT_PX,
   panDeltaFromHeldKeys,
+  stepTouchInertia,
   wheelZoomFactor,
   zoomCameraAt,
   type CameraState,
@@ -155,4 +157,45 @@ test("keyboard shortcut classifier covers Cmd/Ctrl zoom, single keys, Figma Shif
   assert.equal(key({ key: "]", code: "BracketRight" }), null);
   assert.equal(key({ key: "f", code: "KeyF", metaKey: true }), null);
   assert.equal(key({ key: "ß", code: "Minus", metaKey: true }), null);
+});
+
+test("touch pinch+pan keeps world anchor under midpoint and clamps to expanded min scale", () => {
+  const startCamX = 40;
+  const startCamY = 60;
+  const startScale = 0.8;
+  const startMidX = 200;
+  const startMidY = 300;
+  const worldX = (startMidX - startCamX) / startScale;
+  const worldY = (startMidY - startCamY) / startScale;
+
+  // Simultaneous 1.5x zoom + midpoint pan (+30, -20)
+  const next = applyPinchToCamera(startCamX, startCamY, startScale, startMidX, startMidY, 100, 230, 280, 150);
+  assert.ok(Math.abs(next.scale - 1.2) < 1e-6);
+  assert.equal(next.animate, false);
+  assert.ok(Math.abs((230 - next.x) / next.scale - worldX) < 1e-6);
+  assert.ok(Math.abs((280 - next.y) / next.scale - worldY) < 1e-6);
+
+  // Pinching all the way out clamps cleanly to GRAPH_MIN_SCALE (0.15)
+  const zoomedOut = applyPinchToCamera(startCamX, startCamY, startScale, startMidX, startMidY, 200, 200, 300, 10);
+  assert.equal(zoomedOut.scale, GRAPH_MIN_SCALE);
+  assert.equal(GRAPH_MIN_SCALE, 0.15);
+});
+
+test("touch pan inertia glides smoothly and decays to rest", () => {
+  let cam: CameraState = { x: 0, y: 0, scale: 0.6, animate: false };
+  let vx = 1.2;
+  let vy = -0.6;
+  let steps = 0;
+  while (steps < 200) {
+    const res = stepTouchInertia(cam, vx, vy, 16.667);
+    cam = res.camera;
+    vx = res.vx;
+    vy = res.vy;
+    steps += 1;
+    if (!res.active) break;
+  }
+  assert.ok(steps > 10 && steps < 100, `expected natural stop within ~40-60 frames, got ${steps}`);
+  assert.ok(cam.x > 150 && cam.y < -75);
+  assert.equal(vx, 0);
+  assert.equal(vy, 0);
 });

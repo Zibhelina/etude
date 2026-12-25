@@ -2462,11 +2462,26 @@ html:not(.dark) .ag-edge-path[data-kind="messaged"] {
   }
   .ag-zoom-hud {
     right: 12px;
-    bottom: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 4px;
+    gap: 2px;
   }
   .ag-canvas-hud {
     left: 12px;
-    bottom: 12px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+  .ag-hud-btn {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  .ag-hud-btn.is-icon {
+    width: 34px;
+  }
+  .ag-link-btn {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
   }
   .ag-inspector-backdrop {
     display: block;

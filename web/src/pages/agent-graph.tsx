@@ -2331,7 +2331,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     const padX = rect.width >= 1024 ? 28 : 20;
     const padTop = rect.width >= 1024 ? 28 : 18;
     // Reserve clean bottom clearance so floating bottom-left link HUD & bottom-right zoom HUD never cover cards.
-    const padBottom = isNarrow ? 68 : rect.width >= 1024 ? 58 : 62;
+    const padBottom = isNarrow ? 88 : rect.width >= 1024 ? 58 : 62;
     const availW = Math.max(120, rect.width - padX * 2);
     const availH = Math.max(120, rect.height - padTop - padBottom);
     const maxAutoScale = rect.width >= 1024 ? 1.12 : 1.04;
@@ -2356,14 +2356,19 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     [computeFitCamera],
   );
 
-  // Smart Fit: on phones (< 520px), focus the first active cluster at a readable scale (>= 0.65).
+  // Smart Fit: on phones (< 520px), fit the entire first active cluster horizontally (including rooms)
+  // and top-align it when multiple clusters stack vertically so the upper viewport isn't blank.
   const computeSmartFitCamera = useCallback(
     (animate = true): Camera | null => {
       const el = canvasRef.current;
       const isNarrowPhone = el ? el.getBoundingClientRect().width < 520 : false;
       if (isNarrowPhone && layout.hulls.length > 0) {
         const primaryHull = layout.hulls.find((h) => h.hasActive) ?? layout.hulls[0];
-        return computeFitCamera(primaryHull, animate, 0.65);
+        const cam = computeFitCamera(primaryHull, animate, 0.42);
+        if (cam && layout.hulls.length > 1) {
+          return { ...cam, y: Math.round(18 - primaryHull.y * cam.scale) };
+        }
+        return cam;
       }
       return computeFitCamera(fullFitBounds, animate);
     },
@@ -2491,6 +2496,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     handleNodePointerDown,
     handleNodePointerMove,
     handleNodePointerUp,
+    isRecentTouchAction,
   } = useAgentGraphNav({
     pageRef,
     canvasRef,
@@ -2520,6 +2526,12 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
     fitSmart,
     fitBox,
     focusNode,
+    focusHullByIndex: (hullIdx) => {
+      const h = layout.hulls[hullIdx];
+      if (!h) return;
+      lastFocusedClusterRef.current = hullIdx;
+      fitBox(h, true);
+    },
     cycleCluster,
     nudgeSelectedNode,
   });
@@ -2837,6 +2849,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                     <button
                       type="button"
                       className="ag-hull-head"
+                      data-hull-idx={hullIdx}
                       onPointerDown={(e) => handleHullPointerDown(hull, hullIdx, e)}
                       onPointerMove={(e) => handleHullPointerMove(hull.id, e)}
                       onPointerUp={(e) => handleHullPointerUp(hull.id, e)}
@@ -2997,14 +3010,15 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                         <path
                           d={route.d}
                           className="ag-edge-hit"
-                          onPointerEnter={() => enterEdgeHover(edge.id)}
-                          onPointerLeave={() => leaveEdgeHover(edge.id)}
+                          data-edge-id={edge.id}
+                          onPointerEnter={(e) => { if (e.pointerType !== "touch") enterEdgeHover(edge.id); }}
+                          onPointerLeave={(e) => { if (e.pointerType !== "touch") leaveEdgeHover(edge.id); }}
                           onPointerDown={(e) => {
-                            if (spacePanRef.current || (e.pointerType === "mouse" && e.button === 1)) return;
+                            if (e.pointerType === "touch" || spacePanRef.current || (e.pointerType === "mouse" && e.button === 1)) return;
                             e.stopPropagation();
                           }}
                           onClick={(e) => {
-                            if (spacePanRef.current) return;
+                            if (spacePanRef.current || isRecentTouchAction()) return;
                             e.stopPropagation();
                             setFocusedEdgeId(null);
                             setPinnedEdgeId((prev) => (prev === edge.id ? null : edge.id));
@@ -3042,6 +3056,7 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                     key={`${edge.id}:badge`}
                     type="button"
                     className="ag-edge-badge"
+                    data-edge-id={edge.id}
                     data-kind="messaged"
                     data-highlight={isHi || undefined}
                     data-pinned={isPinned || undefined}
@@ -3050,16 +3065,16 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                     aria-expanded={activePopoverEdgeId === edge.id}
                     aria-pressed={isPinned}
                     style={{ left: route.midX, top: route.midY }}
-                    onPointerEnter={() => enterEdgeHover(edge.id)}
-                    onPointerLeave={() => leaveEdgeHover(edge.id)}
+                    onPointerEnter={(e) => { if (e.pointerType !== "touch") enterEdgeHover(edge.id); }}
+                    onPointerLeave={(e) => { if (e.pointerType !== "touch") leaveEdgeHover(edge.id); }}
                     onFocus={() => enterEdgeHover(edge.id)}
                     onBlur={() => leaveEdgeHover(edge.id)}
                     onPointerDown={(e) => {
-                      if (spacePanRef.current || (e.pointerType === "mouse" && e.button === 1)) return;
+                      if (e.pointerType === "touch" || spacePanRef.current || (e.pointerType === "mouse" && e.button === 1)) return;
                       e.stopPropagation();
                     }}
                     onClick={(e) => {
-                      if (spacePanRef.current) return;
+                      if (spacePanRef.current || isRecentTouchAction()) return;
                       e.stopPropagation();
                       setFocusedEdgeId(null);
                       setPinnedEdgeId((prev) => (prev === edge.id ? null : edge.id));
@@ -3096,14 +3111,15 @@ export function AgentGraphPage({ initialClusterId, initialNodeId }: AgentGraphPa
                     key={node.id}
                     type="button"
                     className="ag-node"
+                    data-node-id={node.id}
                     data-kind={node.nodeType}
                     data-selected={isSelected || undefined}
                     data-dim={isDim || undefined}
                     data-dragging={draggingNodeId === node.id || undefined}
                     aria-pressed={isSelected}
                     style={{ left: box.x, top: box.y, width: box.w }}
-                    onPointerEnter={() => setHoveredNodeId(node.id)}
-                    onPointerLeave={() => setHoveredNodeId((prev) => (prev === node.id ? null : prev))}
+                    onPointerEnter={(e) => { if (e.pointerType !== "touch") setHoveredNodeId(node.id); }}
+                    onPointerLeave={(e) => { if (e.pointerType !== "touch") setHoveredNodeId((prev) => (prev === node.id ? null : prev)); }}
                     onPointerDown={(e) => handleNodePointerDown(node.id, e)}
                     onPointerMove={(e) => handleNodePointerMove(node.id, e)}
                     onPointerUp={(e) => handleNodePointerUp(node.id, e)}

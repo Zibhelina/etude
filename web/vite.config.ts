@@ -47,8 +47,9 @@ export const appChunkGroups: CodeSplittingGroup[] = [
   },
 ];
 
-/** Deck icons stay files: inlined, the small ones alone added 79 KB to the first script. Everything else keeps Vite's rule. */
-export const inlineAsset = (file: string) => (/[\\/]assets[\\/]deck-icons[\\/]/.test(file) ? false : undefined);
+/** Deck icons and game art stay standalone files so small WebPs are never base64-inlined into JS chunks. */
+export const inlineAsset = (file: string) =>
+  /[\\/]assets[\\/](?:deck-icons|games)[\\/]/.test(file) ? false : undefined;
 
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),

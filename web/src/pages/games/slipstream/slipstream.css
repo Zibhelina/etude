@@ -1,0 +1,669 @@
+/* SLIPSTREAM daylight skin: shared HUD tokens are remapped to sunlit limestone inside this room only. */
+
+.slip-shell {
+  --background: #fbf4e6;
+  --foreground: #2c2926;
+  --card: #fdf8ed;
+  --muted: #efe4cf;
+  --muted-foreground: #665d50;
+  --border: #dccdb2;
+  --et-hairline: #e2d5bc;
+  --et-tile-border: #d8c8ab;
+  --primary: #2c2926;
+  --primary-foreground: #fdf8ed;
+  --ring: #8a5a0c;
+  --slip-brass: #b98a3a;
+  --slip-brass-ink: #7a500d;
+}
+
+.slip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Inter Tight", Inter, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.slip-time {
+  min-width: 52px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--slip-brass-ink);
+}
+
+.slip-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: linear-gradient(#ecb796, #fbe9cb);
+  touch-action: none;
+}
+
+.slip-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Medal goals ─────────────────────────────────────────────────────────── */
+
+.slip-goals {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.slip-goal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(122, 96, 56, 0.28);
+  border-radius: 9999px;
+  background: rgba(253, 248, 237, 0.88);
+  color: #574e42;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.slip-goal.is-met {
+  border-color: #9c6f20;
+  background: #f4d489;
+  color: #4d3305;
+}
+
+/* ── Clay silo ───────────────────────────────────────────────────────────── */
+
+.slip-silo-wrap {
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  transform: translateY(-56%);
+  pointer-events: none;
+}
+
+.slip-silo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 56px;
+  padding: 0 0 7px;
+  border-radius: 12px;
+  background: rgba(253, 248, 237, 0.9);
+  box-shadow: 0 8px 20px rgba(66, 80, 108, 0.2), inset 0 0 0 1px rgba(122, 96, 56, 0.24);
+  transition: box-shadow 160ms ease;
+}
+
+.slip-silo.is-gain {
+  box-shadow: 0 8px 20px rgba(43, 107, 146, 0.28), inset 0 0 0 1.5px rgba(43, 107, 146, 0.65);
+}
+
+.slip-silo.is-spend {
+  box-shadow: 0 8px 20px rgba(171, 74, 39, 0.26), inset 0 0 0 1.5px rgba(171, 74, 39, 0.58);
+}
+
+.slip-silo-delta {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: #fffdf6;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(0.75);
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+
+.slip-silo.is-gain .slip-silo-delta {
+  background: #2b6b92;
+  box-shadow: 0 2px 6px rgba(34, 84, 118, 0.38);
+}
+
+.slip-silo.is-spend .slip-silo-delta {
+  background: #b44c26;
+  box-shadow: 0 2px 6px rgba(140, 52, 22, 0.36);
+}
+
+.slip-silo-delta.is-live {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.slip-silo-hint {
+  max-width: 96px;
+  margin: 0;
+  padding: 4px 7px;
+  border: 1px solid rgba(122, 96, 56, 0.24);
+  border-radius: 7px;
+  background: rgba(253, 248, 237, 0.9);
+  box-shadow: 0 4px 12px rgba(66, 80, 108, 0.14);
+  color: #574e42;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.slip-silo-tube {
+  position: relative;
+  width: 36px;
+  height: min(34vh, 250px);
+  margin: 10px 0 7px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #c9bca4, #e6dac3 45%, #d6c9b1);
+  box-shadow: inset 0 3px 7px rgba(60, 66, 88, 0.42), 0 0 0 2px var(--slip-brass);
+}
+
+.slip-silo-clay {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(var(--fill));
+  transform-origin: bottom;
+  transition: transform 120ms ease-out;
+  background:
+    linear-gradient(90deg, rgba(255, 226, 190, 0.5), rgba(255, 226, 190, 0) 40%, rgba(88, 40, 34, 0.34)),
+    repeating-linear-gradient(0deg, #c56a45 0 9px, #cf7951 9px 15px, #b95f3d 15px 19px);
+}
+
+.slip-silo-tube.is-dry .slip-silo-clay {
+  background: #c22f2b;
+}
+
+.slip-silo-par {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--par) * 100% - 1px);
+  left: 0;
+  height: 3px;
+  background: #f4c65c;
+  box-shadow: 0 0 0 1px rgba(77, 51, 5, 0.6);
+}
+
+.slip-silo strong {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.slip-silo span {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+/* ── Track stones ────────────────────────────────────────────────────────── */
+
+.slip-handle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  color: #5c3f0b;
+  cursor: grab;
+  touch-action: none;
+}
+
+.slip-handle:active {
+  cursor: grabbing;
+}
+
+.slip-handle > span {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 3px solid var(--slip-brass);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, #fffdf6, #efe3cb 58%, #d3c3a4);
+  box-shadow: 0 5px 11px rgba(56, 68, 98, 0.42), inset 0 -2px 4px rgba(94, 76, 44, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+  transition: transform 140ms ease;
+}
+
+.slip-handle:hover > span {
+  transform: scale(1.06);
+}
+
+.slip-handle.is-selected > span {
+  border-color: #9e650d;
+  box-shadow: 0 0 0 3px rgba(247, 212, 114, 0.92), 0 0 0 5px rgba(185, 138, 58, 0.35), 0 5px 11px rgba(56, 68, 98, 0.42), inset 0 -2px 4px rgba(94, 76, 44, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.slip-handle.is-corner > span {
+  border-radius: 9px;
+  transform: rotate(45deg) scale(0.88);
+}
+
+.slip-handle.is-corner svg {
+  transform: rotate(-45deg);
+}
+
+.slip-handle:active > span {
+  transform: scale(0.95);
+}
+
+.slip-handle:focus-visible {
+  outline: 3px solid #2c2926;
+  outline-offset: 1px;
+}
+
+.slip-handle.is-inviting > span {
+  animation: slip-invite 1.5s ease-in-out infinite;
+}
+
+@keyframes slip-invite {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 7px; }
+}
+
+.slip-hint {
+  position: absolute;
+  bottom: 98px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: rgba(44, 41, 38, 0.92);
+  color: #fdf8ed;
+  font-size: 14px;
+  font-weight: 600;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.slip-stall-toast {
+  position: absolute;
+  bottom: 86px;
+  left: 50%;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 9px 14px;
+  border: 1px solid rgba(231, 154, 43, 0.58);
+  border-radius: 10px;
+  background: rgba(44, 38, 34, 0.95);
+  box-shadow: 0 10px 24px rgba(44, 36, 30, 0.34);
+  color: #fdf6e6;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: slip-toast-in 180ms ease-out;
+}
+
+.slip-stall-toast svg {
+  color: #f4b956;
+}
+
+@keyframes slip-toast-in {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* ── Dock ────────────────────────────────────────────────────────────────── */
+
+.slip-dock {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  left: 18px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.slip-dock button {
+  pointer-events: auto;
+}
+
+.slip-dock-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slip-dock-side.is-right {
+  justify-content: flex-end;
+}
+
+.slip-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 13px;
+  border: 1px solid rgba(122, 96, 56, 0.32);
+  border-radius: 10px;
+  background: rgba(253, 248, 237, 0.92);
+  color: #4a4238;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: background-color 140ms ease;
+}
+
+.slip-tool:hover:not(:disabled) {
+  background: #fffdf6;
+}
+
+.slip-tool.is-on {
+  border-color: #9c6f20;
+  background: #f4dca4;
+  color: #4d3305;
+}
+
+.slip-tool:disabled {
+  opacity: 0.45;
+}
+
+.slip-ghost-mark {
+  width: 18px;
+  height: 10px;
+  border: 2.5px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+}
+
+.slip-stages {
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(122, 96, 56, 0.32);
+  border-radius: 10px;
+  background: rgba(253, 248, 237, 0.92);
+}
+
+.slip-stages .slip-tool {
+  height: 42px;
+  min-width: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.slip-stages span {
+  min-width: 20px;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.slip-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 156px;
+  height: 56px;
+  padding: 0 26px;
+  border: 1px solid #7d3417;
+  border-radius: 12px;
+  background: linear-gradient(#c65f38, #ab4a27);
+  box-shadow: 0 3px 0 #7d3417, 0 12px 22px rgba(66, 60, 84, 0.3), inset 0 1px 0 rgba(255, 222, 190, 0.55);
+  color: #fffaf0;
+  font-family: "Inter Tight", Inter, system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.slip-launch:hover {
+  background: linear-gradient(#cf6a42, #b3502c);
+}
+
+.slip-launch:active {
+  box-shadow: 0 1px 0 #7d3417, 0 5px 12px rgba(66, 60, 84, 0.3);
+  transform: translateY(2px);
+}
+
+.slip-tool:focus-visible,
+.slip-launch:focus-visible,
+.slip-next:focus-visible {
+  outline: 3px solid #2c2926;
+  outline-offset: 2px;
+}
+
+/* ── Result ──────────────────────────────────────────────────────────────── */
+
+.slip-result {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.slip-result.is-no-gold {
+  grid-template-columns: 1fr;
+}
+
+.slip-trophy {
+  width: 92px;
+  height: 92px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 9px rgba(66, 60, 50, 0.32));
+}
+
+.slip-result ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slip-result li {
+  display: grid;
+  grid-template-columns: 18px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.slip-result li b {
+  font-weight: 600;
+}
+
+.slip-result li.is-won {
+  background: #f4d489;
+  color: #4d3305;
+}
+
+.slip-result p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.slip-next {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  border-radius: 10px;
+  background: #ab4a27;
+  color: #fffaf0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.slip-next:hover {
+  background: #b9532e;
+}
+
+/* Portrait screens give the track their full width, so the silo hangs in the open sky. */
+@media (orientation: portrait) {
+  .slip-silo-wrap {
+    top: 46px;
+    left: 10px;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 7px;
+    transform: none;
+  }
+
+  .slip-silo-tube {
+    height: min(11vh, 92px);
+  }
+
+  .slip-silo-hint {
+    max-width: 152px;
+    margin-top: 2px;
+  }
+}
+
+/* ── Compact ─────────────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .slip-silo-wrap {
+    left: 10px;
+  }
+
+  .slip-silo {
+    width: 46px;
+  }
+
+  .slip-handle > span {
+    width: 36px;
+    height: 36px;
+  }
+
+  .slip-silo-tube {
+    width: 24px;
+  }
+
+  .slip-silo strong {
+    font-size: 12px;
+  }
+
+  .slip-dock {
+    right: 10px;
+    bottom: 14px;
+    left: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .slip-dock-side {
+    gap: 5px;
+  }
+
+  .slip-tool {
+    flex-direction: column;
+    gap: 2px;
+    min-width: 44px;
+    height: 46px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+    line-height: 1;
+  }
+
+  .slip-tool > span {
+    display: block;
+    letter-spacing: -0.01em;
+  }
+
+  .slip-tool svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .slip-ghost-mark {
+    width: 15px;
+    height: 8px;
+    border-width: 2px;
+  }
+
+  .slip-stages .slip-tool {
+    flex-direction: row;
+    min-width: 30px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .slip-stages span {
+    min-width: 16px;
+    font-size: 13px;
+  }
+
+  .slip-launch {
+    min-width: 0;
+    height: 48px;
+    padding: 0 15px;
+    gap: 6px;
+    font-size: 15.5px;
+  }
+
+  .slip-stall-toast {
+    bottom: 74px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slip-handle.is-inviting > span,
+  .slip-stall-toast {
+    animation: none;
+  }
+}
+
+html[data-reduce-motion="on"] .slip-handle.is-inviting > span,
+html[data-reduce-motion="on"] .slip-stall-toast {
+  animation: none;
+}

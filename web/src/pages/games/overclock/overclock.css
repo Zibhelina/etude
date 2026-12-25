@@ -1,0 +1,130 @@
+/* OVERCLOCK bench: matte olive hardware, brass, tungsten amber. Fixed palette in every theme. */
+
+.oc-room { --oc-ink: #f1ead8; --oc-dim: #bdb5a0; --oc-gold: #dcb66c; --oc-amber: #ffb24a; --oc-arc: #8cc4ff; background: #11120d; }
+
+.oc-chip { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 500; color: rgba(240, 240, 236, 0.72); white-space: nowrap; }
+.oc-chip b { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 14px; font-weight: 700; color: var(--oc-ink); }
+
+.oc-bench {
+  position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; isolation: isolate;
+  background-color: #11120d; background-size: cover; background-position: center; color: var(--oc-ink);
+}
+.oc-bench::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 46%, rgba(12, 13, 9, 0.2), rgba(9, 10, 7, 0.68)); }
+
+.oc-title { display: flex; align-items: center; justify-content: center; gap: 4px; height: 44px; flex-shrink: 0; }
+.oc-title h1 { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 216px; margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
+.oc-title h1 span { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 13px; color: var(--oc-gold); }
+.oc-title h1 svg { color: var(--oc-gold); }
+.oc-title button, .oc-undo {
+  display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; line-height: 0;
+  border-radius: 10px; color: rgba(242, 224, 182, 0.86); transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+.oc-title button:hover:not(:disabled), .oc-undo:hover { background: rgba(255, 255, 255, 0.12); color: var(--oc-ink); }
+.oc-title button:disabled { opacity: 0.52; }
+
+.oc-stage { flex: 1; min-height: 0; min-width: 0; position: relative; overflow: hidden; }
+.oc-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+
+.oc-message { flex-shrink: 0; height: 28px; margin: 0; padding: 0 12px; text-align: center; font-size: 13.5px; font-weight: 500; line-height: 28px; color: var(--oc-ink); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oc-message.is-bad { color: #cbe4ff; }
+
+.oc-dock {
+  flex-shrink: 0; align-self: center; display: flex; align-items: center; gap: 18px; margin-bottom: 14px; padding: 8px 18px 8px 12px;
+  border-radius: 20px; background: linear-gradient(#383a2f, #25271f); border: 1px solid rgba(255, 246, 216, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 246, 216, 0.16), 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+.oc-tray { display: flex; gap: 6px; }
+.oc-part {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 64px; height: 70px; border-radius: 10px;
+  color: var(--oc-ink); background: linear-gradient(#4a4c3f, #33352b); border: 1px solid rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 230, 0.2), 0 3px 0 #15160f; transition: transform 90ms ease, box-shadow 90ms ease;
+}
+.oc-part svg, .oc-seal svg { flex-shrink: 0; }
+.oc-part svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.oc-part span { font-size: 11.5px; font-weight: 600; line-height: 1; }
+.oc-part kbd { position: absolute; top: 5px; left: 7px; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 10px; line-height: 1; color: var(--oc-dim); }
+.oc-part:active, .oc-part.is-on { transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5), 0 1px 0 #15160f; }
+.oc-part.is-on { color: var(--oc-amber); background: linear-gradient(#23241b, #2c2e24); border-color: rgba(255, 178, 74, 0.6); }
+.oc-part.is-locked { opacity: 0.34; box-shadow: none; }
+
+.oc-power { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.oc-fuse { position: relative; width: 96px; height: 34px; }
+.oc-fuse img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.oc-fuse i { position: absolute; left: 30%; right: 30%; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; background: #ffd48a; box-shadow: 0 0 6px 2px rgba(255, 160, 50, 0.75); }
+.oc-fuse.is-blown img { filter: brightness(0.55) contrast(1.25); }
+.oc-fuse.is-blown i { height: 14px; margin-top: -7px; background: radial-gradient(ellipse, rgba(190, 222, 255, 0.95), rgba(80, 140, 255, 0.35) 45%, transparent 72%); box-shadow: 0 0 16px 4px rgba(90, 150, 255, 0.55); animation: oc-crackle 640ms steps(2, jump-none) 5; opacity: 0.4; }
+@keyframes oc-crackle { 0%, 40% { opacity: 1; } 20%, 70% { opacity: 0.1; } }
+
+.oc-dial { position: relative; --d: 88px; width: 134px; height: 116px; flex-shrink: 0; touch-action: none; cursor: grab; border-radius: 16px; }
+.oc-dial:active { cursor: grabbing; }
+.oc-dial img { position: absolute; left: 50%; top: 50%; width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); object-fit: contain; filter: brightness(0.88) saturate(1.9) contrast(1.16) drop-shadow(0 5px 6px rgba(0, 0, 0, 0.6)); pointer-events: none; }
+.oc-dial > * { translate: 0 6px; }
+.oc-dial-mark { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotate(var(--a)); pointer-events: none; }
+.oc-dial-mark i { position: absolute; left: -1.5px; top: calc(var(--d) / -2 - 8px); width: 3px; height: 5px; border-radius: 1px; background: #6d6a59; }
+.oc-dial-mark.is-lit i { background: var(--oc-amber); box-shadow: 0 0 6px rgba(255, 160, 50, 0.8); }
+.oc-dial-mark b { position: absolute; left: -12px; top: calc(var(--d) / -2 - 23px); width: 24px; height: 14px; text-align: center; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; font-weight: 600; line-height: 14px; color: var(--oc-dim); transform: rotate(calc(-1 * var(--a))); }
+.oc-dial-mark.is-now b { color: var(--oc-amber); font-weight: 700; }
+
+.oc-run {
+  display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 2px 8px; min-width: 112px; height: 70px; padding: 0 16px; border-radius: 12px;
+  color: #1d1508; font-size: 16px; font-weight: 700; background: linear-gradient(#e9c680, #b98f45); border: 1px solid #6a4f22;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 225, 0.7), 0 3px 0 #4c3817; transition: transform 90ms ease, box-shadow 90ms ease;
+}
+.oc-run b { grid-column: 1 / -1; text-align: center; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; font-weight: 700; line-height: 1; }
+.oc-run:active, .oc-run.is-running { transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(60, 40, 10, 0.5), 0 1px 0 #4c3817; }
+.oc-run { position: relative; }
+.oc-run::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 22px 4px rgba(255, 178, 74, 0.6); opacity: 0; pointer-events: none; }
+.oc-run.is-ready::after { animation: oc-ready 1.8s ease-in-out infinite; }
+@keyframes oc-ready { 50% { opacity: 1; } }
+
+.oc-room :is(.oc-part, .oc-run, .oc-undo, .oc-dial, .oc-title button):focus-visible { outline: 2px solid var(--oc-ink); outline-offset: 2px; }
+.oc-room .oc-dial:focus-visible { border-radius: 50%; }
+
+.oc-seals { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px; }
+.oc-seal { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; background: var(--muted); color: var(--foreground); }
+.oc-seal.is-gold { color: #241a08; background: linear-gradient(120deg, #f6dda0, #c79c4e 60%, #ecc97f); }
+
+.oc-pareto { width: 100%; padding: 12px 0 2px; border-top: 1px solid var(--et-hairline); }
+.oc-pareto-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.oc-pareto figure { margin: 0; min-width: 0; display: flex; flex-direction: column; align-items: stretch; text-align: left; }
+.oc-pareto figcaption { font-size: 11.5px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oc-pareto strong { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.oc-pareto-bars { display: flex; align-items: flex-end; gap: 2px; height: 52px; margin-top: 6px; border-bottom: 1px solid var(--et-hairline); }
+.oc-pareto-bars i { flex: 1; min-width: 0; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--foreground) 24%, transparent); }
+.oc-pareto-bars i.is-you { background: #c08a2e; }
+.oc-pareto-axis { display: flex; justify-content: space-between; margin-top: 3px; font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); }
+.oc-pareto em { margin-top: 3px; font-style: normal; font-size: 12px; font-weight: 600; }
+.oc-pareto p { margin: 10px 0 0; font-size: 11.5px; color: var(--muted-foreground); }
+
+@media (max-width: 1020px) {
+  .oc-dock { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px 14px; padding: 10px 12px 8px; }
+  .oc-tray { grid-column: 1 / -1; justify-content: center; }
+  .oc-run { justify-self: end; }
+}
+@media (max-width: 640px) {
+  .oc-chip-power { display: none; }
+  .oc-title { height: 42px; }
+  .oc-title h1 { min-width: 190px; }
+  .oc-dock { align-self: stretch; margin: 0 6px 6px; padding: 8px 6px 4px; border-radius: 16px; }
+  .oc-tray { gap: 3px; }
+  .oc-part { flex: 1; min-width: 0; width: auto; height: 54px; border-radius: 8px; }
+  .oc-part svg { width: 23px; height: 23px; }
+  .oc-part span { font-size: 10.5px; }
+  .oc-part kbd { display: none; }
+  .oc-run { min-width: 104px; height: 62px; }
+  .oc-dial { --d: 74px; width: 118px; height: 98px; }
+}
+@media (max-height: 520px) {
+  .oc-title { height: 32px; }
+  .oc-title button { height: 32px; }
+  .oc-message { height: 20px; line-height: 20px; }
+  .oc-dock { display: flex; margin-bottom: 4px; padding: 4px 10px; gap: 8px; }
+  .oc-part { width: 46px; height: 46px; }
+  .oc-part svg { width: 20px; height: 20px; }
+  .oc-part kbd, .oc-fuse { display: none; }
+  .oc-dial { --d: 54px; width: 100px; height: 78px; margin: -12px 0; }
+  .oc-run { height: 46px; min-width: 92px; }
+}
+@media (prefers-reduced-motion: reduce) { .oc-run.is-ready::after, .oc-fuse.is-blown i { animation: none; } }
+html[data-reduce-motion="on"] .oc-run.is-ready::after,
+html[data-reduce-motion="on"] .oc-fuse.is-blown i { animation: none; }

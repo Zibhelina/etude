@@ -13143,6 +13143,417 @@
     "kind": "button",
     "maxChars": 30
   },
+  "games.babel.badge": {
+    "description": "Genre micro-tag on the Babel Express hub capsule card.",
+    "kind": "label"
+  },
+  "games.babel.board.label": {
+    "description": "Babel Express interface text: board.label.",
+    "kind": "label"
+  },
+  "games.babel.board.word": {
+    "description": "Babel Express interface text: board.word.",
+    "kind": "label",
+    "vars": {
+      "word": "Foreign word as printed on the board"
+    }
+  },
+  "games.babel.concept.across": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.against": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.blue": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.carry": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.close": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.door": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.express": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.far": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.feeling": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.flow": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.go": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.green": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.heat": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.life": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.light": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.load": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.look": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.measure": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.not": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.open": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.red": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.self": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.show": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.small": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.sound": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.spark": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.stand": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.stop": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.suitcase": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.ticket": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.time": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.train": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.two": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.umbrella": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.water": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.wheel": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.white": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.write": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.concept.yellow": {
+    "description": "Short meaning printed under a verified foreign word. One or two lowercase words.",
+    "kind": "label"
+  },
+  "games.babel.end.endless": {
+    "description": "Result dialog title or subtitle.",
+    "kind": "label"
+  },
+  "games.babel.end.sub": {
+    "description": "Result dialog title or subtitle.",
+    "kind": "label",
+    "vars": {
+      "track": "Localized language name",
+      "line": "Localized railway line name"
+    }
+  },
+  "games.babel.end.title": {
+    "description": "Result dialog title or subtitle.",
+    "kind": "label"
+  },
+  "games.babel.gantry.label": {
+    "description": "Babel Express interface text: gantry.label.",
+    "kind": "label"
+  },
+  "games.babel.gantry.request": {
+    "description": "Babel Express interface text: gantry.request.",
+    "kind": "label",
+    "vars": {
+      "scene": "Comma-separated concept names in the picture"
+    }
+  },
+  "games.babel.gantry.slot": {
+    "description": "Babel Express interface text: gantry.slot.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed train, slot, or combo number"
+    }
+  },
+  "games.babel.hint.evidence": {
+    "description": "One-line coaching caption on the inspector's desk before the first move on Train 1.",
+    "kind": "label"
+  },
+  "games.babel.hint.first": {
+    "description": "One-line coaching caption on the inspector's desk.",
+    "kind": "label"
+  },
+  "games.babel.hint.notebook": {
+    "description": "One-line coaching caption on the inspector's desk.",
+    "kind": "label"
+  },
+  "games.babel.hint.order": {
+    "description": "One-line coaching caption on the inspector's desk before the first move on Train 1.",
+    "kind": "label"
+  },
+  "games.babel.how.1": {
+    "description": "Rule in the How to play popover.",
+    "kind": "label"
+  },
+  "games.babel.how.2": {
+    "description": "Rule in the How to play popover.",
+    "kind": "label"
+  },
+  "games.babel.how.3": {
+    "description": "Rule in the How to play popover.",
+    "kind": "label"
+  },
+  "games.babel.how.keys": {
+    "description": "Rule in the How to play popover.",
+    "kind": "label"
+  },
+  "games.babel.hud.boss": {
+    "description": "Compact HUD or board header label.",
+    "kind": "label"
+  },
+  "games.babel.hud.combo": {
+    "description": "Compact HUD or board header label.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed train, slot, or combo number"
+    }
+  },
+  "games.babel.hud.score": {
+    "description": "Compact HUD or board header label.",
+    "kind": "label"
+  },
+  "games.babel.hud.stars": {
+    "description": "Compact HUD or board header label.",
+    "kind": "label"
+  },
+  "games.babel.hud.train": {
+    "description": "Compact HUD or board header label.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed train, slot, or combo number",
+      "total": "Total trains in the shift"
+    }
+  },
+  "games.babel.hud.trainEndless": {
+    "description": "Compact HUD or board header label.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed train, slot, or combo number"
+    }
+  },
+  "games.babel.lever": {
+    "description": "Babel Express interface text: lever.",
+    "kind": "button"
+  },
+  "games.babel.mode.endless": {
+    "description": "Run mode toggle in the line picker.",
+    "kind": "label"
+  },
+  "games.babel.mode.shift": {
+    "description": "Run mode toggle in the line picker.",
+    "kind": "label"
+  },
+  "games.babel.notebook": {
+    "description": "Field notebook heading or control.",
+    "kind": "button"
+  },
+  "games.babel.notebook.close": {
+    "description": "Field notebook heading or control.",
+    "kind": "button"
+  },
+  "games.babel.notebook.pick": {
+    "description": "Field notebook heading or control.",
+    "kind": "label"
+  },
+  "games.babel.notebook.pictures": {
+    "description": "Field notebook heading or control.",
+    "kind": "label"
+  },
+  "games.babel.notebook.seen": {
+    "description": "Field notebook heading or control.",
+    "kind": "label"
+  },
+  "games.babel.notebook.tray": {
+    "description": "Field notebook heading or control.",
+    "kind": "label"
+  },
+  "games.babel.notebook.words": {
+    "description": "Field notebook heading or control.",
+    "kind": "label"
+  },
+  "games.babel.playersTag": {
+    "description": "Player count and typical session length shown on the Babel Express hub capsule card.",
+    "kind": "label"
+  },
+  "games.babel.result.clean": {
+    "description": "One-line caption after dispatching a train.",
+    "kind": "label"
+  },
+  "games.babel.result.late": {
+    "description": "One-line caption after dispatching a train.",
+    "kind": "label"
+  },
+  "games.babel.result.lost": {
+    "description": "One-line caption after dispatching a train.",
+    "kind": "label"
+  },
+  "games.babel.result.meaning": {
+    "description": "One-line caption after dispatching a train.",
+    "kind": "label"
+  },
+  "games.babel.result.syntax": {
+    "description": "One-line caption after dispatching a train.",
+    "kind": "label"
+  },
+  "games.babel.stamp": {
+    "description": "Inspector stamp button or its result caption.",
+    "kind": "button"
+  },
+  "games.babel.stamp.rejected": {
+    "description": "Inspector stamp button or its result caption.",
+    "kind": "label"
+  },
+  "games.babel.stamp.verified": {
+    "description": "Inspector stamp button or its result caption.",
+    "kind": "label"
+  },
+  "games.babel.stat.crashes": {
+    "description": "Run statistic label in the result dialog and on the share card. Keep under 18 characters.",
+    "kind": "label"
+  },
+  "games.babel.stat.routed": {
+    "description": "Run statistic label in the result dialog and on the share card. Keep under 18 characters.",
+    "kind": "label"
+  },
+  "games.babel.stat.triplets": {
+    "description": "Run statistic label in the result dialog and on the share card. Keep under 18 characters.",
+    "kind": "label"
+  },
+  "games.babel.strip.label": {
+    "description": "Babel Express interface text: strip.label.",
+    "kind": "label"
+  },
+  "games.babel.subjectTag": {
+    "description": "Subject micro-tag on the Babel Express hub capsule card.",
+    "kind": "label"
+  },
+  "games.babel.subtitle": {
+    "description": "Short 2-line pitch for Babel Express on the Games hub capsule card (fits cleanly in 2 lines at 307px with no ellipsis).",
+    "kind": "message"
+  },
+  "games.babel.title": {
+    "description": "Babel Express interface text: title.",
+    "kind": "label"
+  },
+  "games.babel.track.cipher": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.cipher.line": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.japanese": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.japanese.line": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.roots": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.roots.line": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.spanish": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.spanish.line": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.tray.label": {
+    "description": "Babel Express interface text: tray.label.",
+    "kind": "label"
+  },
   "games.charades.badge": {
     "description": "Games UI text: Teams",
     "kind": "label"
@@ -13216,6 +13627,258 @@
     "description": "Games UI text: Charades",
     "kind": "label"
   },
+  "games.exotherm.ante": {
+    "description": "Current stage of the run. Ante is a poker-style escalating round.",
+    "kind": "label",
+    "vars": {
+      "n": "Ante number, starting at 1"
+    }
+  },
+  "games.exotherm.anteCleared": {
+    "description": "Brief glowing celebration badge shown right after crossing the ante kJ target before the catalyst draft opens.",
+    "kind": "label"
+  },
+  "games.exotherm.badge": {
+    "description": "Genre micro-tag on the Exotherm hub capsule card.",
+    "kind": "label"
+  },
+  "games.exotherm.chain": {
+    "description": "Accessible prefix for the live chain multiplier.",
+    "kind": "label"
+  },
+  "games.exotherm.controls": {
+    "description": "Controls hint in the how-to-play popover.",
+    "kind": "message"
+  },
+  "games.exotherm.draftSub": {
+    "description": "Line above the catalyst choice after clearing an ante.",
+    "kind": "label",
+    "vars": {
+      "n": "Ante number just cleared"
+    }
+  },
+  "games.exotherm.draftTitle": {
+    "description": "Heading of the between-ante catalyst choice.",
+    "kind": "label"
+  },
+  "games.exotherm.drops": {
+    "description": "Reagent drops left in this ante.",
+    "kind": "label",
+    "vars": {
+      "n": "Number of drops left"
+    }
+  },
+  "games.exotherm.endBreach": {
+    "description": "Result dialog title naming why the run ended.",
+    "kind": "label"
+  },
+  "games.exotherm.endMeltdown": {
+    "description": "Result dialog title naming why the run ended.",
+    "kind": "label"
+  },
+  "games.exotherm.endSpent": {
+    "description": "Result dialog title naming why the run ended.",
+    "kind": "label"
+  },
+  "games.exotherm.how1": {
+    "description": "How-to-play rule for Exotherm.",
+    "kind": "message"
+  },
+  "games.exotherm.how2": {
+    "description": "How-to-play rule for Exotherm.",
+    "kind": "message"
+  },
+  "games.exotherm.how3": {
+    "description": "How-to-play rule for Exotherm.",
+    "kind": "message"
+  },
+  "games.exotherm.modeDaily": {
+    "description": "Daily seeded mode.",
+    "kind": "button"
+  },
+  "games.exotherm.modeEndless": {
+    "description": "Random seeded mode.",
+    "kind": "button"
+  },
+  "games.exotherm.modeLabel": {
+    "description": "Accessible label for the daily or endless switch.",
+    "kind": "label"
+  },
+  "games.exotherm.overflow": {
+    "description": "Warning while orbs sit above the rim line.",
+    "kind": "label"
+  },
+  "games.exotherm.overheat": {
+    "description": "Warning while the flask is close to shattering.",
+    "kind": "label"
+  },
+  "games.exotherm.playersTag": {
+    "description": "Player count and typical session length shown on the Exotherm hub capsule card.",
+    "kind": "label"
+  },
+  "games.exotherm.rack": {
+    "description": "Heading of the dock holding collected catalysts.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.alkali-crown": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.cryo-condenser": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.davy-lamp": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.platinum-mesh": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.pressure-valve": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.stoich-purifier": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.tesla-coil": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relic.vent-stack": {
+    "description": "Name of a collectible catalyst relic.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.alkali-crown": {
+    "description": "Short effect line for the Alkali Crown catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.cryo-condenser": {
+    "description": "Short effect line for the Cryo Condenser catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.davy-lamp": {
+    "description": "Short effect line for the Davy Lamp catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.platinum-mesh": {
+    "description": "Short effect line for the Platinum Mesh catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.pressure-valve": {
+    "description": "Short effect line for the Pressure Valve catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.stoich-purifier": {
+    "description": "Short effect line for the Stoich Purifier catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.tesla-coil": {
+    "description": "Short effect line for the Tesla Coil catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.relicFx.vent-stack": {
+    "description": "Short effect line for the Vent Stack catalyst.",
+    "kind": "label"
+  },
+  "games.exotherm.score": {
+    "description": "Label above the final run score in kJ.",
+    "kind": "label"
+  },
+  "games.exotherm.stage": {
+    "description": "Accessible label for the playable flask canvas.",
+    "kind": "message"
+  },
+  "games.exotherm.statAnte": {
+    "description": "Stat label in the result dialog and share card.",
+    "kind": "label"
+  },
+  "games.exotherm.statChain": {
+    "description": "Stat label in the result dialog and share card.",
+    "kind": "label"
+  },
+  "games.exotherm.statFound": {
+    "description": "Stat label in the result dialog and share card.",
+    "kind": "label"
+  },
+  "games.exotherm.statPeak": {
+    "description": "Stat label in the result dialog and share card.",
+    "kind": "label"
+  },
+  "games.exotherm.subBreach": {
+    "description": "Result dialog subtitle explaining why the run ended.",
+    "kind": "message"
+  },
+  "games.exotherm.subMeltdown": {
+    "description": "Result dialog subtitle explaining why the run ended.",
+    "kind": "message"
+  },
+  "games.exotherm.subSpent": {
+    "description": "Result subtitle when the drops ran out before the target.",
+    "kind": "message",
+    "vars": {
+      "n": "Formatted kJ still missing"
+    }
+  },
+  "games.exotherm.subjectTag": {
+    "description": "Subject micro-tag on the Exotherm hub capsule card.",
+    "kind": "label"
+  },
+  "games.exotherm.subtitle": {
+    "description": "Short 2-line pitch for Exotherm on the Games hub capsule card.",
+    "kind": "message"
+  },
+  "games.exotherm.swap": {
+    "description": "Button swapping the hovering reagent with the next one.",
+    "kind": "button"
+  },
+  "games.exotherm.title": {
+    "description": "Game title on the share card.",
+    "kind": "label"
+  },
+  "games.exotherm.weather.catalyst-storm": {
+    "description": "Name of a lab condition that changes one ante.",
+    "kind": "label"
+  },
+  "games.exotherm.weather.cryo-bath": {
+    "description": "Name of a lab condition that changes one ante.",
+    "kind": "label"
+  },
+  "games.exotherm.weather.high-pressure": {
+    "description": "Name of a lab condition that changes one ante.",
+    "kind": "label"
+  },
+  "games.exotherm.weather.oxygen-starvation": {
+    "description": "Name of a lab condition that changes one ante.",
+    "kind": "label"
+  },
+  "games.exotherm.weather.uv-flash": {
+    "description": "Name of a lab condition that changes one ante.",
+    "kind": "label"
+  },
+  "games.exotherm.weatherFx.catalyst-storm": {
+    "description": "Short effect line for the Catalyst Storm lab condition.",
+    "kind": "label"
+  },
+  "games.exotherm.weatherFx.cryo-bath": {
+    "description": "Short effect line for the Cryo-Bath lab condition.",
+    "kind": "label"
+  },
+  "games.exotherm.weatherFx.high-pressure": {
+    "description": "Short effect line for the High Pressure lab condition.",
+    "kind": "label"
+  },
+  "games.exotherm.weatherFx.oxygen-starvation": {
+    "description": "Short effect line for the Oxygen Starvation lab condition.",
+    "kind": "label"
+  },
+  "games.exotherm.weatherFx.uv-flash": {
+    "description": "Short effect line for the UV Flash lab condition.",
+    "kind": "label"
+  },
   "games.family.heading": {
     "description": "Games UI text: Family & Holiday Table",
     "kind": "label"
@@ -13275,9 +13938,86 @@
     "description": "Games UI text: Air Hockey",
     "kind": "label"
   },
+  "games.hub.dailyDoneAria": {
+    "description": "Accessible label for the Daily micro-badge on a game capsule card after today's daily run is completed.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed daily challenge number"
+    }
+  },
+  "games.hub.dailyStamp": {
+    "description": "Quiet metadata stamp in the Educational Originals section header showing today's daily challenge number and reset cadence.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed daily challenge number"
+    }
+  },
+  "games.hub.filterAll": {
+    "description": "Category filter chip showing every game on the Games hub.",
+    "kind": "button"
+  },
+  "games.hub.filterAria": {
+    "description": "Accessible label for the category filter chip bar on the Games hub.",
+    "kind": "label"
+  },
+  "games.hub.filterLanguages": {
+    "description": "Category filter chip showing language and linguistics games.",
+    "kind": "button"
+  },
+  "games.hub.filterMath": {
+    "description": "Category filter chip showing math, physics, and digital logic games.",
+    "kind": "button"
+  },
+  "games.hub.filterScience": {
+    "description": "Category filter chip showing science educational games (chemistry and immunology).",
+    "kind": "button"
+  },
+  "games.hub.filterTabletop": {
+    "description": "Category filter chip showing tabletop and party games (Sinuca, Air Hockey, Impostor, Charades).",
+    "kind": "button"
+  },
+  "games.hub.loadErrorBody": {
+    "description": "Error boundary body text shown below the heading when a game fails to load.",
+    "kind": "message"
+  },
+  "games.hub.loadErrorTitle": {
+    "description": "Error boundary heading shown if a lazy-loaded game chunk fails to load or crashes.",
+    "kind": "message"
+  },
+  "games.hub.openGameAria": {
+    "description": "Accessible label for clicking a game's 16:9 key-art capsule cover on the Games hub.",
+    "kind": "button",
+    "vars": {
+      "title": "Title of the game"
+    }
+  },
+  "games.hub.originalsHeading": {
+    "description": "Section heading for the 5 flagship educational games on the Games hub.",
+    "kind": "label"
+  },
+  "games.hub.originalsSubtitle": {
+    "description": "One-line editorial subtitle under the Educational Originals heading.",
+    "kind": "message"
+  },
+  "games.hub.retry": {
+    "description": "Primary retry button inside the lazy game error boundary.",
+    "kind": "button"
+  },
+  "games.hub.storeSubtitle": {
+    "description": "Subtitle under the Games page heading on desktop and tablet.",
+    "kind": "message"
+  },
   "games.hub.subtitle": {
     "description": "Games UI text: Touch-first tabletop and party games built for iPad, web, and desktop.",
     "kind": "label"
+  },
+  "games.hub.tabletopHeading": {
+    "description": "Section heading for Sinuca, Air Hockey, Impostor, and Charades on the Games hub.",
+    "kind": "label"
+  },
+  "games.hub.tabletopSubtitle": {
+    "description": "One-line subtitle under the Tabletop & Party heading.",
+    "kind": "message"
   },
   "games.impostor.badge": {
     "description": "Games UI text: Party",
@@ -13383,6 +14123,481 @@
     "description": "Games UI text: You are the Impostor",
     "kind": "label"
   },
+  "games.lysis.antibiotic": {
+    "description": "Accessible label of the round antibiotic button.",
+    "kind": "label"
+  },
+  "games.lysis.antibioticLabel": {
+    "description": "Short caption directly under the circular antibiotic button.",
+    "kind": "label"
+  },
+  "games.lysis.arena": {
+    "description": "Accessible label of the game canvas.",
+    "kind": "label"
+  },
+  "games.lysis.badge": {
+    "description": "Short genre micro-tag on the LYSIS hub capsule card so badge, subject, and session duration stay on one single 3-up card row.",
+    "kind": "label"
+  },
+  "games.lysis.boss": {
+    "description": "Replaces the wave counter during the boss fight; the boss is a shape-changing virus.",
+    "kind": "label"
+  },
+  "games.lysis.card.footer": {
+    "description": "Footer line of the shareable result image.",
+    "kind": "label",
+    "vars": {
+      "strain": "Short code such as LX-47"
+    }
+  },
+  "games.lysis.controls": {
+    "description": "Controls line in the How to play menu. Keep WASD and P.",
+    "kind": "message"
+  },
+  "games.lysis.draftTitle": {
+    "description": "Heading above the three upgrade cards between waves.",
+    "kind": "label"
+  },
+  "games.lysis.evo.complement": {
+    "description": "Upgrade name; the complement system is part of immunity.",
+    "kind": "label"
+  },
+  "games.lysis.evo.complementLine": {
+    "description": "Upgrade effect, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.evo.cryo": {
+    "description": "Upgrade name; it tames cytokine storms.",
+    "kind": "label"
+  },
+  "games.lysis.evo.cryoLine": {
+    "description": "Upgrade effect, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.evo.interferon": {
+    "description": "Upgrade name; interferon protects tissue from viruses.",
+    "kind": "label"
+  },
+  "games.lysis.evo.interferonLine": {
+    "description": "Upgrade effect, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.evo.laser": {
+    "description": "Upgrade name; refers to cytotoxic T cells.",
+    "kind": "label"
+  },
+  "games.lysis.evo.laserLine": {
+    "description": "Upgrade effect, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.evo.memory": {
+    "description": "Upgrade name; memory B cells.",
+    "kind": "label"
+  },
+  "games.lysis.evo.memoryLine": {
+    "description": "Upgrade effect, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.evo.phage": {
+    "description": "Upgrade name; T4 is a virus that infects bacteria.",
+    "kind": "label"
+  },
+  "games.lysis.evo.phageLine": {
+    "description": "Upgrade effect, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.hint.boss": {
+    "description": "In-play tip, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.hint.engulf": {
+    "description": "In-play tip, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.hint.plasmid": {
+    "description": "In-play tip, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.hint.storm": {
+    "description": "In-play tip, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.hint.virus": {
+    "description": "In-play tip, 12 words at most.",
+    "kind": "message"
+  },
+  "games.lysis.how1": {
+    "description": "First rule in the How to play menu.",
+    "kind": "message"
+  },
+  "games.lysis.how2": {
+    "description": "Second rule in the How to play menu.",
+    "kind": "message"
+  },
+  "games.lysis.how3": {
+    "description": "Third rule in the How to play menu.",
+    "kind": "message"
+  },
+  "games.lysis.integrity": {
+    "description": "Accessible label of the health readout.",
+    "kind": "label",
+    "vars": {
+      "n": "Remaining health, 0 to 100"
+    }
+  },
+  "games.lysis.lostTitle": {
+    "description": "Result title when the run is lost.",
+    "kind": "label"
+  },
+  "games.lysis.pause": {
+    "description": "Button that pauses the game.",
+    "kind": "label"
+  },
+  "games.lysis.playersTag": {
+    "description": "Players and typical length on the hub card.",
+    "kind": "label"
+  },
+  "games.lysis.resume": {
+    "description": "Button that resumes a paused game.",
+    "kind": "label"
+  },
+  "games.lysis.score": {
+    "description": "Label above the final score.",
+    "kind": "label"
+  },
+  "games.lysis.shape.crescent": {
+    "description": "Name of the crescent-shaped surface marker.",
+    "kind": "label"
+  },
+  "games.lysis.shape.hex": {
+    "description": "Name of the hexagonal surface marker.",
+    "kind": "label"
+  },
+  "games.lysis.shape.triangle": {
+    "description": "Name of the triangular surface marker.",
+    "kind": "label"
+  },
+  "games.lysis.space": {
+    "description": "Name of the Space key on a small keycap.",
+    "kind": "label"
+  },
+  "games.lysis.stat.chain": {
+    "description": "Result statistic: longest chain reaction.",
+    "kind": "label"
+  },
+  "games.lysis.stat.kills": {
+    "description": "Result statistic: pathogens cleared. Keep it short.",
+    "kind": "label"
+  },
+  "games.lysis.stat.peak": {
+    "description": "Result statistic: highest temperature.",
+    "kind": "label"
+  },
+  "games.lysis.stat.saved": {
+    "description": "Result statistic: infected cells rescued.",
+    "kind": "label"
+  },
+  "games.lysis.stat.superbugs": {
+    "description": "Result statistic: antibiotic-resistant bacteria that emerged.",
+    "kind": "label"
+  },
+  "games.lysis.stat.wave": {
+    "description": "Result statistic: last wave reached.",
+    "kind": "label"
+  },
+  "games.lysis.strain": {
+    "description": "Result subtitle naming the virus or bacteria strain of the run.",
+    "kind": "label",
+    "vars": {
+      "strain": "Short code such as LX-47"
+    }
+  },
+  "games.lysis.subjectTag": {
+    "description": "Subject tag on the hub card.",
+    "kind": "label"
+  },
+  "games.lysis.subtitle": {
+    "description": "One-line pitch on the hub card.",
+    "kind": "message"
+  },
+  "games.lysis.title": {
+    "description": "Game name; keep verbatim.",
+    "kind": "label"
+  },
+  "games.lysis.wave": {
+    "description": "Current wave counter during play.",
+    "kind": "label",
+    "vars": {
+      "n": "Wave number"
+    }
+  },
+  "games.lysis.wonTitle": {
+    "description": "Result title when the boss is beaten in a daily run.",
+    "kind": "label"
+  },
+  "games.overclock.badge": {
+    "description": "Games hub card badge",
+    "kind": "label"
+  },
+  "games.overclock.barLabel": {
+    "description": "Overclock game UI text: {metric}: {value}. Beats {n}% of simulated designs.",
+    "kind": "message",
+    "vars": {
+      "metric": "Metric name",
+      "value": "Metric value with unit",
+      "n": "Number"
+    }
+  },
+  "games.overclock.better": {
+    "description": "Percentile against simulated designs, not real players",
+    "kind": "label",
+    "vars": {
+      "n": "Number"
+    }
+  },
+  "games.overclock.blocked": {
+    "description": "Overclock game UI text: Another trace is in the way.",
+    "kind": "message"
+  },
+  "games.overclock.c1": {
+    "description": "Overclock game UI text: Signal Inverter",
+    "kind": "label"
+  },
+  "games.overclock.c2": {
+    "description": "Overclock game UI text: Safety Interlock",
+    "kind": "label"
+  },
+  "games.overclock.c3": {
+    "description": "Overclock game UI text: Dual-Rail XOR",
+    "kind": "label"
+  },
+  "games.overclock.c4": {
+    "description": "Overclock game UI text: De Morgan Filter",
+    "kind": "label"
+  },
+  "games.overclock.c5": {
+    "description": "Overclock game UI text: Majority Voter",
+    "kind": "label"
+  },
+  "games.overclock.c6": {
+    "description": "Overclock game UI text: Half Adder",
+    "kind": "label"
+  },
+  "games.overclock.c7": {
+    "description": "Overclock game UI text: 2:1 Multiplexer",
+    "kind": "label"
+  },
+  "games.overclock.c8": {
+    "description": "Overclock game UI text: Pipelined Parity Core",
+    "kind": "label"
+  },
+  "games.overclock.cleanRun": {
+    "description": "Overclock game UI text: No blown fuses",
+    "kind": "label"
+  },
+  "games.overclock.controls": {
+    "description": "Overclock game UI text: 1–8 parts, Space run, +/− Hz, arrows and Enter to build, right-click to erase",
+    "kind": "message"
+  },
+  "games.overclock.cursor": {
+    "description": "Screen-reader readout of the keyboard cursor",
+    "kind": "label",
+    "vars": {
+      "x": "Column number",
+      "y": "Row number",
+      "part": "Gate name, or the empty-pad text"
+    }
+  },
+  "games.overclock.dailyContract": {
+    "description": "Overclock game UI text: Daily Silicon",
+    "kind": "label"
+  },
+  "games.overclock.dial": {
+    "description": "Accessible label of the rotary clock-speed control",
+    "kind": "label"
+  },
+  "games.overclock.dieLabel": {
+    "description": "Overclock game UI text: Circuit board, {gates} gates placed",
+    "kind": "label",
+    "vars": {
+      "gates": "Number of gates placed"
+    }
+  },
+  "games.overclock.emptyPad": {
+    "description": "Overclock game UI text: empty pad",
+    "kind": "label"
+  },
+  "games.overclock.endlessContract": {
+    "description": "Overclock game UI text: Custom Silicon",
+    "kind": "label"
+  },
+  "games.overclock.erase": {
+    "description": "Overclock game UI text: Erase",
+    "kind": "button"
+  },
+  "games.overclock.full": {
+    "description": "Overclock game UI text: That gate has no free input.",
+    "kind": "message"
+  },
+  "games.overclock.gates": {
+    "description": "Overclock game UI text: Gates",
+    "kind": "label"
+  },
+  "games.overclock.hazard": {
+    "description": "Shown when a timing hazard blows the fuse; Δ is the gap in gate delays, matching a tag on the board",
+    "kind": "message",
+    "vars": {
+      "n": "Number"
+    }
+  },
+  "games.overclock.hazardLate": {
+    "description": "Shown when outputs arrive at different times",
+    "kind": "message"
+  },
+  "games.overclock.hertz": {
+    "description": "Clock speed value",
+    "kind": "label",
+    "vars": {
+      "n": "Number"
+    }
+  },
+  "games.overclock.hintGate": {
+    "description": "Overclock game UI text: Tap the trace to drop in a gate.",
+    "kind": "message"
+  },
+  "games.overclock.hintRun": {
+    "description": "Overclock game UI text: Waveforms match. Press Run.",
+    "kind": "message"
+  },
+  "games.overclock.hintStart": {
+    "description": "Initial onboarding prompt on Overclock Contract 01 (Signal Inverter) before any gate or wire is placed.",
+    "kind": "message"
+  },
+  "games.overclock.hintWire": {
+    "description": "Overclock game UI text: Drag gold from the glowing pin to the output.",
+    "kind": "message"
+  },
+  "games.overclock.histogramNote": {
+    "description": "Must keep saying the comparison is simulated",
+    "kind": "label"
+  },
+  "games.overclock.how1": {
+    "description": "Overclock game UI text: Drag gold traces from inputs to outputs. Tap a pad for a gate.",
+    "kind": "message"
+  },
+  "games.overclock.how2": {
+    "description": "Overclock game UI text: Match every target waveform, then press Run.",
+    "kind": "message"
+  },
+  "games.overclock.how3": {
+    "description": "Overclock game UI text: Turn up the dial. Uneven path lengths blow the fuse.",
+    "kind": "message"
+  },
+  "games.overclock.improve": {
+    "description": "Overclock game UI text: Improve it",
+    "kind": "button"
+  },
+  "games.overclock.latch": {
+    "description": "D-latch part; standard electronics term",
+    "kind": "label"
+  },
+  "games.overclock.locked": {
+    "description": "Shown when choosing a part this contract does not allow",
+    "kind": "label"
+  },
+  "games.overclock.loop": {
+    "description": "Overclock game UI text: Signals cannot loop back.",
+    "kind": "message"
+  },
+  "games.overclock.maxHz": {
+    "description": "Overclock game UI text: Max stable Hz",
+    "kind": "label"
+  },
+  "games.overclock.milliwatts": {
+    "description": "Switching power value",
+    "kind": "label",
+    "vars": {
+      "n": "Number"
+    }
+  },
+  "games.overclock.mismatch": {
+    "description": "Overclock game UI text: Output {pin} has the wrong value.",
+    "kind": "message",
+    "vars": {
+      "pin": "Output pin name, such as Q"
+    }
+  },
+  "games.overclock.next": {
+    "description": "Accessible label of the next-contract arrow",
+    "kind": "button"
+  },
+  "games.overclock.nextContract": {
+    "description": "Primary button after solving a contract",
+    "kind": "button"
+  },
+  "games.overclock.open": {
+    "description": "Overclock game UI text: Output {pin} is not connected.",
+    "kind": "message",
+    "vars": {
+      "pin": "Output pin name, such as Q"
+    }
+  },
+  "games.overclock.passed": {
+    "description": "Overclock game UI text: Silicon verified",
+    "kind": "label"
+  },
+  "games.overclock.playEndless": {
+    "description": "Overclock game UI text: Play endless",
+    "kind": "button"
+  },
+  "games.overclock.playersTag": {
+    "description": "Player count and typical session length shown on the Overclock hub capsule card.",
+    "kind": "label"
+  },
+  "games.overclock.power": {
+    "description": "Overclock game UI text: Power",
+    "kind": "label"
+  },
+  "games.overclock.previous": {
+    "description": "Overclock game UI text: Previous contract",
+    "kind": "button"
+  },
+  "games.overclock.pureNand": {
+    "description": "Overclock game UI text: Pure NAND",
+    "kind": "label"
+  },
+  "games.overclock.run": {
+    "description": "Overclock game UI text: Run",
+    "kind": "button"
+  },
+  "games.overclock.score": {
+    "description": "Overclock game UI text: Score",
+    "kind": "label"
+  },
+  "games.overclock.stop": {
+    "description": "Overclock game UI text: Stop",
+    "kind": "button"
+  },
+  "games.overclock.subjectTag": {
+    "description": "Subject micro-tag on the Overclock hub capsule card.",
+    "kind": "label"
+  },
+  "games.overclock.subtitle": {
+    "description": "Short 2-line pitch for Overclock on the Games hub capsule card (fits cleanly in 2 lines at 307px with no ellipsis).",
+    "kind": "message"
+  },
+  "games.overclock.title": {
+    "description": "Overclock game UI text: Overclock",
+    "kind": "label"
+  },
+  "games.overclock.undo": {
+    "description": "Overclock game UI text: Undo",
+    "kind": "button"
+  },
+  "games.overclock.wire": {
+    "description": "Trace-only tool in the parts tray",
+    "kind": "label"
+  },
   "games.party.category": {
     "description": "Games UI text: Category",
     "kind": "label"
@@ -13410,6 +14625,100 @@
   "games.party.wordLang": {
     "description": "Games UI text: Card language",
     "kind": "label"
+  },
+  "games.shared.ambientSound": {
+    "description": "Toggle label inside game settings popover controlling subtle background audio pads.",
+    "kind": "label"
+  },
+  "games.shared.backToGames": {
+    "description": "Button label and aria-label returning from an active game or result dialog to the /games hub.",
+    "kind": "button"
+  },
+  "games.shared.bestScore": {
+    "description": "Micro-badge showing the player's personal best score for a game.",
+    "kind": "label",
+    "vars": {
+      "score": "Locale-formatted personal best score"
+    }
+  },
+  "games.shared.cancel": {
+    "description": "Dismiss action button inside a game confirmation popover.",
+    "kind": "button"
+  },
+  "games.shared.copied": {
+    "description": "Brief confirmation state shown on the Copy result button after copying succeeds.",
+    "kind": "label"
+  },
+  "games.shared.copyResult": {
+    "description": "Button in run result modal that copies a spoiler-free share summary to the clipboard.",
+    "kind": "button"
+  },
+  "games.shared.dailyBadge": {
+    "description": "Compact pill badge displaying the current daily challenge number.",
+    "kind": "label",
+    "vars": {
+      "n": "1-indexed daily challenge number since launch epoch"
+    }
+  },
+  "games.shared.dailyMode": {
+    "description": "Compact mode label for the daily seeded challenge.",
+    "kind": "label"
+  },
+  "games.shared.downloadCard": {
+    "description": "Button in run result modal that exports or shares the 1200x630 PNG run card.",
+    "kind": "button"
+  },
+  "games.shared.endlessMode": {
+    "description": "Compact mode label for endless replayable runs.",
+    "kind": "label"
+  },
+  "games.shared.howToPlay": {
+    "description": "Heading, tooltip, and aria-label for the 3-rule game instructions popover.",
+    "kind": "label"
+  },
+  "games.shared.mute": {
+    "description": "Tooltip and aria-label for the top HUD button that mutes game sound effects.",
+    "kind": "button"
+  },
+  "games.shared.newBest": {
+    "description": "Badge shown in the run result dialog when the player sets a new personal best.",
+    "kind": "label"
+  },
+  "games.shared.play": {
+    "description": "Primary launch button label on educational game hub capsule cards.",
+    "kind": "button"
+  },
+  "games.shared.playAgain": {
+    "description": "Primary replay button label inside the run result modal.",
+    "kind": "button"
+  },
+  "games.shared.restart": {
+    "description": "Tooltip and aria-label for the top HUD button that starts a fresh run.",
+    "kind": "button"
+  },
+  "games.shared.restartConfirmAction": {
+    "description": "Confirm action button inside the restart confirmation popover.",
+    "kind": "button"
+  },
+  "games.shared.restartConfirmTitle": {
+    "description": "Confirmation popover heading shown before resetting a run in progress.",
+    "kind": "message"
+  },
+  "games.shared.settings": {
+    "description": "Tooltip and aria-label for the game settings popover trigger.",
+    "kind": "button"
+  },
+  "games.shared.shareCard": {
+    "description": "Alternate button label when sharing a run card via native share sheets.",
+    "kind": "button"
+  },
+  "games.shared.stageMode": {
+    "description": "Compact mode label for structured level/stage runs.",
+    "kind": "label"
+  },
+  "games.shared.unmute": {
+    "description": "Tooltip and aria-label for the top HUD button that unmutes game sound effects.",
+    "kind": "button"
   },
   "games.sinuca.aimPro": {
     "description": "Games UI text: Pro",
@@ -13805,6 +15114,234 @@
   },
   "games.sinuca.you": {
     "description": "Games UI text: You",
+    "kind": "label"
+  },
+  "games.slipstream.badge": {
+    "description": "Genre micro-tag on the Slipstream hub capsule card.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.abyss": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.arch": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.daily": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.drop": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.mesa": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.spire": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.valley": {
+    "description": "Name of a canyon level.",
+    "kind": "label"
+  },
+  "games.slipstream.canyon.wild": {
+    "description": "Name of a canyon level.",
+    "kind": "label",
+    "vars": {
+      "n": "1-based number"
+    }
+  },
+  "games.slipstream.clay": {
+    "description": "Short label under the clay silo meter.",
+    "kind": "label"
+  },
+  "games.slipstream.clayHint": {
+    "description": "Short diegetic micro-hint beside or below the clay silo on first edit explaining that carving below the baseline refills clay.",
+    "kind": "message"
+  },
+  "games.slipstream.clayLeft": {
+    "description": "Accessible label of the clay silo meter and share card stat.",
+    "kind": "label"
+  },
+  "games.slipstream.corner": {
+    "description": "Toggle state: the selected track stone is a sharp corner.",
+    "kind": "button"
+  },
+  "games.slipstream.crash.cusp": {
+    "description": "Floating text naming why the sled run failed.",
+    "kind": "message",
+    "vars": {
+      "g": "load in multiples of gravity, one decimal"
+    }
+  },
+  "games.slipstream.crash.gforce": {
+    "description": "Floating text naming why the sled run failed.",
+    "kind": "message",
+    "vars": {
+      "g": "load in multiples of gravity, one decimal"
+    }
+  },
+  "games.slipstream.crash.landing": {
+    "description": "Floating text naming why the sled run failed.",
+    "kind": "message",
+    "vars": {
+      "g": "load in multiples of gravity, one decimal"
+    }
+  },
+  "games.slipstream.crash.stalled": {
+    "description": "Floating text naming why the sled run failed.",
+    "kind": "message"
+  },
+  "games.slipstream.edit": {
+    "description": "Main button that stops the run and returns to sculpting.",
+    "kind": "button"
+  },
+  "games.slipstream.ghost": {
+    "description": "Toggle for the golden fastest-descent ghost track.",
+    "kind": "button"
+  },
+  "games.slipstream.handle": {
+    "description": "Accessible label of a draggable track stone.",
+    "kind": "label",
+    "vars": {
+      "n": "1-based number"
+    }
+  },
+  "games.slipstream.hint": {
+    "description": "First-run hint above the launch button.",
+    "kind": "message"
+  },
+  "games.slipstream.how.1": {
+    "description": "Rule in the How to play popover.",
+    "kind": "message"
+  },
+  "games.slipstream.how.2": {
+    "description": "Rule in the How to play popover.",
+    "kind": "message"
+  },
+  "games.slipstream.how.3": {
+    "description": "Rule in the How to play popover.",
+    "kind": "message"
+  },
+  "games.slipstream.how.keys": {
+    "description": "Keyboard shortcuts line; the corner key is C.",
+    "kind": "message"
+  },
+  "games.slipstream.launch": {
+    "description": "Main button that starts the sled run.",
+    "kind": "button"
+  },
+  "games.slipstream.medal.chain": {
+    "description": "Name of one of the three medals.",
+    "kind": "label"
+  },
+  "games.slipstream.medal.clay": {
+    "description": "Name of one of the three medals.",
+    "kind": "label"
+  },
+  "games.slipstream.medal.speed": {
+    "description": "Name of one of the three medals.",
+    "kind": "label"
+  },
+  "games.slipstream.next": {
+    "description": "Label of the next canyon button.",
+    "kind": "button"
+  },
+  "games.slipstream.playersTag": {
+    "description": "Player count and typical session length shown on the Slipstream hub capsule card.",
+    "kind": "label"
+  },
+  "games.slipstream.prev": {
+    "description": "Aria label of the previous canyon button.",
+    "kind": "button"
+  },
+  "games.slipstream.result.clear": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "label"
+  },
+  "games.slipstream.result.ghostLost": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "message",
+    "vars": {
+      "s": "seconds, two decimals"
+    }
+  },
+  "games.slipstream.result.ghostTie": {
+    "description": "Result modal summary line when the player's finish time is within 0.005 s of the golden brachistochrone ghost.",
+    "kind": "message"
+  },
+  "games.slipstream.result.ghostWon": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "message",
+    "vars": {
+      "s": "seconds, two decimals"
+    }
+  },
+  "games.slipstream.result.gold": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "label"
+  },
+  "games.slipstream.result.peakG": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "label"
+  },
+  "games.slipstream.result.refine": {
+    "description": "Button that closes the result and keeps editing the same track.",
+    "kind": "button"
+  },
+  "games.slipstream.result.score": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "label"
+  },
+  "games.slipstream.result.streak": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "label"
+  },
+  "games.slipstream.result.time": {
+    "description": "Text in the end-of-run dialog.",
+    "kind": "label"
+  },
+  "games.slipstream.ring.hit": {
+    "description": "Floating text when the sled passes a ring off-angle.",
+    "kind": "message"
+  },
+  "games.slipstream.ring.perfect": {
+    "description": "Floating text when the sled passes a ring along its tangent.",
+    "kind": "message"
+  },
+  "games.slipstream.seconds": {
+    "description": "Duration in seconds, abbreviated unit.",
+    "kind": "label",
+    "vars": {
+      "s": "seconds, two decimals"
+    }
+  },
+  "games.slipstream.smooth": {
+    "description": "Toggle state: the selected track stone is smooth.",
+    "kind": "button"
+  },
+  "games.slipstream.stage": {
+    "description": "Accessible label of the game canvas.",
+    "kind": "label"
+  },
+  "games.slipstream.stallToast": {
+    "description": "Brief floating toast shown when the sled runs out of speed on a climb and stops before reaching the finish.",
+    "kind": "message"
+  },
+  "games.slipstream.subjectTag": {
+    "description": "Subject micro-tag on the Slipstream hub capsule card.",
+    "kind": "label"
+  },
+  "games.slipstream.subtitle": {
+    "description": "Short 2-line pitch for Slipstream on the Games hub capsule card.",
+    "kind": "message"
+  },
+  "games.slipstream.title": {
+    "description": "Game name; keep verbatim.",
     "kind": "label"
   },
   "home.actions.ask": {

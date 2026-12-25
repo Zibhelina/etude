@@ -1,0 +1,244 @@
+/* LYSIS: diegetic microscope telemetry over the living-tissue canvas. */
+
+.lysis-shell {
+  --lysis-ink: #eaf6f4;
+  --lysis-quiet: rgba(214, 236, 234, 0.72);
+  --lysis-glass: rgba(8, 18, 28, 0.74);
+  --lysis-line: rgba(190, 232, 228, 0.2);
+  --lysis-gold: #f4c767;
+  --lysis-triangle: #ffa262;
+  --lysis-crescent: #f5a8e4;
+  --lysis-hex: #d3ef86;
+  background: #050d17;
+}
+
+.lysis-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.lysis-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.lysis-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.lysis-score { white-space: nowrap; font-size: 19px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--lysis-ink); }
+
+/* ── Telemetry strip ─────────────────────────────────────────────────────── */
+
+.lysis-telemetry {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 20px);
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--lysis-line);
+  border-radius: 12px;
+  background: var(--lysis-glass);
+  color: var(--lysis-ink);
+  font-size: 13.5px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lysis-gauge { display: flex; align-items: center; gap: 7px; }
+.lysis-gauge > svg { flex-shrink: 0; color: var(--lysis-quiet); }
+.lysis-gauge[data-band="fever"] > svg, .lysis-gauge[data-band="fever"] .lysis-num { color: var(--lysis-gold); }
+.lysis-gauge[data-band="high"] > svg, .lysis-gauge[data-band="high"] .lysis-num { color: #ff9f7a; }
+.lysis-gauge[data-band="storm"] > svg, .lysis-gauge[data-band="storm"] .lysis-num { color: #d3c5ff; }
+.lysis-gauge[data-low] > svg, .lysis-gauge[data-low] .lysis-num { color: #ff94a4; }
+
+.lysis-track { position: relative; width: 78px; height: 5px; border-radius: 3px; background: rgba(214, 236, 234, 0.16); }
+.lysis-track b { display: block; height: 100%; border-radius: 3px; background: #8fdcd6; transition: width 160ms linear; }
+.lysis-gauge[data-low] .lysis-track b { background: #f0607a; }
+/* 37 to 41.5 °C: normal, beneficial fever, high fever, storm. */
+.lysis-track.is-temp { background: linear-gradient(90deg, #4d7f8a 0 21%, #f4c767 23% 74%, #f08a62 77% 87%, #b9a4ff 90%); }
+.lysis-track i { position: absolute; top: 50%; width: 3px; height: 13px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px rgba(5, 13, 23, 0.9); transform: translateY(-50%); transition: left 160ms linear; }
+
+.lysis-epitopes { display: flex; align-items: center; gap: 12px; }
+.lysis-epitope { display: flex; align-items: center; gap: 5px; color: var(--lysis-quiet); }
+.lysis-epitope.is-armed { color: var(--lysis-ink); }
+.lysis-crest { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.lysis-crest[data-epitope="0"] { color: var(--lysis-triangle); }
+.lysis-crest[data-epitope="1"] { color: var(--lysis-crescent); }
+.lysis-crest[data-epitope="2"] { color: var(--lysis-hex); }
+.lysis-epitope.is-armed .lysis-crest { fill: currentColor; }
+.lysis-pips { display: flex; flex-direction: column-reverse; gap: 2px; }
+.lysis-pips i { width: 4px; height: 4px; border-radius: 50%; background: rgba(214, 236, 234, 0.24); }
+.lysis-pips i[data-on] { background: #fff; }
+.lysis-wave { min-width: 54px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lysis-wave.is-boss { color: #ff94a4; }
+
+/* ── Hint, antibiotic, pause ─────────────────────────────────────────────── */
+
+.lysis-hint {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--lysis-glass);
+  color: var(--lysis-ink);
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: lysis-hint 5.2s ease both;
+}
+@keyframes lysis-hint { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; } }
+
+.lysis-antibiotic {
+  position: absolute;
+  right: 22px;
+  bottom: 32px;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: conic-gradient(var(--lysis-gold) var(--lysis-charge), rgba(244, 199, 103, 0.18) 0);
+  color: var(--lysis-gold);
+  transition: transform 140ms ease;
+}
+.lysis-antibiotic-face {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #3a3222, #15161a 72%);
+  font-size: 19px;
+}
+.lysis-antibiotic.is-ready .lysis-antibiotic-face { background: radial-gradient(circle at 36% 26%, #fff1c9, #f0bd55 46%, #a8701f 100%); color: #33210a; }
+.lysis-antibiotic.is-ready:active { transform: scale(0.94); }
+.lysis-antibiotic:focus-visible, .lysis-card:focus-visible, .lysis-paused:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.lysis-capsule-icon { width: 32px; height: 32px; display: block; }
+.lysis-antibiotic-label {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border: 1px solid var(--lysis-line);
+  border-radius: 6px;
+  background: var(--lysis-glass);
+  color: var(--lysis-ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lysis-antibiotic:not(.is-ready) .lysis-antibiotic-label { color: var(--lysis-quiet); }
+.lysis-pause:disabled { opacity: 0.42; pointer-events: none; }
+.lysis-pause[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: #ffffff; }
+
+.lysis-key {
+  padding: 3px 7px;
+  border: 1px solid var(--lysis-line);
+  border-radius: 6px;
+  background: var(--lysis-glass);
+  color: var(--lysis-ink);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.lysis-antibiotic .lysis-key { position: absolute; right: calc(100% + 10px); }
+
+.lysis-paused {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(4, 11, 20, 0.62);
+  color: var(--lysis-ink);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* ── Evolution draft ─────────────────────────────────────────────────────── */
+
+.lysis-draft {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 66px 20px 20px;
+  overflow-y: auto;
+  background: rgba(4, 11, 20, 0.66);
+  color: var(--lysis-ink);
+}
+.lysis-draft h2 { margin: 0; font-size: 24px; font-weight: 650; letter-spacing: -0.025em; }
+.lysis-draft-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; width: min(780px, 100%); }
+.lysis-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 244px;
+  padding: 18px;
+  border: 1px solid var(--lysis-line);
+  border-radius: 16px;
+  background: linear-gradient(170deg, #12303b, #0a1a27 62%);
+  text-align: left;
+  transition: transform 180ms ease, border-color 180ms ease;
+  animation: lysis-card 320ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes lysis-card { from { opacity: 0; transform: translateY(18px); } }
+@media (hover: hover) { .lysis-card:hover { transform: translateY(-4px); border-color: rgba(214, 246, 242, 0.6); } }
+.lysis-card-mark { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #2c6470, #0d2632 74%); color: #c9f2ee; }
+.lysis-card[data-evolution="phage"] .lysis-card-mark { background: radial-gradient(circle at 38% 30%, #2b6a4f, #0d2a22 74%); }
+.lysis-card[data-evolution="cryo"] .lysis-card-mark { background: radial-gradient(circle at 38% 30%, #4d5f96, #161f3c 74%); }
+.lysis-evo-sprite { width: 60px; height: 60px; object-fit: contain; }
+.lysis-card-copy { display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.lysis-card-copy strong { font-size: 17px; font-weight: 650; line-height: 1.2; letter-spacing: -0.015em; }
+.lysis-card-copy span { color: var(--lysis-quiet); font-size: 13.5px; line-height: 1.4; }
+.lysis-levels { display: flex; gap: 5px; }
+.lysis-levels i { width: 20px; height: 4px; border-radius: 2px; background: rgba(214, 236, 234, 0.18); }
+.lysis-levels i[data-on] { background: #8fdcd6; }
+.lysis-levels i[data-next] { background: var(--lysis-gold); }
+.lysis-card .lysis-key { position: absolute; top: 14px; right: 14px; }
+
+@media (max-width: 640px) {
+  .lysis-shell .game-hud { padding: 5px 6px; gap: 4px; }
+  .lysis-shell .game-hud-left { gap: 4px; }
+  .lysis-shell .game-hud-right { gap: 2px; }
+  .lysis-shell .game-hud-pill { padding: 0 7px; font-size: 11px; }
+  .lysis-shell .lysis-pause { width: 40px; height: 40px; border-radius: 10px; }
+  .lysis-score { font-size: 16px; }
+  .lysis-telemetry { top: 8px; gap: 10px; height: auto; min-height: 42px; padding: 6px 10px; font-size: 12px; }
+  .lysis-gauge { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 4px; row-gap: 4px; }
+  .lysis-gauge > svg { width: 13px; height: 13px; }
+  .lysis-track { grid-column: 1 / -1; width: 100%; min-width: 46px; height: 4px; }
+  .lysis-track i { width: 2.5px; height: 9px; margin-left: -1.25px; }
+  .lysis-epitopes { gap: 7px; }
+  .lysis-crest { width: 15px; height: 15px; }
+  .lysis-epitope { gap: 3px; }
+  .lysis-wave { min-width: 0; }
+  .lysis-hint { top: 60px; }
+  .lysis-draft { gap: 14px; }
+  .lysis-draft-row { grid-template-columns: 1fr; gap: 10px; }
+  .lysis-card { flex-direction: row; align-items: center; min-height: 104px; padding: 14px; }
+  .lysis-card-mark { width: 58px; height: 58px; flex-shrink: 0; }
+  .lysis-evo-sprite { width: 48px; height: 48px; }
+  .lysis-levels { flex-direction: column; }
+  .lysis-levels i { width: 14px; }
+}
+@media (max-width: 365px) {
+  .lysis-shell .game-hud-pill { display: none; }
+}
+@media (pointer: coarse) { .lysis-key { display: none; } }
+@media (prefers-reduced-motion: reduce) { .lysis-card { animation: none; transition: none; } }
+html[data-reduce-motion="on"] .lysis-card { animation: none; transition: none; }

@@ -85,8 +85,8 @@ describe("sidebar-prefs store", () => {
     syncSidebarPrefsFromStorage();
   });
 
-  it("starts with all 7 items visible, study mode, and /start home", () => {
-    assert.equal(SIDEBAR_ROUTES.length, 7);
+  it("starts with all 8 items visible, study mode, and /start home", () => {
+    assert.equal(SIDEBAR_ROUTES.length, 8);
     assert.equal(SIDEBAR_ROUTES[0], "/start");
     assert.equal(SIDEBAR_ROUTES[2], "/courses");
     assert.deepEqual(getHiddenSidebarRoutes(), []);
@@ -114,7 +114,7 @@ describe("sidebar-prefs store", () => {
     store.setItem("etude.sidebar.mode", "open");
     seedCompactNavigation(true);
     assert.equal(getCompactNavigation(), true);
-    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/courses", "/notes", "/agenda", "/market"]);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/courses", "/notes", "/agenda", "/games", "/market"]);
     assert.equal(getWorkspaceHome(), "/start");
     setShowAllTools(true);
     setShowAllTools(true);
@@ -125,7 +125,7 @@ describe("sidebar-prefs store", () => {
     assert.deepEqual(getVisibleSidebarRoutes(), SIDEBAR_ROUTES);
     setShowAllTools(false);
     syncSidebarPrefsFromStorage();
-    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/courses", "/notes", "/agenda", "/market"]);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/start", "/", "/courses", "/notes", "/agenda", "/games", "/market"]);
     setCompactNavigation(false);
     seedCompactNavigation(true);
     assert.equal(getCompactNavigation(), false);
@@ -171,7 +171,7 @@ describe("sidebar-prefs store", () => {
     setShowAllTools(false);
     assert.deepEqual(getSidebarPrefs(), prior);
     setCompactNavigation(true);
-    assert.deepEqual(getVisibleSidebarRoutes(), ["/agenda", "/start", "/", "/courses", "/notes", "/market"]);
+    assert.deepEqual(getVisibleSidebarRoutes(), ["/agenda", "/start", "/", "/courses", "/notes", "/games", "/market"]);
     setCompactNavigation(false);
     assert.deepEqual(getSidebarPrefs(), prior);
     assert.deepEqual(getSidebarLayout(), layout);
@@ -331,7 +331,7 @@ describe("sidebar-prefs store", () => {
 
     // Toggling from scratch into flashcards preset snaps automatically.
     resetSidebarItems();
-    for (const r of ["/start", "/courses", "/notes", "/agents", "/agenda"] as SidebarRoute[]) {
+    for (const r of ["/start", "/courses", "/notes", "/agents", "/agenda", "/games"] as SidebarRoute[]) {
       setSidebarItemVisible(r, false);
     }
     assert.equal(getWorkspaceMode(), "flashcards");
@@ -625,7 +625,7 @@ describe("sidebar-prefs store", () => {
     assert.equal(layout[3]?.type === "route" && layout[3].route, "/");
 
     // Legacy flashcards preset hidden list (previously hid /types) still matches the flashcards preset.
-    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/start", "/courses", "/notes", "/agents", "/agenda", "/types"]));
+    store.setItem(SIDEBAR_HIDDEN_KEY, JSON.stringify(["/start", "/courses", "/notes", "/agents", "/agenda", "/games", "/types"]));
     store.setItem(WORKSPACE_HOME_KEY, "/browse");
     syncSidebarPrefsFromStorage();
     assert.equal(getWorkspaceMode(), "flashcards");

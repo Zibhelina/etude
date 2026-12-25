@@ -9,6 +9,7 @@ import {
   LazyBrowsePage,
   LazyCoursesPage,
   LazyCoursePage,
+  LazyGamesPage,
   LazyDeckHomePage,
   LazyDeckPage,
   LazyDecksPage as DecksPage,
@@ -95,6 +96,10 @@ export const RouteHost = memo(function RouteHost({
     if (path === "/market") return <LazyMarketPage />;
     if (path === "/courses") return <LazyCoursesPage />;
     if (path === "/course") return <LazyCoursePage key={params.get("id")} id={params.get("id") ?? ""} lesson={params.get("lesson")} />;
+    if (path === "/games" || path.startsWith("/games/")) {
+      const seg = path.startsWith("/games/") ? safeDecodeURIComponent(path.slice("/games/".length).split("/")[0] ?? "") : null;
+      return <LazyGamesPage game={seg || null} mode={params.get("mode")} rules={params.get("rules")} />;
+    }
     if (path.startsWith("/plugin/")) {
       const ps = parsePluginScreenRoute(path);
       return ps ? <LazyPluginScreenPage key={`${ps.pluginId}:${ps.screenId}`} pluginId={ps.pluginId} screenId={ps.screenId} /> : <DecksPage key={path} archived={false} />;

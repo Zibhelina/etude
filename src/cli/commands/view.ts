@@ -49,6 +49,8 @@ const SIDEBAR_ROUTE_ALIASES: Record<string, SidebarRoute> = {
   agenda: "/agenda",
   "/calendar": "/agenda",
   calendar: "/agenda",
+  "/games": "/games",
+  games: "/games",
   "/market": "/market",
   market: "/market",
 };

@@ -1,5 +1,5 @@
 // The screens in the sidebar, and its shortcut labels.
-import { AgendaIcon, AgentsIcon, CoursesIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon } from "@/components/nav-icons";
+import { AgendaIcon, AgentsIcon, CoursesIcon, GamesIcon, HomeIcon, LibraryIcon, MarketIcon, NotesIcon } from "@/components/nav-icons";
 import { shellSection } from "@/lib/shell-navigation";
 import type { SidebarRoute } from "@/lib/sidebar-prefs";
 
@@ -16,6 +16,7 @@ export const NAV_GROUPS: { label: string; labelKey: string; items: NavItem[] }[]
       { to: "/notes", label: "Notes", labelKey: "shell.nav.notebook", icon: NotesIcon, match: (p) => p === "/notes" },
       { to: "/agents", label: "Etudex", labelKey: "shell.nav.agents", icon: AgentsIcon, match: (p) => p === "/agents" || p === "/etudex" },
       { to: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", icon: AgendaIcon, match: (p) => p === "/agenda" || p === "/calendar" },
+      { to: "/games", label: "Games", labelKey: "shell.nav.games", icon: GamesIcon, match: (p) => shellSection(p) === "/games" },
     ],
   },
   {
@@ -40,6 +41,7 @@ export const TOUR_ID_BY_ROUTE: Readonly<Record<SidebarRoute, string>> = {
   "/notes": "notes",
   "/agents": "agents",
   "/agenda": "agenda",
+  "/games": "games",
   "/market": "market",
 };
 

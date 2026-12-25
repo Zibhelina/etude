@@ -1,0 +1,109 @@
+/* Full-viewport simultaneous multi-touch Air Hockey room (`/games/air-hockey`). */
+
+.hockey-room {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.hockey-hud {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--et-hairline);
+  flex-shrink: 0;
+}
+
+.hockey-hud-left,
+.hockey-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hockey-scorebar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.hockey-score-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hockey-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+}
+
+.hockey-dot.is-p1 {
+  background: #7db0b3;
+}
+
+.hockey-dot.is-p2 {
+  background: #ef6b5c;
+}
+
+.hockey-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.hockey-num {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--foreground);
+  min-width: 18px;
+  text-align: center;
+}
+
+.hockey-first-to {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  padding: 3px 9px;
+  border-radius: 9999px;
+  border: 1px solid var(--et-hairline);
+}
+
+.hockey-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  touch-action: none;
+}
+
+.hockey-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+@media (max-width: 680px) {
+  .hockey-hud {
+    padding: 5px 8px;
+  }
+
+  .hockey-name,
+  .hockey-first-to {
+    display: none;
+  }
+}

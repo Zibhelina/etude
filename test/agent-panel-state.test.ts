@@ -30,6 +30,10 @@ test("agentPanelPageKey isolates top-level pages and groups section subpages", (
     assert.equal(agentPanelPageKey(courseRoute), "/courses");
   }
 
+  for (const gamesRoute of ["/games", "/games/sinuca", "/games/impostor"]) {
+    assert.equal(agentPanelPageKey(gamesRoute), "/games");
+  }
+
   for (const decksRoute of ["/", "/archive", "/deck", "/home", "/browse", "/stats", "/types", "/types/basic"]) {
     assert.equal(agentPanelPageKey(decksRoute), "/");
   }

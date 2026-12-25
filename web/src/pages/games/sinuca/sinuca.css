@@ -1,0 +1,867 @@
+/* Full-viewport iPad-first Sinuca room (`/games/sinuca`).
+ * Pure achromatic Obsidian/Snow/Paper/OLED chrome around a tactile hardwood & felt table. */
+
+.sinuca-room {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ── Top HUD Bar ─────────────────────────────────────────────────────────── */
+
+.sinuca-hud {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--et-hairline);
+  background: var(--background);
+  flex-shrink: 0;
+}
+
+.sinuca-hud-left,
+.sinuca-hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sinuca-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--et-r-control, 8px);
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sinuca-back-btn:hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+
+.sinuca-ruleset-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--et-hairline);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.sinuca-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--et-r-control, 8px);
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sinuca-icon-btn:hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+
+.sinuca-icon-btn.is-active {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  color: var(--foreground);
+}
+
+.sinuca-cue-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #f4f1e6;
+  border: 1.5px solid color-mix(in srgb, var(--foreground) 32%, transparent);
+}
+
+.sinuca-cue-icon-dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 9999px;
+  background: #cc3b34;
+  transition: transform 100ms ease;
+}
+
+/* ── Scoreboard ──────────────────────────────────────────────────────────── */
+
+.sinuca-scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sinuca-free-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  background: var(--card);
+  border: 1px solid var(--et-hairline);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sinuca-free-sep {
+  color: var(--muted-foreground);
+}
+
+.sinuca-player-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: background-color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+  opacity: 0.62;
+  min-width: 0;
+}
+
+.sinuca-player-chip.is-active {
+  opacity: 1;
+  background: var(--card);
+  border-color: var(--et-tile-border, var(--border));
+}
+
+.sinuca-turn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: transparent;
+  border: 1.5px solid var(--muted-foreground);
+  flex-shrink: 0;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.sinuca-player-chip.is-active .sinuca-turn-dot {
+  background: var(--foreground);
+  border-color: var(--foreground);
+}
+
+.sinuca-player-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.sinuca-player-meta.is-right {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.sinuca-player-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  white-space: nowrap;
+}
+
+.sinuca-player-sub {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sinuca-vs {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  opacity: 0.7;
+}
+
+.sinuca-ball-tray {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sinuca-mini-ball {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 9999px;
+  background: var(--ball-c);
+  color: #141414;
+  font-size: 8.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35), inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.sinuca-mini-ball.is-stripe {
+  background: linear-gradient(
+    to bottom,
+    #f4f1e6 0%,
+    #f4f1e6 22%,
+    var(--ball-c) 22%,
+    var(--ball-c) 78%,
+    #f4f1e6 78%,
+    #f4f1e6 100%
+  );
+}
+
+.sinuca-mini-ball > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #f8f6ef;
+  line-height: 1;
+}
+
+/* ── Main Play Stage ─────────────────────────────────────────────────────── */
+
+.sinuca-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.sinuca-stage.is-rail-left {
+  flex-direction: row-reverse;
+}
+
+.sinuca-table-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 42px;
+}
+
+.sinuca-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.sinuca-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* ── Status Banner Pill ──────────────────────────────────────────────────── */
+
+.sinuca-status-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 5px 13px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--popover) 94%, transparent);
+  border: 1px solid var(--et-tile-border, var(--border));
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  max-width: calc(100% - 20px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  z-index: 5;
+}
+
+.sinuca-status-pill.is-foul {
+  border-color: color-mix(in srgb, var(--danger, #ef6b5c) 55%, var(--border));
+  color: var(--danger, #ef6b5c);
+}
+
+.sinuca-status-pill.is-good {
+  border-color: color-mix(in srgb, var(--review, #5cc49a) 45%, var(--border));
+}
+
+/* ── iPad Vertical Cue Power Rail ────────────────────────────────────────── */
+
+.sinuca-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 68px;
+  flex-shrink: 0;
+  padding: 12px 10px;
+  background: var(--background);
+  touch-action: none;
+}
+
+.sinuca-rail.is-right {
+  border-left: 1px solid var(--et-hairline);
+}
+
+.sinuca-rail.is-left {
+  border-right: 1px solid var(--et-hairline);
+}
+
+.sinuca-rail-tools,
+.sinuca-rail-nudge {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  align-items: center;
+}
+
+.sinuca-rail-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 44px;
+  min-height: 40px;
+  padding: 4px 2px;
+  border-radius: var(--et-r-control, 8px);
+  border: 1px solid var(--et-hairline);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 130ms ease, color 130ms ease, border-color 130ms ease;
+}
+
+.sinuca-rail-micro {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+.sinuca-rail-micro-head {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  line-height: 1;
+}
+
+.sinuca-nudge-btn {
+  min-height: 32px;
+  height: 32px;
+}
+
+.sinuca-rail-btn:hover:not(:disabled) {
+  color: var(--foreground);
+  border-color: var(--et-tile-border, var(--border));
+}
+
+.sinuca-rail-btn:disabled {
+  opacity: 0.35;
+}
+
+.sinuca-rail-btn.is-active {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.sinuca-power-track {
+  position: relative;
+  flex: 1;
+  width: 44px;
+  min-height: 150px;
+  max-height: 360px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--et-tile-border, var(--border));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: ns-resize;
+  touch-action: none;
+  transition: border-color 140ms ease, opacity 140ms ease;
+}
+
+.sinuca-power-track.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sinuca-power-track.is-dragging {
+  border-color: var(--foreground);
+}
+
+.sinuca-power-track.is-cancel {
+  border-color: var(--muted-foreground);
+}
+
+.sinuca-power-ticks {
+  position: absolute;
+  inset: 14px 8px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.sinuca-power-ticks > span {
+  display: block;
+  width: 100%;
+  height: 1px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.sinuca-power-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--review, #5cc49a) 26%, transparent),
+    color-mix(in srgb, var(--learn, #e79355) 36%, transparent) 60%,
+    color-mix(in srgb, var(--danger, #ef6b5c) 48%, transparent) 100%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sinuca-power-cue {
+  position: absolute;
+  top: 12px;
+  width: 10px;
+  height: 62%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+  will-change: transform;
+}
+
+.sinuca-power-tip {
+  width: 6px;
+  height: 5px;
+  border-radius: 2px 2px 0 0;
+  background: #3f7ca6;
+}
+
+.sinuca-power-shaft {
+  width: 6px;
+  flex: 1;
+  background: linear-gradient(to right, #f2d8b2, #c8a26d);
+}
+
+.sinuca-power-butt {
+  width: 9px;
+  height: 44%;
+  border-radius: 1px 1px 4px 4px;
+  background: linear-gradient(to right, #3a3431, #191615);
+}
+
+.sinuca-power-label {
+  position: relative;
+  z-index: 3;
+  padding: 5px 2px 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+  letter-spacing: -0.01em;
+}
+
+/* ── Spin Pad Popover ────────────────────────────────────────────────────── */
+
+.sinuca-spin-pad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sinuca-spin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.sinuca-spin-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.sinuca-spin-reset:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+
+.sinuca-spin-reset:disabled {
+  opacity: 0.4;
+}
+
+.sinuca-spin-ball {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 34% 30%, #ffffff 0%, #f4f1e6 58%, #d2cbb9 100%);
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 -6px 14px rgba(0, 0, 0, 0.16), 0 4px 14px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.sinuca-spin-cross-h,
+.sinuca-spin-cross-v {
+  position: absolute;
+  background: rgba(20, 20, 20, 0.14);
+  pointer-events: none;
+}
+
+.sinuca-spin-cross-h {
+  left: 14%;
+  right: 14%;
+  top: 50%;
+  height: 1px;
+}
+
+.sinuca-spin-cross-v {
+  top: 14%;
+  bottom: 14%;
+  left: 50%;
+  width: 1px;
+}
+
+.sinuca-spin-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #cc3b34;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.sinuca-spin-caption {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* ── Settings Popover ────────────────────────────────────────────────────── */
+
+.sinuca-settings-pop {
+  width: 272px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sinuca-pop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sinuca-pop-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.sinuca-seg-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+
+.sinuca-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sinuca-seg-btn.is-on {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.sinuca-felt-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.sinuca-felt-dot.is-emerald { background: #1b694f; }
+.sinuca-felt-dot.is-slate { background: #23575b; }
+.sinuca-felt-dot.is-navy { background: #21446e; }
+
+.sinuca-pop-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--et-hairline);
+}
+
+.sinuca-pop-actions .sinuca-seg-btn {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+/* ── Victory Dialog ──────────────────────────────────────────────────────── */
+
+.sinuca-win-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(6px);
+  z-index: 20;
+}
+
+.sinuca-win-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 24px 22px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--et-tile-border, var(--border));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.36);
+}
+
+.sinuca-win-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground);
+}
+
+.sinuca-win-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sinuca-win-sub {
+  margin: -4px 0 0;
+  font-size: 13.5px;
+  color: var(--muted-foreground);
+}
+
+.sinuca-win-stats {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  width: 100%;
+  padding: 12px 0;
+  border-top: 1px solid var(--et-hairline);
+  border-bottom: 1px solid var(--et-hairline);
+}
+
+.sinuca-win-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sinuca-win-stats strong {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.sinuca-win-stats span {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+
+.sinuca-win-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.sinuca-btn-primary,
+.sinuca-btn-secondary {
+  height: 42px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.sinuca-btn-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.sinuca-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.sinuca-btn-secondary {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.sinuca-btn-secondary:hover {
+  background: color-mix(in srgb, var(--foreground) 12%, var(--muted));
+}
+
+/* ── Responsive Phone & Narrow Tablet Tweaks ─────────────────────────────── */
+
+@media (max-width: 780px) {
+  .sinuca-hud {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .sinuca-back-label,
+  .sinuca-ruleset-tag,
+  .sinuca-ball-tray {
+    display: none;
+  }
+
+  .sinuca-rail {
+    width: 58px;
+    padding: 8px 6px;
+  }
+
+  .sinuca-power-track {
+    width: 40px;
+  }
+
+  .sinuca-rail-btn {
+    width: 38px;
+    height: 36px;
+  }
+}
+
+@media (max-width: 540px) {
+  .sinuca-hide-phone,
+  .sinuca-vs {
+    display: none;
+  }
+
+  .sinuca-scoreboard {
+    gap: 4px;
+  }
+
+  .sinuca-player-chip {
+    padding: 3px 7px;
+    gap: 5px;
+  }
+
+  .sinuca-player-name {
+    font-size: 12px;
+  }
+
+  .sinuca-player-sub {
+    font-size: 10.5px;
+  }
+}
+
+@media (pointer: coarse) {
+  .sinuca-back-btn,
+  .sinuca-icon-btn {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 10px;
+  }
+
+  .sinuca-rail-btn {
+    width: 44px;
+    height: 42px;
+    border-radius: 10px;
+  }
+
+  .sinuca-seg-btn {
+    height: 36px;
+  }
+}

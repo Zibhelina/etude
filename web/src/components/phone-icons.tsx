@@ -155,6 +155,15 @@ export function HubTabIcon({ id, active, className }: { id: HubId; active?: bool
           <path d="M12 6.5V21" stroke={active ? "var(--background)" : "currentColor"} />
         </svg>
       );
+    case "games":
+      return (
+        <svg viewBox="0 0 24 24" className={cls} fill={fill} stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6.5 7.5h11a4.5 4.5 0 0 1 4.4 5.4l-.8 3.6a2.6 2.6 0 0 1-4.5 1.1l-1.9-2.1H9.3l-1.9 2.1a2.6 2.6 0 0 1-4.5-1.1l-.8-3.6A4.5 4.5 0 0 1 6.5 7.5Z" />
+          <path d="M7.5 11.5h3M9 10v3" stroke={active ? "var(--background)" : "currentColor"} />
+          <circle cx="15.2" cy="12.5" r=".7" fill={active ? "var(--background)" : "currentColor"} stroke="none" />
+          <circle cx="17.2" cy="10.8" r=".7" fill={active ? "var(--background)" : "currentColor"} stroke="none" />
+        </svg>
+      );
     case "study":
       return (
         <svg viewBox="0 0 24 24" className={cls} fill={fill} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

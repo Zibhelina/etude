@@ -1,0 +1,615 @@
+/* Shared pure-achromatic matte styling for Impostor & Charades family party games. */
+
+.party-room {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.party-hud {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--et-hairline);
+  flex-shrink: 0;
+}
+
+.party-hud-title {
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.party-hud-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.party-teams-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.party-team-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--et-hairline);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.party-team-chip.is-active {
+  background: var(--foreground);
+  border-color: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+
+.party-team-chip.is-active strong {
+  color: var(--background);
+}
+
+.party-team-chip strong {
+  color: var(--foreground);
+}
+
+.party-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+/* ── Setup & Center Cards ────────────────────────────────────────────────── */
+
+.party-setup-card,
+.party-center-card {
+  width: 100%;
+  max-width: 600px;
+  padding: 26px 24px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--et-tile-border, var(--border));
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.party-center-card {
+  max-width: 480px;
+  align-items: center;
+  text-align: center;
+}
+
+.party-discuss-card {
+  max-width: 560px;
+}
+
+.party-setup-head h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.party-setup-head p,
+.party-muted {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.party-control-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.party-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.party-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.party-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+
+.party-seg > button {
+  height: 34px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.party-seg > button.is-on {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.party-seg > button:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+}
+
+.party-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: var(--muted);
+}
+
+.party-stepper > button {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--foreground);
+}
+
+.party-stepper > button:hover:not(:disabled) {
+  background: var(--card);
+}
+
+.party-stepper > button:disabled {
+  opacity: 0.35;
+}
+
+.party-stepper > strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.party-pack-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.party-pack-pill {
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 9999px;
+  border: 1px solid var(--et-hairline);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.party-pack-pill.is-active {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.party-names-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+.party-name-input {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: var(--et-r-control, 8px);
+  border: 1px solid var(--et-hairline);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13.5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.party-name-input:focus {
+  outline: none;
+  border-color: var(--foreground);
+}
+
+.party-cta-primary,
+.party-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  width: 100%;
+  padding: 0 20px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  transition: opacity 140ms ease, background-color 140ms ease;
+}
+
+.party-cta-primary {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.party-cta-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.party-cta-primary:disabled {
+  opacity: 0.38;
+}
+
+.party-cta-secondary {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+/* ── Impostor Hold-to-Peek Card ──────────────────────────────────────────── */
+
+.party-step-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid var(--et-hairline);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.party-big-name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.party-secret-card {
+  width: 100%;
+  min-height: 196px;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid var(--et-tile-border, var(--border));
+  background: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.party-secret-card.is-revealed {
+  background: var(--background);
+  border-color: var(--foreground);
+  transform: scale(0.99);
+}
+
+.party-secret-card.is-impostor {
+  border-color: var(--danger, #ef6b5c);
+}
+
+.party-secret-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.party-secret-inner.is-hidden {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.party-secret-cat {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.party-secret-word {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--foreground);
+}
+
+.party-secret-role {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--danger, #ef6b5c);
+}
+
+/* ── Discussion & Voting ─────────────────────────────────────────────────── */
+
+.party-timer-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.party-timer-num {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.party-mini-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.party-starter-callout {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.party-starter-callout span {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.party-starter-callout small {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.party-vote-block {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.party-vote-block h3 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.party-vote-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.party-vote-btn {
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--et-tile-border, var(--border));
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.party-vote-btn:hover {
+  background: var(--muted);
+  border-color: var(--foreground);
+}
+
+.party-result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+/* ── Charades Full-Stage Play ────────────────────────────────────────────── */
+
+.charades-stage {
+  width: 100%;
+  max-width: 780px;
+  height: 100%;
+  max-height: 540px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--et-tile-border, var(--border));
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  transition: border-color 180ms ease;
+}
+
+.charades-stage.is-good {
+  border-color: var(--review, #5cc49a);
+}
+
+.charades-stage.is-skip {
+  border-color: var(--learn, #e79355);
+}
+
+.charades-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 0;
+  background: var(--muted);
+  overflow: hidden;
+}
+
+.charades-progress-fill {
+  height: 100%;
+  background: var(--foreground);
+  transition: width 950ms linear, background-color 180ms ease;
+}
+
+.charades-progress-fill.is-urgent {
+  background: var(--danger, #ef6b5c);
+}
+
+.charades-top-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.charades-clock {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.charades-clock.is-urgent {
+  color: var(--danger, #ef6b5c);
+}
+
+.charades-word-display {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+}
+
+.charades-word-display h2 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.charades-action-zones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.charades-zone {
+  height: 82px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  transition: opacity 130ms ease, transform 110ms ease;
+}
+
+.charades-zone:active {
+  transform: scale(0.98);
+}
+
+.charades-zone.is-skip {
+  background: var(--muted);
+  color: var(--foreground);
+  border: 1px solid var(--et-hairline);
+}
+
+.charades-zone.is-correct {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.charades-recap-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.charades-recap-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--muted);
+  font-size: 13.5px;
+  text-align: left;
+}
+
+.charades-recap-list li.is-hit svg {
+  color: var(--review, #5cc49a);
+}
+
+.charades-recap-list li.is-miss {
+  color: var(--muted-foreground);
+}
+
+@media (max-width: 640px) {
+  .party-body {
+    padding: 12px;
+    align-items: flex-start;
+  }
+
+  .party-setup-card,
+  .party-center-card {
+    padding: 18px 16px;
+  }
+
+  .party-result-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .charades-zone {
+    height: 70px;
+    font-size: 15px;
+  }
+}

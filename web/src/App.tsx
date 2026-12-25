@@ -200,6 +200,7 @@ export function App() {
     navigate(`/plugin/${encodeURIComponent(pluginId)}/${encodeURIComponent(screenId)}`, { replace: true, top: true });
   }, [pendingHome, awaitingDesktopMigration, bareRoot, pluginUi.safeMode, pluginUi.homeScreen, pluginUi.summaries]);
   const studying = path === "/study" || path === "/watch";
+  const inActiveGame = path.startsWith("/games/");
   const fullStudy = studying && phone;
   const notesId = useRef<string | null>(null);
   if (path === "/notes") notesId.current = params.get("id");
@@ -221,7 +222,7 @@ export function App() {
   const panelMounted = dockedDesktopPanel ? showAgentPanel : panelPresence.mounted;
   const panelClosing = dockedDesktopPanel ? false : panelPresence.closing;
   const launcherVisible =
-    canLaunch && !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && path !== "/agents/graph" && !seated;
+    canLaunch && !agent.open && !onEtudex && !phone && !minimiOff && path !== "/course" && !path.startsWith("/games/") && path !== "/agents/graph" && !seated;
   const launcherPresence = usePresence(launcherVisible, 160);
   const shellRendered = !pendingHome && !awaitingDesktopMigration && path !== "/embed" && !fullStudy;
   const shellHydratedRef = useRef(false);
@@ -333,8 +334,8 @@ export function App() {
             "--agent-left-offset": !onEtudex && panelMounted && panelSide === "left" ? `${agent.width}px` : "0px",
           } as React.CSSProperties}
         >
-          {!phone && <Sidebar path={path === "/etudex" || path === "/agents/graph" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
-          {!phone && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
+          {!phone && !inActiveGame && <Sidebar path={path === "/etudex" || path === "/agents/graph" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}
+          {!phone && !inActiveGame && sbMode === "none" && <SidebarEdge onMode={setSbMode} />}
           <div
             data-shell-workspace
             className={cn("flex min-w-0 flex-1", dockedDesktopPanel && panelSide === "left" && "flex-row-reverse")}
@@ -346,7 +347,7 @@ export function App() {
               className={cn(
                 "min-w-0 flex-1",
                 phone
-                  ? path === "/course" || path.startsWith("/plugin/") || path === "/ask" || path === "/agents/graph" || path === "/more" || path === "/notes" || path === "/agenda" || path === "/calendar"
+                  ? path === "/course" || path.startsWith("/games/") || path.startsWith("/plugin/") || path === "/ask" || path === "/agents/graph" || path === "/more" || path === "/notes" || path === "/agenda" || path === "/calendar"
                     ? "pb-0 phone:overflow-x-clip"
                     : "pb-32 phone:overflow-x-clip phone:pb-[calc(env(safe-area-inset-bottom)+1.5rem)]"
                   : onWorkbench || desktopRoomMode !== "scroll"
@@ -392,7 +393,7 @@ export function App() {
               </Suspense>
             )}
           </div>
-          {!onEtudex && !panelMounted && !phone && !minimiOff && path !== "/course" && path !== "/agents/graph" && seated && (
+          {!onEtudex && !panelMounted && !phone && !minimiOff && path !== "/course" && !path.startsWith("/games/") && path !== "/agents/graph" && seated && (
             <>
               <MinimiCorner key={lead.body === "minimi" ? "minimi" : lead.id} profile={lead} onOpen={handleToggleMini} shortcut={AGENT_SHORTCUT} talking={agent.mini} />
               {miniPresence.mounted && (

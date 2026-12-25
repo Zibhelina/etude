@@ -13143,6 +13143,742 @@
     "kind": "button",
     "maxChars": 30
   },
+  "games.charades.badge": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.go": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.gotIt": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.nextTeam": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.pass": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.playersTag": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.readyHint": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.roundScore": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.setupHint": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.startMatch": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.subtitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.teamN": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.teamsLabel": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.timerLabel": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.charades.title": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.family.heading": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.family.subtitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.arcadeOn": {
+    "description": "Games UI string for games.hockey.arcadeOn.",
+    "kind": "label"
+  },
+  "games.hockey.badge": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.classicOff": {
+    "description": "Games UI string for games.hockey.classicOff.",
+    "kind": "label"
+  },
+  "games.hockey.firstTo": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.goalsToWin": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.hint2P": {
+    "description": "Games UI string for games.hockey.hint2P.",
+    "kind": "label"
+  },
+  "games.hockey.hintBot": {
+    "description": "Games UI string for games.hockey.hintBot.",
+    "kind": "label"
+  },
+  "games.hockey.playersTag": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.powerUps": {
+    "description": "Games UI string for games.hockey.powerUps.",
+    "kind": "label"
+  },
+  "games.hockey.reset": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.subtitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hockey.title": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.hub.subtitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.badge": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.categoryHint": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.dealCards": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.discussHint": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.groupWins": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.holdToPeek": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.impostorWins": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.impostorsLabel": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.namesOptional": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.nextRound": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.passInstruction": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.passToNext": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.playersLabel": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.playersTag": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.revealSummary": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.setupHint": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.startDiscussion": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.startsFirst": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.subtitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.title": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.voteTitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.impostor.youAreImpostor": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.category": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.changeSettings": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.newRound": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.pause": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.play": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.resume": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.party.wordLang": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.aimPro": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.aimShort": {
+    "description": "Games UI string for games.sinuca.aimShort.",
+    "kind": "label"
+  },
+  "games.sinuca.aimStandard": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.backToGames": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.badge": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.ballInHand": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.botThinking": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.break": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.claimedSolids": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.claimedStripes": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.continueTurn": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.foulScratch": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.foulWrongBall": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.nicePot": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.placeCue": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.rackCleared": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.banner.turnSwitch": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.bot": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.cancel": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.desc8Ball": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.desc9Ball": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.descSinuca7": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.diffCasual": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.diffClub": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.diffShark": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.feltEmerald": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.feltNavy": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.feltSlate": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.fineAim": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.fineShort": {
+    "description": "Games UI string for games.sinuca.fineShort.",
+    "kind": "label"
+  },
+  "games.sinuca.howToPlayTitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.mode2PShort": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.modeBotShort": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.modeFree": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.modeFreeShort": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.mute": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.nextBall": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.nextShort": {
+    "description": "Games UI string for games.sinuca.nextShort.",
+    "kind": "label"
+  },
+  "games.sinuca.nudgeLeft": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.nudgeRight": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.openTable": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.play2P": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.playAgain": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.playBot": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.player1": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.player2": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.playersTag": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.pointsCount": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.pottedCount": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.powerRailAria": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.pull": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.pullToShoot": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.rerack": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.rules8Ball": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.rules9Ball": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.rulesSinuca7": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.settingAimGuide": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.settingDifficulty": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.settingFelt": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.settingMode": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.settingRules": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.sideShort": {
+    "description": "Games UI string for games.sinuca.sideShort.",
+    "kind": "label"
+  },
+  "games.sinuca.solids": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.spinCenter": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.spinDraw": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.spinEnglish": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.spinFollow": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.spinNeutral": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.spinTitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.statBalls": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.statBestRun": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.statMatches": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.statScore": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.statsTitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.stripes": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.subtitle": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.swapRail": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.tableSettings": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.tipAim": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.tipPower": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.tipSpin": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.title": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.unmute": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.win.earlyEight": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.win.eightBall": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.win.eightBallFoul": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.win.headline": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.win.nineBall": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.win.points": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
+  "games.sinuca.you": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
   "home.actions.ask": {
     "description": "Quick action to open Ask panel",
     "kind": "button"
@@ -31515,6 +32251,11 @@
     "description": "Workspace navigation, More menu or Help dialog. Etude guides",
     "kind": "label"
   },
+  "shell.more.gamesSub": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
+  },
   "shell.more.groupLibrary": {
     "description": "Heading above the collection destinations (Browse, Card types, Market, Archive) on the phone More screen.",
     "kind": "button"
@@ -31635,6 +32376,11 @@
   "shell.nav.courses": {
     "description": "Primary navigation label for the Courses section in sidebar, phone tabs, and More hub.",
     "kind": "nav"
+  },
+  "shell.nav.games": {
+    "screen": "Games",
+    "where": "Games hub and playable mini-games",
+    "note": "Keep concise for iPad and mobile HUD."
   },
   "shell.nav.group.make": {
     "description": "Sidebar section heading grouping creation/sharing screens (Card types, Market).",

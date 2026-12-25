@@ -30,7 +30,7 @@ import { useSidebarPrefs } from "@/lib/sidebar-prefs";
 import { useSyncProblem } from "@/lib/use-sync-problem";
 
 const HUB_GROUPS: { id: string; heading: string; items: HubId[] }[] = [
-  { id: "study", heading: "shell.more.groupStudy", items: ["courses", "study", "agenda", "stats"] },
+  { id: "study", heading: "shell.more.groupStudy", items: ["courses", "games", "study", "agenda", "stats"] },
   { id: "library", heading: "shell.more.groupLibrary", items: ["browse", "types", "market", "archive"] },
 ];
 

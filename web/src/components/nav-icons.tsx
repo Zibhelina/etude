@@ -117,6 +117,20 @@ export const TypesIcon = ({ className, strokeWidth }: P) => (
   </Layers>
 );
 
+/** A crisp handheld gamepad: interactive games and playful breaks. */
+export const GamesIcon = ({ className, strokeWidth }: P) => (
+  <Layers className={className}>
+    <Part className="ni-games-body" strokeWidth={strokeWidth}>
+      <path d="M6.5 7.5h11a4.5 4.5 0 0 1 4.4 5.4l-.8 3.6a2.6 2.6 0 0 1-4.5 1.1l-1.9-2.1H9.3l-1.9 2.1a2.6 2.6 0 0 1-4.5-1.1l-.8-3.6A4.5 4.5 0 0 1 6.5 7.5Z" />
+      <path d="M7.5 11.5h3M9 10v3" />
+    </Part>
+    <Part className="ni-games-btns" strokeWidth={strokeWidth}>
+      <circle cx="15.2" cy="12.5" r=".6" fill="currentColor" />
+      <circle cx="17.2" cy="10.8" r=".6" fill="currentColor" />
+    </Part>
+  </Layers>
+);
+
 export const MarketIcon = ({ className, strokeWidth }: P) => (
   <Layers className={className}>
     <Part strokeWidth={strokeWidth}><path d="M4 10v10h16V10" /></Part>
@@ -180,6 +194,7 @@ export function screenIcon(route: string, className?: string) {
   const I =
     path === "/start" ? HomeIcon
     : path === "/courses" || path === "/course" ? CoursesIcon
+    : path === "/games" || path.startsWith("/games/") ? GamesIcon
     : path === "/browse" ? BrowseIcon
     : path === "/stats" ? StatsIcon
     : path === "/agenda" || path === "/calendar" ? AgendaIcon

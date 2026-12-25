@@ -9,7 +9,7 @@ export type RoomMode = "scroll" | "study" | "fill";
 /** Which screen a path is, for the screen entrance animation: a deck and its Library are different screens, /types/x stays /types. */
 const tabOf = (p: string) => (p.startsWith("/types") ? "/types" : p);
 const isStudy = (s: string) => s === "/study" || s === "/watch";
-export const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/calendar" || s === "/course" || s === "/agents/graph" || s.startsWith("/plugin/");
+export const isFillRoom = (s: string) => s === "/browse" || s === "/agenda" || s === "/calendar" || s === "/course" || s.startsWith("/games/") || s === "/agents/graph" || s.startsWith("/plugin/");
 
 /**
  * Changing screens: swaps immediately with a crisp opacity-only fade (no spring rise or fade-out stall),

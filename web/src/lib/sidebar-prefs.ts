@@ -10,6 +10,7 @@ export const SIDEBAR_ROUTES = [
   "/notes",
   "/agents",
   "/agenda",
+  "/games",
   "/market",
 ] as const;
 
@@ -34,6 +35,7 @@ export const SIDEBAR_ITEMS: readonly SidebarItemMeta[] = [
   { route: "/notes", label: "Notes", labelKey: "shell.nav.notebook", group: "study" },
   { route: "/agents", label: "Etudex", labelKey: "shell.nav.agents", group: "study" },
   { route: "/agenda", label: "Agenda", labelKey: "shell.nav.agenda", group: "study" },
+  { route: "/games", label: "Games", labelKey: "shell.nav.games", group: "study" },
   { route: "/market", label: "Market", group: "make" },
 ];
 
@@ -333,7 +335,7 @@ function samePrefs(a: SidebarPrefs, b: SidebarPrefs): boolean {
 // opting into the compact defaults rewrites the user's preset, home or layout.
 // After an explicit edit, keep the compact sidebar but use
 // the edited workspace instead of projecting the compact primary routes.
-export const COMPACT_SIDEBAR_ROUTES: readonly SidebarRoute[] = ["/start", "/", "/courses", "/notes", "/agenda", "/market"];
+export const COMPACT_SIDEBAR_ROUTES: readonly SidebarRoute[] = ["/start", "/", "/courses", "/notes", "/agenda", "/games", "/market"];
 
 type Navigation = "classic" | "compact" | "customized";
 function readNavigation(): Navigation {

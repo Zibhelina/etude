@@ -88,6 +88,7 @@
     "pdfjs-dist": "6.5.438",
     "pyodide": "314.0.7",
     "quickjs-emscripten": "^0.32.0",
+    "three": "^0.188.0",
     "ts-fsrs": "^5.4.2",
     "unpdf": "^1.9.1"
   },
@@ -133,6 +134,7 @@
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "@uiw/react-codemirror": "^4.25.12",
     "@vitejs/plugin-react": "^6.1.2",
     "@xterm/addon-fit": "^0.11.0",

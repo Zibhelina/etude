@@ -1,0 +1,279 @@
+/* Lumina Grove: only what the shared studio HUD does not cover. */
+
+.lg-stage {
+  background: #1c103b;
+}
+
+.lg-canvas {
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.lg-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: #120b29;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}
+
+.lg-veil[data-on="true"] {
+  opacity: 1;
+}
+
+.lg-stage :is(.s3d-pill, .s3d-hint-chip) {
+  background: rgba(12, 10, 22, 0.72);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f4f4f5;
+}
+
+.lg-stage button.s3d-pill:hover {
+  background: rgba(28, 23, 48, 0.86);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.lg-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+
+.lg-count svg {
+  color: #a9a5c4;
+  transition: color 240ms ease;
+}
+
+.lg-count[data-lit="true"] svg {
+  color: #ffc45e;
+  fill: rgba(255, 180, 80, 0.4);
+}
+
+/* Entry: type set straight on the night, below the scene. It sits under the top bar so Back and Mute still work. */
+.lg-title {
+  z-index: 16;
+  align-items: flex-end;
+  padding-bottom: max(5.5dvh, calc(env(safe-area-inset-bottom) + 20px));
+  background: linear-gradient(to top, rgba(10, 6, 22, 0.82) 0%, rgba(10, 6, 22, 0.42) 48%, transparent 100%) bottom / 100% 62% no-repeat;
+}
+
+.lg-title-inner {
+  width: 100%;
+  color: #fff8ec;
+  text-align: center;
+  animation: lg-rise 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.lg-title h1 {
+  margin: 0 0 0 0.26em;
+  font-size: clamp(25px, 6.3vw, 74px);
+  font-weight: 300;
+  letter-spacing: 0.26em;
+  word-spacing: 0.08em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 0 14px rgba(255, 222, 170, 0.45), 0 0 52px rgba(255, 176, 96, 0.55);
+}
+
+.lg-title p {
+  margin: 14px 0 20px;
+  font-size: 16px;
+  line-height: 1.5;
+  text-shadow: 0 1px 10px rgba(10, 6, 22, 0.8);
+}
+
+.lg-title .lg-keys {
+  margin: 16px 0 0;
+  color: rgba(244, 240, 255, 0.76);
+  font-size: 13px;
+}
+
+.lg-bottom {
+  align-items: center;
+  justify-content: center;
+}
+
+.lg-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.lg-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.lg-readout {
+  pointer-events: none;
+  min-height: 34px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.lg-turn {
+  flex: none;
+  touch-action: none;
+}
+
+.lg-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  transition: opacity 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.lg-dot[data-on="true"] {
+  background: #ffd890;
+  opacity: 1;
+  box-shadow: 0 0 10px #ffb65a;
+}
+
+.lg-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.lg-won {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 10px 10px 20px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 216, 150, 0.32);
+  background: rgba(24, 13, 48, 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  color: #fff6e6;
+  font-size: 14.5px;
+  font-weight: 600;
+  animation: lg-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.lg-picker {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 16px;
+  max-height: min(56dvh, 440px);
+  overflow-y: auto;
+  text-align: left;
+}
+
+.lg-shrine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14.5px;
+  cursor: pointer;
+}
+
+.lg-shrine:hover:not(:disabled),
+.lg-shrine[aria-current="true"] {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.lg-shrine:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.lg-shrine-n {
+  width: 18px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-shrine svg {
+  margin-left: auto;
+}
+
+.lg-stage :is(button):focus-visible {
+  outline: 2px solid #ffd890;
+  outline-offset: 2px;
+}
+
+@keyframes lg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (pointer: coarse) {
+  .lg-stage .s3d-pill {
+    height: 44px;
+  }
+
+  .lg-stage .s3d-pill-icon {
+    width: 44px;
+  }
+}
+
+@media (max-height: 480px) {
+  .lg-stage {
+    min-height: 0;
+  }
+
+  .lg-title h1 {
+    font-size: 34px;
+  }
+
+  .lg-title p {
+    margin: 6px 0 10px;
+    font-size: 14px;
+  }
+
+  .lg-title .lg-keys {
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lg-readout {
+    white-space: normal;
+    text-wrap: balance;
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  .lg-turn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lg-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-title-inner,
+  .lg-won {
+    animation: none;
+  }
+
+  .lg-veil {
+    transition: none;
+  }
+}

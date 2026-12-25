@@ -13143,6 +13143,22 @@
     "kind": "button",
     "maxChars": 30
   },
+  "games.aetherDrift.badge": {
+    "kind": "badge",
+    "description": "Subject badge for Aether Drift (Aerodynamics)"
+  },
+  "games.aetherDrift.genre": {
+    "kind": "badge",
+    "description": "Short player-facing genre badge for Aether Drift"
+  },
+  "games.aetherDrift.subtitle": {
+    "kind": "label",
+    "description": "Short description of Aether Drift on its Games Hub card"
+  },
+  "games.aetherDrift.title": {
+    "kind": "heading",
+    "description": "Title of the Aether Drift 3D floating sky-islands glider aerodynamics game"
+  },
   "games.babel.badge": {
     "description": "Genre micro-tag on the Babel Express hub capsule card.",
     "kind": "label"
@@ -14122,6 +14138,22 @@
   "games.impostor.youAreImpostor": {
     "description": "Games UI text: You are the Impostor",
     "kind": "label"
+  },
+  "games.luminaGrove.badge": {
+    "kind": "badge",
+    "description": "Subject badge for Lumina Grove (Optics & Light)"
+  },
+  "games.luminaGrove.genre": {
+    "kind": "badge",
+    "description": "Short player-facing genre badge for Lumina Grove"
+  },
+  "games.luminaGrove.subtitle": {
+    "kind": "label",
+    "description": "Short description of Lumina Grove on its Games Hub card"
+  },
+  "games.luminaGrove.title": {
+    "kind": "heading",
+    "description": "Title of the Lumina Grove 3D twilight autumn forest optics game"
   },
   "games.lysis.antibiotic": {
     "description": "Accessible label of the round antibiotic button.",
@@ -15343,6 +15375,42 @@
   "games.slipstream.title": {
     "description": "Game name; keep verbatim.",
     "kind": "label"
+  },
+  "games.sonora.badge": {
+    "kind": "badge",
+    "description": "Subject badge for Sonora (Acoustics & Harmony)"
+  },
+  "games.sonora.genre": {
+    "kind": "badge",
+    "description": "Short player-facing genre badge for Sonora"
+  },
+  "games.sonora.subtitle": {
+    "kind": "label",
+    "description": "Short description of Sonora on its Games Hub card"
+  },
+  "games.sonora.title": {
+    "kind": "heading",
+    "description": "Title of the Sonora 3D underwater coral cathedral acoustics and music game"
+  },
+  "games.worlds.heading": {
+    "kind": "heading",
+    "description": "Section heading on the Games Hub for the 3D Living Worlds interactive showcase"
+  },
+  "games.worlds.loading": {
+    "kind": "status",
+    "description": "Status label shown while a lazy-loaded 3D game bundle initializes"
+  },
+  "games.worlds.play": {
+    "kind": "button",
+    "description": "Primary call-to-action button label on a 3D game card to launch the world"
+  },
+  "games.worlds.subtitle": {
+    "kind": "label",
+    "description": "Section subtitle describing the 3D WebGL interactive science and music games"
+  },
+  "games.worlds.tag3d": {
+    "kind": "badge",
+    "description": "Short pill tag indicating a game runs in real-time 3D WebGL"
   },
   "home.actions.ask": {
     "description": "Quick action to open Ask panel",

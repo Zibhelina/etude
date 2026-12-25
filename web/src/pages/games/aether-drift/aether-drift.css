@@ -1,0 +1,530 @@
+/* Aether Drift HUD: only what the shared studio3d pills and cards don't already cover. */
+
+/* Phones in landscape are shorter than the shared minimum height, which would push the controls off screen. */
+.s3d-stage.aether-stage {
+  min-height: 0;
+}
+
+.aether-stage {
+  background: #a9c9e2;
+  color: #16202e;
+}
+
+.aether-stage canvas {
+  outline: none;
+  cursor: grab;
+}
+
+.aether-stage canvas:active {
+  cursor: grabbing;
+}
+
+.aether-stage button {
+  font-family: inherit;
+}
+
+.aether-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dark glass reads the same over sunlit cloud, stone and sky. */
+.aether-stage .s3d-pill {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(14, 28, 50, 0.7);
+  color: #fff;
+}
+
+.aether-stage .s3d-pill:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(14, 28, 50, 0.86);
+}
+
+.aether-status {
+  gap: 7px;
+  font-weight: 600;
+}
+
+.aether-dot {
+  opacity: 0.6;
+}
+
+.aether-bottom {
+  justify-content: center;
+}
+
+.aether-vario {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  background: rgba(14, 28, 50, 0.7);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.aether-read {
+  white-space: nowrap;
+}
+
+.aether-air {
+  height: 26px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.aether-air:not([data-air="glide"], [data-air=""]) {
+  justify-content: center;
+  padding: 0 11px;
+  font-weight: 650;
+}
+
+.aether-air[data-air="thermal"] {
+  background: #ffcf87;
+  color: #5c2f05;
+}
+
+.aether-air[data-air="curl"] {
+  background: #9ce9e2;
+  color: #064a4c;
+}
+
+.aether-air[data-air="shear"] {
+  background: #dcd6f5;
+  color: #372f66;
+}
+
+.aether-air[data-air="mist"] {
+  background: #d2ecfa;
+  color: #114762;
+}
+
+.aether-air[data-air="stall"] {
+  background: #f2b5a0;
+  color: #651f0a;
+}
+
+.aether-tuck {
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 62px);
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(14, 28, 50, 0.7);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  touch-action: none;
+  z-index: 21;
+  display: none;
+}
+
+.aether-tuck[data-held="true"] {
+  background: rgba(255, 252, 246, 0.95);
+  color: #16202e;
+}
+
+@media (pointer: coarse) {
+  .aether-tuck {
+    display: block;
+  }
+
+  .aether-stage .s3d-pill {
+    height: 44px;
+  }
+
+  .aether-stage .s3d-pill-icon {
+    width: 44px;
+  }
+}
+
+.aether-stick {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 252, 246, 0.75);
+  background: rgba(255, 252, 246, 0.14);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 140ms ease;
+  z-index: 15;
+}
+
+.aether-stick[data-on="true"] {
+  opacity: 1;
+}
+
+.aether-stick i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
+  border-radius: 50%;
+  background: rgba(255, 252, 246, 0.88);
+}
+
+/* Points at the next ring when it is off screen. */
+.aether-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease;
+  z-index: 14;
+}
+
+.aether-pointer svg {
+  display: block;
+}
+
+.aether-note {
+  position: absolute;
+  left: 50%;
+  top: 21%;
+  transform: translate(-50%, 6px);
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: rgba(14, 28, 50, 0.74);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 180ms ease, transform 180ms ease;
+  z-index: 16;
+}
+
+.aether-note[data-on="true"] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Title, pause and finish: type set straight on the sky over a soft scrim, no card. */
+/* Under the top bar, so Back and Mute keep working. */
+.s3d-overlay-center.aether-overlay {
+  z-index: 18;
+  align-items: flex-end;
+  padding: 24px 20px max(5.5vh, 26px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(16, 28, 48, 0.72) 0%, rgba(16, 28, 48, 0.28) 48%, transparent 100%);
+}
+
+.aether-entry {
+  position: relative;
+  width: min(940px, 100%);
+  color: #fff;
+  text-align: center;
+}
+
+/* A second, shapeless pool of shade keeps small type legible when cloud drifts behind it. */
+.aether-entry::before {
+  content: "";
+  position: absolute;
+  inset: -40px -12% -60px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(16, 28, 48, 0.5), rgba(16, 28, 48, 0.3) 55%, transparent);
+  pointer-events: none;
+}
+
+.aether-title {
+  margin: 0 0 0 0.3em;
+  font-size: clamp(26px, 6.2vw, 74px);
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 0 0 40px rgba(255, 214, 150, 0.6), 0 1px 10px rgba(16, 28, 48, 0.4);
+}
+
+.aether-title-small {
+  font-size: clamp(20px, 3vw, 32px);
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  margin-left: 0.16em;
+}
+
+.aether-lead {
+  margin: 14px auto 22px;
+  font-size: 17px;
+  line-height: 1.5;
+  text-shadow: 0 1px 8px rgba(16, 28, 48, 0.6);
+  text-wrap: balance;
+}
+
+.aether-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.aether-title + .aether-actions {
+  margin-top: 22px;
+}
+
+.aether-stage .aether-primary {
+  min-width: 128px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #14233c;
+}
+
+.aether-stage .aether-ghost {
+  border-color: rgba(255, 255, 255, 0.4);
+  border-radius: 12px;
+  background: rgba(14, 28, 50, 0.5);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.aether-stage .aether-ghost:hover {
+  background: rgba(14, 28, 50, 0.72);
+}
+
+.aether-chosen {
+  font-weight: 450;
+  opacity: 0.86;
+}
+
+.aether-ghost svg {
+  transition: transform 160ms ease;
+}
+
+.aether-ghost[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.aether-keys {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-shadow: 0 1px 6px rgba(16, 28, 48, 0.6);
+  text-wrap: balance;
+}
+
+/* The list opens over the title, so the title steps aside. */
+.aether-title,
+.aether-lead {
+  transition: opacity 160ms ease;
+}
+
+.aether-entry[data-picking="true"] :is(.aether-title, .aether-lead) {
+  opacity: 0;
+}
+
+.aether-picker {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 1;
+  width: min(360px, 100%);
+  max-height: calc(100dvh - 210px);
+  overflow-y: auto;
+  transform: translateX(-50%);
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 18px;
+  background: rgba(14, 26, 46, 0.88);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  touch-action: pan-y;
+}
+
+.aether-picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aether-course,
+.aether-switch {
+  display: grid;
+  grid-template-columns: 1fr auto 54px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aether-course:hover,
+.aether-switch:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.aether-course[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.aether-course time {
+  font-size: 13px;
+  opacity: 0.86;
+}
+
+.aether-switch {
+  position: relative;
+  grid-template-columns: 1fr auto;
+  margin-top: 13px;
+}
+
+.aether-switch::before {
+  content: "";
+  position: absolute;
+  inset: -7px 12px auto;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.aether-switch i {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.aether-switch i::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 160ms ease;
+}
+
+.aether-switch[aria-checked="true"] i {
+  border-color: #ffcf70;
+  background: #ffcf70;
+}
+
+.aether-switch[aria-checked="true"] i::after {
+  background: #14233c;
+  transform: translateX(16px);
+}
+
+.aether-stars {
+  display: inline-flex;
+  gap: 3px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.aether-stars .on {
+  color: #ffcf70;
+  fill: currentColor;
+}
+
+.aether-lead .aether-stars {
+  vertical-align: middle;
+}
+
+.aether-result {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 14px;
+  margin: 8px 0 0;
+  font-size: 52px;
+  font-weight: 300;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 10px rgba(16, 28, 48, 0.5);
+}
+
+.aether-result small {
+  font-size: 15px;
+  font-weight: 550;
+  letter-spacing: 0;
+}
+
+.aether-result + .aether-lead {
+  margin-top: 8px;
+}
+
+.aether-stage button:focus-visible {
+  outline: 2px solid #ffcf70;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .aether-title {
+    letter-spacing: 0.2em;
+    margin-left: 0.2em;
+  }
+
+  .aether-lead {
+    font-size: 15.5px;
+  }
+
+  .aether-hide-narrow {
+    display: none;
+  }
+}
+
+@media (max-height: 460px) {
+  .s3d-overlay-center.aether-overlay {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .aether-title {
+    font-size: 34px;
+  }
+
+  .aether-lead {
+    margin: 6px auto 12px;
+    font-size: 14.5px;
+  }
+
+  .aether-keys {
+    margin-top: 10px;
+  }
+
+  .aether-picker {
+    max-height: calc(100dvh - 142px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aether-note,
+  .aether-pointer,
+  .aether-stick,
+  .aether-title,
+  .aether-lead,
+  .aether-ghost svg,
+  .aether-switch i,
+  .aether-switch i::after {
+    transition: none;
+  }
+}

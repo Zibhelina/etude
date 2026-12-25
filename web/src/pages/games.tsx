@@ -1,13 +1,16 @@
 // Dedicated Games Hub (`/games`) and active game host (`/games/:id`) across Desktop, iPad, Phone, and Web Edition.
-// Steam-storefront 16:9 key-art capsule cards + pure achromatic matte chrome matching `design-system-current.md`.
+// Unifies 3D Living Worlds (Three.js + GLSL), Educational Originals (16:9 key-art capsules), and Tabletop & Party classics.
 
 import { Component, Fragment, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bot, Check, Eye, Mic, Play, RotateCcw, Sparkles, Swords, Users } from "lucide-react";
+import aetherDriftCover from "@/assets/games/aether-drift.webp";
 import babelExpressCapsule from "@/assets/games/babel-express/capsule.webp";
 import exothermCapsule from "@/assets/games/exotherm/capsule.webp";
+import luminaGroveCover from "@/assets/games/lumina-grove.webp";
 import lysisCapsule from "@/assets/games/lysis/capsule.webp";
 import overclockCapsule from "@/assets/games/overclock/capsule.webp";
 import slipstreamCapsule from "@/assets/games/slipstream/capsule.webp";
+import sonoraCover from "@/assets/games/sonora.webp";
 import { reportMountError } from "@/components/lazy-boundary";
 import { Page } from "@/components/page";
 import { PhoneAskButton, PhoneMenuButton, PhoneTitle } from "@/components/phone-shell";
@@ -22,8 +25,9 @@ import { AirHockeyGame } from "./games/air-hockey/AirHockeyGame";
 import { CharadesGame } from "./games/party/CharadesGame";
 import { ImpostorGame } from "./games/party/ImpostorGame";
 import {
-  GAME_CATEGORIES, HUB_KEYS, filterEducationalGames, hubText, isEducationalGameId, loadSinucaStats,
-  type EducationalGameEntry, type EducationalGameId, type GameCategory,
+  GAME_CATEGORIES, HUB_KEYS, LIVING_WORLDS_CATALOG, filterEducationalGames, hubText,
+  isEducationalGameId, isLivingWorldGameId, loadSinucaStats,
+  type EducationalGameEntry, type EducationalGameId, type GameCategory, type LivingWorldGameId,
 } from "./games/registry";
 import { dayNumberForDate, toLocalDateIso } from "./games/shared/daily";
 import { GAMES_SCORES_EVENT, hasCompletedToday, loadAllGameProgress, type GameProgressRecord } from "./games/shared/scores";
@@ -33,12 +37,21 @@ import { buildRack } from "./games/sinuca/rules";
 import type { PlayMode, Ruleset } from "./games/sinuca/types";
 import "./games.css";
 
-// Per-game dynamic chunks so visiting `/games` never downloads game engines, shaders, or stage art.
+// Per-game dynamic chunks so visiting `/games` never downloads Three.js, shaders, game engines, or stage art.
+const LazyLuminaGroveGame = lazy(() => import("./games/lumina-grove/LuminaGroveGame"));
+const LazyAetherDriftGame = lazy(() => import("./games/aether-drift/AetherDriftGame"));
+const LazySonoraGame = lazy(() => import("./games/sonora/SonoraGame"));
 const LazyExothermGame = lazy(() => import("./games/exotherm/ExothermGame").then((m) => ({ default: m.ExothermGame })));
 const LazySlipstreamGame = lazy(() => import("./games/slipstream/SlipstreamGame").then((m) => ({ default: m.SlipstreamGame })));
 const LazyLysisGame = lazy(() => import("./games/lysis/LysisGame").then((m) => ({ default: m.LysisGame })));
 const LazyOverclockGame = lazy(() => import("./games/overclock/OverclockGame").then((m) => ({ default: m.OverclockGame })));
 const LazyBabelExpressGame = lazy(() => import("./games/babel-express/BabelExpressGame").then((m) => ({ default: m.BabelExpressGame })));
+
+const WORLD_COVER_ART: Readonly<Record<LivingWorldGameId, string>> = {
+  "lumina-grove": luminaGroveCover,
+  "aether-drift": aetherDriftCover,
+  sonora: sonoraCover,
+};
 
 const CAPSULE_ART: Readonly<Record<EducationalGameId, string>> = {
   exotherm: exothermCapsule,
@@ -53,6 +66,15 @@ const parseMode = (raw: string | null | undefined): PlayMode => (raw === "bot" |
 const parseRuleset = (raw: string | null | undefined): Ruleset => (raw === "sinuca7" || raw === "9ball" ? raw : "8ball");
 const parseEduMode = (raw: string | null | undefined): EduLaunchMode | undefined =>
   raw === "daily" || raw === "endless" ? raw : undefined;
+
+function WorldLoadingFallback({ label }: { readonly label: string }) {
+  return (
+    <div className="games-world-loading" role="status" aria-live="polite">
+      <div className="games-world-loading-dot" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
 
 interface GameLaunchBoundaryProps {
   readonly gameKey: string;
@@ -245,6 +267,14 @@ function CapsuleCard({
   );
 }
 
+function renderLivingWorldStage(slug: LivingWorldGameId): ReactNode {
+  switch (slug) {
+    case "lumina-grove": return <LazyLuminaGroveGame />;
+    case "aether-drift": return <LazyAetherDriftGame />;
+    case "sonora": return <LazySonoraGame />;
+  }
+}
+
 function renderEducationalStage(slug: EducationalGameId, mode: EduLaunchMode | undefined): ReactNode {
   const key = `${slug}:${mode ?? "default"}`;
   switch (slug) {
@@ -284,6 +314,7 @@ function GamesHub({
   }, []);
 
   const visibleOriginals = useMemo(() => filterEducationalGames(category), [category]);
+  const showWorlds = category === "all" || category === "worlds";
   const showOriginals = visibleOriginals.length > 0;
   const showTabletop = category === "all" || category === "tabletop";
   const launchSinuca = (mode: PlayMode) => onOpenGame(`/games/sinuca?mode=${mode}&rules=${selectedRuleset}`);
@@ -316,7 +347,60 @@ function GamesHub({
         })}
       </div>
 
-      {/* Section 1 — Educational Originals (Steam 16:9 Key-Art Capsule Grid) */}
+      {/* Section 1 — Flagship 3D Living Worlds (Three.js + Custom GLSL) */}
+      {showWorlds && (
+        <section className="games-section games-worlds-section" data-games-section="worlds">
+          <div className="games-section-head">
+            <div className="games-section-head-copy">
+              <h2>{t("games.worlds.heading")}</h2>
+              <p>{t("games.worlds.subtitle")}</p>
+            </div>
+          </div>
+
+          <div className="games-worlds-grid">
+            {LIVING_WORLDS_CATALOG.map((w) => (
+              <article key={w.id} className="games-world-card" data-game-card={w.id}>
+                <button
+                  type="button"
+                  className="games-world-cover-btn"
+                  onClick={() => onOpenGame(w.route)}
+                  aria-label={t(w.titleKey)}
+                >
+                  <img
+                    src={WORLD_COVER_ART[w.id]}
+                    alt={t(w.titleKey)}
+                    className="games-world-cover"
+                    loading="eager"
+                    decoding="async"
+                    draggable={false}
+                  />
+                </button>
+                <div className="games-world-body">
+                  <div className="games-hero-meta">
+                    <span className="games-chip">{t(w.badgeKey)}</span>
+                    <span className="games-chip-muted">{t(w.genreKey)}</span>
+                  </div>
+                  <h3>{t(w.titleKey)}</h3>
+                  <p>{t(w.subtitleKey)}</p>
+                  <div className="games-tile-actions">
+                    <button
+                      type="button"
+                      className="games-cta-primary"
+                      data-world-launch={w.id}
+                      onClick={() => onOpenGame(w.route)}
+                    >
+                      <Play className="size-4 fill-current" />
+                      <span>{t("games.worlds.play")}</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Section 2 — Educational Originals (Steam 16:9 Key-Art Capsule Grid) */}
       {showOriginals && (
         <section className="games-section" data-games-section="originals">
           <div className="games-section-head">
@@ -346,7 +430,7 @@ function GamesHub({
         </section>
       )}
 
-      {/* Section 2 — Tabletop & Party */}
+      {/* Section 3 — Tabletop & Party */}
       {showTabletop && (
         <section className="games-section games-tabletop-section" data-games-section="tabletop">
           <div className="games-section-head">
@@ -542,6 +626,23 @@ export function GamesPage({
     if (phone) setPhoneNavDir("push");
     navigate(route, { top: true });
   };
+
+  if (isLivingWorldGameId(game)) {
+    return (
+      <GameLaunchBoundary
+        gameKey={game}
+        title={hubText(t, HUB_KEYS.loadErrorTitle, "Couldn't load this game")}
+        body={hubText(t, HUB_KEYS.loadErrorBody, "Something interrupted loading. Try again or return to the games hub.")}
+        retryLabel={hubText(t, HUB_KEYS.retry, "Try again")}
+        backLabel={hubText(t, HUB_KEYS.backToGames, "Back to Games")}
+        onBack={() => navigate("/games", { top: true })}
+      >
+        <Suspense fallback={<WorldLoadingFallback label={t("games.worlds.loading")} />}>
+          {renderLivingWorldStage(game)}
+        </Suspense>
+      </GameLaunchBoundary>
+    );
+  }
 
   if (isEducationalGameId(game)) {
     const eduMode = parseEduMode(initialModeParam);

@@ -1,6 +1,8 @@
 // Game catalog registry, hub filter metadata, i18n fallback helpers, and Sinuca match stats for `/games`.
 // Pure TypeScript (no asset imports) so both the web bundle and Node tests can import this module cleanly.
 
+export type LivingWorldGameId = "lumina-grove" | "aether-drift" | "sonora";
+
 export type EducationalGameId =
   | "exotherm"
   | "slipstream"
@@ -10,11 +12,11 @@ export type EducationalGameId =
 
 export type TabletopGameId = "sinuca" | "air-hockey" | "impostor" | "charades";
 
-export type GameId = EducationalGameId | TabletopGameId;
+export type GameId = LivingWorldGameId | EducationalGameId | TabletopGameId;
 
 export type EducationalGameCategory = "science" | "math" | "languages";
 
-export type GameCategory = "all" | EducationalGameCategory | "tabletop";
+export type GameCategory = "all" | "worlds" | EducationalGameCategory | "tabletop";
 
 export interface GameEntry {
   readonly id: GameId;
@@ -25,6 +27,16 @@ export interface GameEntry {
   readonly playersKey: string;
   readonly badgeKey: string;
   readonly subjectKey?: string;
+}
+
+export interface LivingWorldEntry {
+  readonly id: LivingWorldGameId;
+  readonly route: string;
+  readonly titleKey: string;
+  readonly subtitleKey: string;
+  readonly badgeKey: string;
+  readonly genreKey: string;
+  readonly playersKey: string;
 }
 
 export interface EducationalGameEntry {
@@ -53,6 +65,7 @@ export const HUB_KEYS = {
   storeSubtitle: "games.hub.storeSubtitle",
   filterAria: "games.hub.filterAria",
   filterAll: "games.hub.filterAll",
+  filterWorlds: "games.worlds.heading",
   filterScience: "games.hub.filterScience",
   filterMath: "games.hub.filterMath",
   filterLanguages: "games.hub.filterLanguages",
@@ -92,11 +105,48 @@ export function hubText(
 
 export const GAME_CATEGORIES: readonly CategoryFilterDef[] = [
   { id: "all", labelKey: HUB_KEYS.filterAll, labelFallback: "All" },
+  { id: "worlds", labelKey: HUB_KEYS.filterWorlds, labelFallback: "3D Living Worlds" },
   { id: "science", labelKey: HUB_KEYS.filterScience, labelFallback: "Science" },
   { id: "math", labelKey: HUB_KEYS.filterMath, labelFallback: "Math & Logic" },
   { id: "languages", labelKey: HUB_KEYS.filterLanguages, labelFallback: "Languages" },
   { id: "tabletop", labelKey: HUB_KEYS.filterTabletop, labelFallback: "Tabletop" },
 ];
+
+export const LIVING_WORLDS_CATALOG: readonly LivingWorldEntry[] = [
+  {
+    id: "lumina-grove",
+    route: "/games/lumina-grove",
+    titleKey: "games.luminaGrove.title",
+    subtitleKey: "games.luminaGrove.subtitle",
+    badgeKey: "games.luminaGrove.badge",
+    genreKey: "games.luminaGrove.genre",
+    playersKey: "games.worlds.tag3d",
+  },
+  {
+    id: "aether-drift",
+    route: "/games/aether-drift",
+    titleKey: "games.aetherDrift.title",
+    subtitleKey: "games.aetherDrift.subtitle",
+    badgeKey: "games.aetherDrift.badge",
+    genreKey: "games.aetherDrift.genre",
+    playersKey: "games.worlds.tag3d",
+  },
+  {
+    id: "sonora",
+    route: "/games/sonora",
+    titleKey: "games.sonora.title",
+    subtitleKey: "games.sonora.subtitle",
+    badgeKey: "games.sonora.badge",
+    genreKey: "games.sonora.genre",
+    playersKey: "games.worlds.tag3d",
+  },
+];
+
+const LIVING_WORLD_ID_SET: ReadonlySet<string> = new Set(LIVING_WORLDS_CATALOG.map((g) => g.id));
+
+export function isLivingWorldGameId(value: string | null | undefined): value is LivingWorldGameId {
+  return typeof value === "string" && LIVING_WORLD_ID_SET.has(value);
+}
 
 /** Ordered for balanced 2-up hero row (dark + daylight) above 3-up second row on desktop. */
 export const EDUCATIONAL_GAMES: readonly EducationalGameEntry[] = [
@@ -189,11 +239,23 @@ export function isEducationalGameId(value: string | null | undefined): value is 
 
 export function filterEducationalGames(category: GameCategory): readonly EducationalGameEntry[] {
   if (category === "all") return EDUCATIONAL_GAMES;
-  if (category === "tabletop") return [];
+  if (category === "tabletop" || category === "worlds") return [];
   return EDUCATIONAL_GAMES.filter((g) => g.category === category);
 }
 
 export const GAMES_CATALOG: readonly GameEntry[] = [
+  ...LIVING_WORLDS_CATALOG.map(
+    (g): GameEntry => ({
+      id: g.id,
+      route: g.route,
+      category: "worlds",
+      titleKey: g.titleKey,
+      subtitleKey: g.subtitleKey,
+      playersKey: g.playersKey,
+      badgeKey: g.badgeKey,
+      subjectKey: g.genreKey,
+    }),
+  ),
   ...EDUCATIONAL_GAMES.map(
     (g): GameEntry => ({
       id: g.id,

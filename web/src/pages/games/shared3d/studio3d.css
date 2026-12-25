@@ -1,0 +1,264 @@
+/* Shared edge-to-edge frameless viewport & minimal diegetic glass HUD for Etude 3D Living-World Games */
+
+.s3d-stage {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: #0a0914;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  font-family: var(--font-sans, "Inter", system-ui, -apple-system, sans-serif);
+}
+
+.s3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Whisper-quiet floating HUD bar */
+.s3d-hud-top {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.s3d-hud-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.s3d-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 15, 26, 0.56);
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.s3d-pill:hover {
+  background: rgba(22, 24, 40, 0.76);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.s3d-pill:active {
+  transform: scale(0.97);
+}
+
+.s3d-pill-icon {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.s3d-pill-static {
+  cursor: default;
+  pointer-events: none;
+}
+
+.s3d-pill-light {
+  border-color: rgba(20, 28, 42, 0.14);
+  background: rgba(255, 252, 246, 0.72);
+  color: rgba(20, 26, 38, 0.92);
+}
+
+.s3d-pill-light:hover {
+  background: rgba(255, 252, 246, 0.9);
+  border-color: rgba(20, 28, 42, 0.24);
+}
+
+/* Title & victory cinematic glass card */
+.s3d-overlay-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  z-index: 18;
+  pointer-events: auto;
+  background: radial-gradient(circle at 50% 45%, rgba(8, 10, 20, 0.14), rgba(6, 7, 15, 0.52));
+}
+
+.s3d-title-card {
+  width: min(460px, 100%);
+  padding: 28px 30px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(14, 15, 28, 0.68);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.45);
+}
+
+.s3d-title-card-light {
+  border-color: rgba(30, 42, 58, 0.14);
+  background: rgba(255, 252, 245, 0.8);
+  color: #16202e;
+  box-shadow: 0 24px 64px rgba(32, 46, 68, 0.22);
+}
+
+.s3d-kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.72;
+  margin-bottom: 8px;
+}
+
+.s3d-title {
+  margin: 0;
+  font-size: clamp(28px, 5vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+
+.s3d-lead {
+  margin: 10px 0 20px;
+  font-size: 14.5px;
+  line-height: 1.5;
+  opacity: 0.84;
+}
+
+.s3d-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.s3d-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 12px;
+  border: none;
+  background: #ffffff;
+  color: #0e101c;
+  font-size: 14.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 130ms ease, opacity 130ms ease;
+}
+
+.s3d-btn-primary:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.s3d-btn-primary-dark {
+  background: #172233;
+  color: #fffcf5;
+}
+
+.s3d-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.s3d-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.s3d-btn-ghost-light {
+  border-color: rgba(22, 32, 46, 0.18);
+  background: rgba(22, 32, 46, 0.06);
+}
+
+.s3d-btn-ghost-light:hover {
+  background: rgba(22, 32, 46, 0.12);
+}
+
+/* Bottom subtle diegetic prompt & physics readout */
+.s3d-hud-bottom {
+  position: absolute;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.s3d-hint-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 14, 24, 0.56);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.s3d-hint-chip-light {
+  border-color: rgba(20, 28, 42, 0.14);
+  background: rgba(255, 252, 246, 0.72);
+  color: rgba(20, 26, 38, 0.88);
+}
+
+@media (max-width: 640px) {
+  .s3d-pill {
+    height: 40px;
+    padding: 0 11px;
+    font-size: 12.5px;
+  }
+  .s3d-pill-icon {
+    width: 40px;
+  }
+  .s3d-title-card {
+    padding: 22px 20px;
+  }
+}

@@ -1,0 +1,459 @@
+/* SONORA: deep-sea glass over the shared 3D stage. */
+
+.sonora {
+  --sonora-glass: rgba(4, 28, 42, 0.58);
+  --sonora-line: rgba(150, 232, 232, 0.2);
+  --sonora-ink: #e9fbfa;
+  --sonora-soft: rgba(214, 243, 242, 0.78);
+  background: #062033;
+  color: var(--sonora-ink);
+}
+
+.sonora .s3d-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.sonora .s3d-pill {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(6, 18, 28, 0.72);
+  color: #f4f4f5;
+}
+
+.sonora .s3d-pill:hover {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(10, 34, 50, 0.88);
+}
+
+/* Back and sound stay clickable over the title */
+.sonora .s3d-hud-top {
+  z-index: 32;
+}
+
+.sonora button:focus-visible {
+  outline: 2px solid #ffd58a;
+  outline-offset: 2px;
+}
+
+.sonora .s3d-btn-primary {
+  background: #e9fbfa;
+  color: #06283a;
+}
+
+.sonora-chamber span {
+  max-width: min(46vw, 320px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chamber list */
+.sonora-menu {
+  position: absolute;
+  top: calc(max(14px, env(safe-area-inset-top)) + 46px);
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 28;
+  width: min(300px, calc(100vw - 28px));
+  max-height: calc(100% - 90px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--sonora-line);
+  border-radius: 18px;
+  background: rgba(4, 26, 40, 0.86);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  touch-action: pan-y;
+}
+
+.sonora-menu button {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--sonora-ink);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sonora-menu button:hover:not(:disabled),
+.sonora-menu button[aria-current="true"] {
+  background: rgba(130, 226, 226, 0.13);
+}
+
+.sonora-menu button:disabled {
+  color: rgba(214, 243, 242, 0.5);
+  cursor: default;
+}
+
+.sonora-menu-n {
+  display: grid;
+  place-items: center;
+  color: #8fe4e0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tuning petals follow the bell in reach */
+.sonora-petals {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(160, 235, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(6, 18, 28, 0.84);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  transition: opacity 180ms ease, visibility 180ms;
+  will-change: transform;
+}
+
+.sonora-petals[data-show="false"] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sonora-petals button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(150, 236, 232, 0.16);
+  color: var(--sonora-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 130ms ease, transform 110ms ease;
+}
+
+.sonora-petals button:hover:not(:disabled) {
+  background: rgba(150, 236, 232, 0.3);
+}
+
+.sonora-petals button:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.sonora-petals button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.sonora-note {
+  display: grid;
+  justify-items: center;
+  min-width: 66px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.sonora-note strong {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.sonora-note small {
+  color: #f1f5f9;
+  font-size: 12px;
+}
+
+/* Harmony bar and chamber lesson */
+.sonora-foot {
+  position: absolute;
+  right: 16px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  left: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+/* One bar: what is sounding, then what to do about it */
+.sonora-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 7px 20px;
+  border: 1px solid rgba(160, 235, 255, 0.24);
+  border-radius: 22px;
+  background: rgba(6, 18, 28, 0.8);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  color: #f1f5f9;
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 420ms ease;
+}
+
+.sonora-bar[data-mood="still"] {
+  border-color: rgba(255, 220, 150, 0.6);
+}
+
+.sonora-bar p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 8px;
+  margin: 0;
+}
+
+.sonora-now {
+  color: #a5ece8;
+  transition: color 420ms ease;
+}
+
+.sonora-now strong {
+  font-weight: 650;
+}
+
+[data-mood="rough"] .sonora-now {
+  color: #ffc3a0;
+}
+
+[data-mood="still"] .sonora-now {
+  color: #ffe3a6;
+}
+
+.sonora-now + .sonora-aim {
+  padding-left: 14px;
+  border-left: 1px solid rgba(160, 235, 255, 0.24);
+}
+
+.sonora-aim b {
+  font-weight: 600;
+}
+
+.sonora-aim em {
+  color: #a5ece8;
+  font-style: normal;
+}
+
+.sonora-far,
+.sonora-step {
+  color: #b9d3da;
+}
+
+.sonora-far::before,
+.sonora-step::before,
+.sonora-beat::before {
+  margin-right: 8px;
+  content: "\00b7";
+}
+
+.sonora-bar[data-empty="true"] .sonora-now {
+  display: none;
+}
+
+.sonora-bar:has(.sonora-presets) {
+  flex-direction: column;
+  padding: 6px;
+}
+
+.sonora-goal {
+  width: min(430px, 100%);
+  padding: 12px 18px 13px;
+  border: 1px solid var(--sonora-line);
+  border-radius: 18px;
+  background: rgba(6, 18, 28, 0.8);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  text-align: center;
+  animation: sonora-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.sonora-goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px 10px;
+  font-size: 15.5px;
+}
+
+.sonora-goal-head span {
+  color: #8fe4e0;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sonora-goal p {
+  margin: 3px 0 0;
+  color: var(--sonora-soft);
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.sonora-done {
+  pointer-events: auto;
+  animation-delay: 1100ms;
+}
+
+.sonora-done-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sonora-presets {
+  display: flex;
+  gap: 3px;
+  pointer-events: auto;
+}
+
+.sonora-presets button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--sonora-soft);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sonora-presets button[aria-pressed="true"] {
+  background: rgba(150, 236, 232, 0.2);
+  color: var(--sonora-ink);
+}
+
+/* Title: type set straight on the water, no card */
+.sonora-title {
+  align-items: flex-end;
+  padding-bottom: max(8vh, 40px);
+  background: linear-gradient(to top, rgba(3, 18, 30, 0.88), rgba(3, 18, 30, 0.35) 42%, transparent 68%);
+}
+
+.sonora-title-inner {
+  width: min(560px, 100%);
+  text-align: center;
+}
+
+.sonora-title h1 {
+  margin: 0 0 0 0.24em;
+  font-size: clamp(46px, 10vw, 84px);
+  font-weight: 300;
+  letter-spacing: 0.24em;
+  line-height: 1;
+  text-shadow: 0 0 44px rgba(110, 236, 232, 0.5);
+}
+
+.sonora-title p {
+  margin: 16px auto 22px;
+  color: rgba(228, 248, 247, 0.92);
+  font-size: 16px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.sonora-title p.sonora-keys {
+  margin: 18px auto 0;
+  color: var(--sonora-soft);
+  font-size: 13px;
+}
+
+.sonora-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .sonora-fine {
+    display: none;
+  }
+  .sonora-touch {
+    display: inline;
+  }
+  .sonora .s3d-pill {
+    height: 44px;
+  }
+  .sonora .s3d-pill-icon {
+    width: 44px;
+  }
+  .sonora-menu {
+    top: calc(max(14px, env(safe-area-inset-top)) + 54px);
+  }
+}
+
+@media (max-width: 760px) {
+  .sonora-bar {
+    flex-direction: column;
+    gap: 1px;
+    padding: 9px 16px;
+    font-size: 13.5px;
+    text-align: center;
+  }
+  .sonora-aim span {
+    text-wrap: balance;
+  }
+  .sonora-far::before,
+  .sonora-step::before {
+    display: none;
+  }
+  .sonora-bar p {
+    gap: 0 12px;
+  }
+  .sonora-now + .sonora-aim {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .sonora-wide {
+    display: none;
+  }
+  .sonora-title h1 {
+    letter-spacing: 0.16em;
+    margin-left: 0.16em;
+  }
+  .sonora-presets button {
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-height: 460px) {
+  .sonora-goal p {
+    display: none;
+  }
+  .sonora-title p {
+    margin: 8px auto 12px;
+    font-size: 14px;
+  }
+}
+
+@keyframes sonora-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sonora-goal {
+    animation: none;
+  }
+}

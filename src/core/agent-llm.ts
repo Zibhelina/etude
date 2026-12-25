@@ -1,6 +1,6 @@
 // Streaming chat with function tools, for the in-app agent. Four protocols: the Responses API
 // (the user's ChatGPT plan), Anthropic's Messages API, Etude AI (hosted credits proxy),
-// and OpenAI-compatible Chat Completions (OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, xAI, local servers).
+// and OpenAI-compatible Chat Completions (OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, xAI, TrustedRouter, local servers).
 import {
   AiError,
   ANTHROPIC_MESSAGES_URL,

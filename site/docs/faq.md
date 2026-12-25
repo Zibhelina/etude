@@ -102,7 +102,7 @@ Nothing on your devices changes. Every device keeps its full local collection an
 Yes, and bring-your-own-key (BYOK) is **free on every plan**. In **Settings → AI**, you can connect:
 
 - **ChatGPT Plus or Pro** (OAuth sign-in using your plan's included usage, no API key needed)
-- **OpenRouter** (default API preset) or direct API keys for **Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, and xAI**
+- **OpenRouter** (default API preset) or direct API keys for **Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI, and TrustedRouter**
 - **Local models** via any OpenAI-compatible endpoint (**Ollama**, **llama.cpp**, **LM Studio**) for 100% offline AI grading
 
 API keys are stored locally in `~/.etude/.env` (mode `600`), never written to the SQLite database, and never synced.

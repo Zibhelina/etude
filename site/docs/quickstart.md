@@ -134,7 +134,7 @@ AI is **off by default**. Without AI, every self-graded and script-graded card t
 Whenever you want AI grading on open-ended `free` answers, non-JS `code` solutions, handwritten `draw` cards, or the in-app **Ask** panel (`Ctrl+J` / `⌘+J`), open **Settings → AI** and choose any option:
 
 - **ChatGPT Plus or Pro plan:** Click **Continue with ChatGPT** (or run `etude settings chatgpt login`) to use your existing plan's included usage without an API key.
-- **Bring your own API key (free on every plan):** Add a key for OpenRouter, OpenAI, Anthropic, Google Gemini, Groq, DeepSeek, or xAI in **Settings → AI → API keys**. Keys are stored locally in `~/.etude/.env` (mode `600`, never written to the SQLite database). From a terminal, pipe the key in so it stays out of shell history:
+- **Bring your own API key (free on every plan):** Add a key for OpenRouter, OpenAI, Anthropic, Google Gemini, Groq, DeepSeek, xAI, or TrustedRouter in **Settings → AI → API keys**. Keys are stored locally in `~/.etude/.env` (mode `600`, never written to the SQLite database). From a terminal, pipe the key in so it stays out of shell history:
 
 ```sh
 printf %s "$OPENROUTER_KEY" | etude settings key set OPENROUTER_API_KEY

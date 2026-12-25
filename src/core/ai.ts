@@ -24,7 +24,7 @@ export interface DecisionProvider {
 }
 
 export interface OpenAiChatProvider {
-  /** Any OpenAI-compatible chat completions endpoint (OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, xAI, Ollama, LM Studio, llama.cpp, vLLM). */
+  /** Any OpenAI-compatible chat completions endpoint (OpenRouter, OpenAI, Google Gemini, Groq, DeepSeek, xAI, TrustedRouter, Ollama, LM Studio, llama.cpp, vLLM). */
   kind: "openai-chat";
   url: string;
   model: string;

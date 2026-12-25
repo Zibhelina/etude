@@ -109,7 +109,7 @@ AI is optional. Etude doesn't need an account, a key or an internet connection, 
 - **MCP and CLI automation.** Point Claude Code, Codex, Cursor or any MCP client at `etude mcp`, or hand an agent the bundled [skill](skill/SKILL.md) to work through the CLI directly.
 - **Knowing what to review next.** An agent can read `etude stats weak`, tell you which topics are slipping and quiz you right inside a chat with live interactive flashcards.
 
-AI grading works with Etude's hosted AI option, your ChatGPT Plus or Pro plan, OpenRouter, direct API keys (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI), or any local OpenAI-compatible server (llama.cpp, Ollama, LM Studio).
+AI grading works with Etude's hosted AI option, your ChatGPT Plus or Pro plan, OpenRouter, direct API keys (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI, TrustedRouter), or any local OpenAI-compatible server (llama.cpp, Ollama, LM Studio).
 
 ## What a card can be
 

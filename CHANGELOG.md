@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.11.0
+
+- **Seven Flagship STEM Courses (`/courses`):** Expanded **Calculus I** and **General & High School Chemistry** to full textbook-replacing depth (24 lessons each) and bundled five brand-new university courses — **Linear Algebra**, **Algorithms & Data Structures**, **Electricity & Magnetism**, **Probability & Stochastic Processes**, and **Deep Learning & Neural Networks** — spanning 50 units, 150 lessons, 457 graded exercises, 33 interactive laboratories, 14 playable mini-games, 32 HD Manim animations, 56 original illustrations, and 50 unit spaced-repetition decks (800 flashcards) ready for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).
+- **Course Player Cross-Device & Rendering Upgrades:** Lazy-loaded per-course widget and mini-game chunks (`React.lazy` + skeleton fallbacks) to keep initial boot lean; added native declarative `etudim` widget specs inside `course/2` lessons; wrapped unit, lesson, and quiz-deck labels in KaTeX `<InlineMathText>`; added iOS `playsInline` video playback, 44 px touch targets, single-row horizontally scrollable widget tabs, horizontal-scroll display math on phones, sticky-header `scroll-margin-top`, and clean Inter prose hyphenation.
+
 ## 3.10.7
 
 - **Etude Games Hub (`/games`):** Added a touch-first Games hub featuring **Sinuca** (WebGL2 ray-traced PBR balls and table, 480 Hz physics, spin/english, 8-Ball and Brazilian Sinuca rules, 2-player / vs Bot / Free Table), **Air Hockey** (multi-touch with Arcade power-ups), **Impostor**, and **Charades**.

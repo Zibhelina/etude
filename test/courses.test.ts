@@ -20,7 +20,7 @@ import {
   type CoursePackage,
   type CourseV2Manifest,
 } from "../src/core/courses.ts";
-import { BUNDLED_COURSE_IDS, listBundledCourses } from "../src/core/bundled-courses.ts";
+import { BUNDLED_COURSE_IDS, installBundledCourse, listBundledCourses, loadBundledCourse } from "../src/core/bundled-courses.ts";
 import { agentRefusal, mcpRefusal } from "../src/core/agent-guard.ts";
 import { routeOf } from "../src/browser/native-shell.ts";
 import { parseInvocation } from "../src/cli/run.ts";
@@ -612,21 +612,30 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
       // Bundled showcase registry lists all flagship courses
       const bundled = listBundledCourses();
       assert.deepEqual(bundled.map((b) => b.id), [...BUNDLED_COURSE_IDS]);
-      assert.ok(BUNDLED_COURSE_IDS.includes("calculus-1"));
-      assert.ok(BUNDLED_COURSE_IDS.includes("high-school-chemistry"));
-      assert.ok(BUNDLED_COURSE_IDS.includes("bc-mortgage-services-2026"));
+      for (const expectedId of [
+        "calculus-1",
+        "high-school-chemistry",
+        "linear-algebra",
+        "algorithms",
+        "electromagnetism",
+        "probability",
+        "deep-learning",
+        "bc-mortgage-services-2026",
+      ]) {
+        assert.ok(BUNDLED_COURSE_IDS.includes(expectedId), `missing bundled course ${expectedId}`);
+      }
 
       // GET /api/courses keeps `courses` at top level and adds `bundled`
       const listRes = await app.request("/api/courses");
       assert.equal(listRes.status, 200);
       const listJson = (await listRes.json()) as any;
       assert.ok(Array.isArray(listJson.courses));
-      assert.equal(listJson.bundled.length, 3);
+      assert.equal(listJson.bundled.length, BUNDLED_COURSE_IDS.length);
 
       // GET /api/courses/bundled does not collide with /api/courses/:id
       const bundledRes = await app.request("/api/courses/bundled");
       assert.equal(bundledRes.status, 200);
-      assert.equal(((await bundledRes.json()) as any).bundled.length, 3);
+      assert.equal(((await bundledRes.json()) as any).bundled.length, BUNDLED_COURSE_IDS.length);
 
       // Validation errors on /api/courses/install-bundled
       const badReq = await app.request("/api/courses/install-bundled", {
@@ -677,7 +686,7 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
         { etude: e },
       );
       assert.equal(code, 0);
-      assert.equal(JSON.parse(out).length, 3);
+      assert.equal(JSON.parse(out).length, BUNDLED_COURSE_IDS.length);
 
       e.close();
     } finally {
@@ -854,6 +863,90 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
         () => loadCourseSource(bigCourseDir),
         (err: unknown) => err instanceof EtudeError && err.status === 400 && /exceeds max size/i.test(err.message),
       );
+    } finally {
+      tmp.cleanup();
+    }
+  });
+
+  it("installs all 8 bundled flagship courses, every media asset, and every bundled quiz deck cleanly with strict KaTeX", async () => {
+    const katex = (await import("katex")).default;
+    const tmp = makeTemp();
+    try {
+      const e = await Etude.open(join(tmp.dir, "etude.db"), { home: tmp.dir });
+      try {
+        let totalDecks = 0;
+        let totalCards = 0;
+        const checkMath = (text: unknown, where: string) => {
+          if (typeof text !== "string" || !text) return;
+          const stripped = text.replace(/```[\s\S]*?```/g, "").replace(/`[^`]+`/g, "");
+          const rest = stripped.replace(/\$\$([\s\S]*?)\$\$/g, (_, expr: string) => {
+            katex.renderToString(expr.trim(), { displayMode: true, throwOnError: true, strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 });
+            return " ";
+          });
+          const re = /(?<!\\)\$(?!\$)([^$\n]+?)(?<!\\)\$/g;
+          let m: RegExpExecArray | null;
+          while ((m = re.exec(rest)) !== null) {
+            const expr = m[1];
+            if (/^\d/.test(expr) && !/[\\^_{}=+\-*/<>a-zA-Z]/.test(expr)) continue;
+            try {
+              katex.renderToString(expr.trim(), { displayMode: false, throwOnError: true, strict: "ignore", trust: false, maxSize: 50, maxExpand: 500 });
+            } catch (err) {
+              throw new Error(`KaTeX error at ${where}: ${(err as Error).message}`);
+            }
+          }
+        };
+
+        for (const id of BUNDLED_COURSE_IDS) {
+          const pkg = await loadBundledCourse(id);
+          assert.deepEqual(checkCourse(pkg), [], `checkCourse failed for ${id}`);
+          assert.ok(isCourseV2(pkg.manifest), `${id} must be course/2`);
+          const mediaNames = new Set((pkg.media as CourseMediaAsset[] | undefined)?.map((m) => m.name) ?? []);
+          if (pkg.manifest.cover) assert.ok(mediaNames.has(pkg.manifest.cover), `${id} missing cover ${pkg.manifest.cover}`);
+
+          for (const u of pkg.manifest.units) {
+            for (const l of u.lessons) {
+              for (const b of l.blocks) {
+                if ((b.type === "figure" || b.type === "image") && typeof b.src === "string") {
+                  assert.ok(mediaNames.has(b.src), `${id}/${l.id} missing figure ${b.src}`);
+                }
+                if (b.type === "video") {
+                  const mp4 = (b.src as string) || (b.media as string);
+                  assert.ok(mediaNames.has(mp4), `${id}/${l.id} missing video ${mp4}`);
+                  if (typeof b.poster === "string") assert.ok(mediaNames.has(b.poster), `${id}/${l.id} missing poster ${b.poster}`);
+                }
+                if (id !== "bc-mortgage-services-2026") {
+                  checkMath(b.body, `${id}/${l.id}/body`);
+                  checkMath(b.prompt, `${id}/${l.id}/prompt`);
+                  checkMath(b.solution, `${id}/${l.id}/solution`);
+                  if ((b.type === "exercise" || b.type === "practice") && b.kind === "numeric" && typeof b.placeholder === "string" && typeof b.answer === "number") {
+                    const tol = typeof b.tolerance === "number" && Number.isFinite(b.tolerance) ? Math.max(Math.abs(b.tolerance), 1e-6) : 1e-6;
+                    for (const tok of b.placeholder.match(/-?\d+(?:\.\d+)?/g) ?? []) {
+                      const v = Number(tok);
+                      assert.ok(
+                        Math.abs(v - b.answer) > tol * 1.5 && Math.abs(v - b.answer) > Math.max(0.05, Math.abs(b.answer) * 0.01),
+                        `${id}/${l.id}/${b.id ?? "ex"}: placeholder "${b.placeholder}" leaks numeric answer ${b.answer}`,
+                      );
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          const res = await installBundledCourse(e, id);
+          assert.equal(res.status, "installed", `failed to install bundled ${id}`);
+          for (const d of pkg.manifest.decks ?? []) {
+            const dr = installCourseDeck(e, id, d.id);
+            assert.equal(dr.installed, true, `failed to install deck ${id}/${d.id}`);
+            totalDecks++;
+            totalCards += dr.totalCards;
+          }
+        }
+        assert.ok(totalDecks >= 56, `expected >=56 decks across 8 bundled courses, got ${totalDecks}`);
+        assert.ok(totalCards >= 980, `expected >=980 cards across 8 bundled courses, got ${totalCards}`);
+      } finally {
+        e.close();
+      }
     } finally {
       tmp.cleanup();
     }

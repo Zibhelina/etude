@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.12.0
+
+- **3D Living Worlds (`/games`):** Added three real-time Three.js + custom GLSL 3D interactive worlds — **Lumina Grove** (optics and beam geometry in a bioluminescent sanctuary), **Aether Drift** (aerodynamics, thermals, and vortex flight across sky archipelagos), and **Sonora** (underwater acoustics, harmonic intervals, and resonance chambers) — lazy-loaded to keep initial boot lean and localized across all 18 languages.
+- **Five Educational Originals & Upgraded Games Hub (`/games`):** Shipped five Steam-indie educational games — **Exotherm** (chemistry chain reactions), **Slipstream** (calculus slope racing), **LYSIS** (immunology roguelite), **Overclock** (digital logic circuits), and **Babel Express** (writing-system deduction and syntax routing) — with shared worldwide Daily Challenges, score tracking, spoiler-free share cards, category filters, and offline `/games` hub precaching alongside Sinuca, Air Hockey, Impostor, and Charades, localized across all 18 languages.
+- **Courses v3 Mastery Engine & Calculus I v3 (`/courses`):** Introduced the `course/3` guided mastery format featuring diagnostic placement, knowledge-graph skill dependencies, FIRe spaced-review credit propagation, worked-example fadeout, proof builders, symbolic math drills, interactive challenges, and mnemonic cards, launching with the rebuilt **Calculus I** v3 flagship while preserving full `course/2` compatibility.
+- **Reliability & Quality Harness:** Added custom oxlint plugin rules and ratchets, architecture-invariant guardrails, property-based tests (FSRS, calendar query, fractional indexing), dead-code auditing (`knip`), mutation testing, and automated ship/GC/post-release bug-duty workflows.
+
 ## 3.11.2
 
 - **Five New Applied STEM Flagship Courses (`/courses`):** Bundled **Convex Optimization**, **Discrete Mathematics & Proof**, **Thermal & Statistical Physics**, **Neuroscience**, and **Causal Inference** — adding 30 units, 90 lessons, 275 graded exercises, 20 lazy-loaded interactive laboratories, 10 playable mini-games, 20 HD Manim animations, 35 original covers and unit illustrations, and 30 unit spaced-repetition decks (480 flashcards), bringing Etude's built-in library to 18 full courses (116 quiz decks, 1,940 flashcards) ready for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).

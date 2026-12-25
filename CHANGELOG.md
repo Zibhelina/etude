@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.11.1
+
+- **Five New University CS & ML Flagship Courses (`/courses`):** Bundled **Operating Systems**, **Computer Networking**, **Distributed Systems & Data Architecture**, **Statistical Learning & Data Science**, and **Modern Cryptography & Security** — adding 30 units, 90 lessons, 275 graded exercises, 20 lazy-loaded interactive laboratories, 10 playable mini-games, 20 HD Manim animations, 35 original covers and unit illustrations, and 30 unit spaced-repetition decks (480 flashcards) for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).
+- **Course Player Inline Code, Plot Ticks & Mobile Polish:** Added inline `` `code` `` tokenization inside `<InlineMathText>` for widget captions and callout headings, upgraded axis tick formatting to preserve exact quarter increments (`0.25`, `0.75`), and modularized the bundled course catalog.
+- **Agents Cluster Graph Mobile & Touch Upgrades:** Enabled Cluster Graph (`/agents/graph`) on mobile over remote host CORS and SSE, and overhauled phone touch navigation with 1-finger momentum pan, 2-finger pinch-zoom, and phone-tuned Smart Fit.
+
 ## 3.11.0
 
 - **Seven Flagship STEM Courses (`/courses`):** Expanded **Calculus I** and **General & High School Chemistry** to full textbook-replacing depth (24 lessons each) and bundled five brand-new university courses — **Linear Algebra**, **Algorithms & Data Structures**, **Electricity & Magnetism**, **Probability & Stochastic Processes**, and **Deep Learning & Neural Networks** — spanning 50 units, 150 lessons, 457 graded exercises, 33 interactive laboratories, 14 playable mini-games, 32 HD Manim animations, 56 original illustrations, and 50 unit spaced-repetition decks (800 flashcards) ready for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).

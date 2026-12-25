@@ -3,6 +3,7 @@ export const routes = {
   start: "Save & study",
   "?library=1": "New deck",
   courses: "Structured courses, built for deep mastery",
+  games: "3D Living Worlds",
   archive: "Decks you archive appear here.",
   browse: "No cards yet",
   stats: "Your progress starts with one review.",

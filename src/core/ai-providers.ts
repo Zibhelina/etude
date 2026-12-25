@@ -139,7 +139,7 @@ export const DIRECT_PROVIDERS: readonly DirectProviderSpec[] = [
     apiKeyEnv: "TRUSTEDROUTER_API_KEY",
     defaultModel: "deepseek/deepseek-v4-flash",
     keyPlaceholder: "sk-tr-…",
-    docsUrl: "https://trustedrouter.com/console/api-keys",
+    docsUrl: "https://trustedrouter.com/console/api-keys?utm_source=etude",
     fallbackModels: [
       { id: "deepseek/deepseek-v4-flash", name: "DeepSeek V4 Flash", vision: false },
       { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", vision: true },

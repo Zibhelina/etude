@@ -30,6 +30,11 @@ import electromagnetismCover from "../../../examples/courses/electromagnetism/me
 import probabilityCover from "../../../examples/courses/probability/media/cover.webp";
 import deepLearningCover from "../../../examples/courses/deep-learning/media/cover.webp";
 import bcMortgageCover from "../../../examples/courses/bc-mortgage-services/media/cover.webp";
+import operatingSystemsCover from "../../../examples/courses/operating-systems/media/cover.webp";
+import computerNetworkingCover from "../../../examples/courses/computer-networking/media/cover.webp";
+import distributedSystemsCover from "../../../examples/courses/distributed-systems/media/cover.webp";
+import statisticalLearningCover from "../../../examples/courses/statistical-learning/media/cover.webp";
+import cryptographyCover from "../../../examples/courses/cryptography/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -40,6 +45,11 @@ export const BUNDLED_COVERS: Record<string, string> = {
   probability: probabilityCover,
   "deep-learning": deepLearningCover,
   "bc-mortgage-services-2026": bcMortgageCover,
+  "operating-systems": operatingSystemsCover,
+  "computer-networking": computerNetworkingCover,
+  "distributed-systems": distributedSystemsCover,
+  "statistical-learning": statisticalLearningCover,
+  cryptography: cryptographyCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

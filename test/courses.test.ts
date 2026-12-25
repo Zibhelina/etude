@@ -621,6 +621,11 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
         "probability",
         "deep-learning",
         "bc-mortgage-services-2026",
+        "operating-systems",
+        "computer-networking",
+        "distributed-systems",
+        "statistical-learning",
+        "cryptography",
       ]) {
         assert.ok(BUNDLED_COURSE_IDS.includes(expectedId), `missing bundled course ${expectedId}`);
       }
@@ -942,8 +947,8 @@ describe("courses v2: structured manifest, SQLite course_media + Range 206, bund
             totalCards += dr.totalCards;
           }
         }
-        assert.ok(totalDecks >= 56, `expected >=56 decks across 8 bundled courses, got ${totalDecks}`);
-        assert.ok(totalCards >= 980, `expected >=980 cards across 8 bundled courses, got ${totalCards}`);
+        assert.ok(totalDecks >= 86, `expected >=86 decks across 13 bundled courses, got ${totalDecks}`);
+        assert.ok(totalCards >= 1460, `expected >=1460 cards across 13 bundled courses, got ${totalCards}`);
       } finally {
         e.close();
       }

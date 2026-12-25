@@ -65,6 +65,9 @@ import numericalMethodsScientificComputingCover from "../../../examples/courses/
 import complexAnalysisConformalGeometryCover from "../../../examples/courses/complex-analysis-conformal-geometry/media/cover.webp";
 import inorganicCoordinationChemistryCover from "../../../examples/courses/inorganic-coordination-chemistry/media/cover.webp";
 import solidStatePhysicsSemiconductorsCover from "../../../examples/courses/solid-state-physics-semiconductors/media/cover.webp";
+import ecologyPopulationEcosystemDynamicsCover from "../../../examples/courses/ecology-population-ecosystem-dynamics/media/cover.webp";
+import numberTheoryModularArithmeticCover from "../../../examples/courses/number-theory-modular-arithmetic/media/cover.webp";
+import computerGraphicsRenderingGeometryCover from "../../../examples/courses/computer-graphics-rendering-geometry/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -110,6 +113,9 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "complex-analysis-conformal-geometry": complexAnalysisConformalGeometryCover,
   "inorganic-coordination-chemistry": inorganicCoordinationChemistryCover,
   "solid-state-physics-semiconductors": solidStatePhysicsSemiconductorsCover,
+  "ecology-population-ecosystem-dynamics": ecologyPopulationEcosystemDynamicsCover,
+  "number-theory-modular-arithmetic": numberTheoryModularArithmeticCover,
+  "computer-graphics-rendering-geometry": computerGraphicsRenderingGeometryCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

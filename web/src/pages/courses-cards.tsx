@@ -62,6 +62,9 @@ import specialGeneralRelativityCover from "../../../examples/courses/special-gen
 import fluidMechanicsAerodynamicsCover from "../../../examples/courses/fluid-mechanics-aerodynamics/media/cover.webp";
 import abstractAlgebraGaloisTheoryCover from "../../../examples/courses/abstract-algebra-galois-theory/media/cover.webp";
 import numericalMethodsScientificComputingCover from "../../../examples/courses/numerical-methods-scientific-computing/media/cover.webp";
+import complexAnalysisConformalGeometryCover from "../../../examples/courses/complex-analysis-conformal-geometry/media/cover.webp";
+import inorganicCoordinationChemistryCover from "../../../examples/courses/inorganic-coordination-chemistry/media/cover.webp";
+import solidStatePhysicsSemiconductorsCover from "../../../examples/courses/solid-state-physics-semiconductors/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -104,6 +107,9 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "fluid-mechanics-aerodynamics": fluidMechanicsAerodynamicsCover,
   "abstract-algebra-galois-theory": abstractAlgebraGaloisTheoryCover,
   "numerical-methods-scientific-computing": numericalMethodsScientificComputingCover,
+  "complex-analysis-conformal-geometry": complexAnalysisConformalGeometryCover,
+  "inorganic-coordination-chemistry": inorganicCoordinationChemistryCover,
+  "solid-state-physics-semiconductors": solidStatePhysicsSemiconductorsCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

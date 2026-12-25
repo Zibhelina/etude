@@ -158,6 +158,7 @@ export interface AgentHubBridgeOptions {
   appOptions?: AppOptions;
   token?: string;
   localOnly?: boolean;
+  isHostAllowed?: (host: string) => boolean;
 }
 
 const DEFAULT_HUB_URL = "http://127.0.0.1:8785";
@@ -350,40 +351,37 @@ export function validateAgentHubRequest(
   const allowProxied = env.ETUDE_ALLOW_PROXIED_AGENT_HUB === "1" || env.ETUDE_ALLOW_PROXIED_TERMINAL === "1";
   if (forwarded && !allowProxied) return { ok: false };
 
-  const site = header("sec-fetch-site");
-  if (site !== undefined && site !== "same-origin" && site !== "none") return { ok: false };
-
   const origin = header("origin")?.trim();
   if (origin?.toLowerCase() === "null") return { ok: false };
 
   const rawHost = (forwarded ? (header("x-forwarded-host") ?? header("host")) : header("host"))?.trim();
   const hasUiHeader = header("x-etude-cluster-ui") === "1";
   const hasValidBearer = Boolean(opts.token && header("authorization") === `Bearer ${opts.token}`);
+  const nativeMobileOrigin =
+    ((origin === "capacitor://localhost" || origin === "ionic://localhost") && (forwarded || hasValidBearer)) ||
+    (origin === "https://localhost" && hasValidBearer);
 
+  const site = header("sec-fetch-site");
+  if (site !== undefined && site !== "same-origin" && site !== "none" && !(nativeMobileOrigin && site === "cross-site")) {
+    return { ok: false };
+  }
   if (!isRead && !hasUiHeader && !hasValidBearer) return { ok: false };
 
-  if (!rawHost) {
-    // Allow headerless in-process calls (e.g. unit tests) when neither proxied nor carrying an Origin.
-    if (forwarded || origin !== undefined) return { ok: false };
-    return { ok: true };
-  }
-
+  if (!rawHost) return forwarded || origin !== undefined ? { ok: false } : { ok: true };
   if (!(forwarded ? AUTHORITY_RE : LOOPBACK_AUTHORITY_RE).test(rawHost)) return { ok: false };
 
   const safeBrowserRead = forwarded && isRead && origin === undefined && site === "same-origin";
   const proto = header("x-forwarded-proto");
-  const https = forwarded && (origin === `https://${rawHost}` || (safeBrowserRead && proto !== "http"));
+  if (forwarded && proto !== undefined && proto !== "https" && proto !== "http") return { ok: false };
+  const https = forwarded && (origin === `https://${rawHost}` || ((safeBrowserRead || nativeMobileOrigin) && proto !== "http"));
   const exactOriginMatch =
-    origin === `http://${rawHost}` ||
-    origin === `https://${rawHost}` ||
-    (Boolean(opts.token) && origin === DESKTOP_ORIGIN);
+    origin === `http://${rawHost}` || origin === `https://${rawHost}` ||
+    nativeMobileOrigin || (Boolean(opts.token) && origin === DESKTOP_ORIGIN);
 
   if (forwarded) {
-    if (safeBrowserRead) {
-      if (proto !== undefined && proto !== "https" && proto !== "http") return { ok: false };
-    } else {
+    if (!safeBrowserRead) {
       if (!exactOriginMatch) return { ok: false };
-      if (origin !== DESKTOP_ORIGIN && proto !== undefined && proto !== (https ? "https" : "http")) {
+      if (origin !== DESKTOP_ORIGIN && !nativeMobileOrigin && proto !== undefined && proto !== (https ? "https" : "http")) {
         return { ok: false };
       }
     }
@@ -403,19 +401,18 @@ export function validateAgentHubRequest(
 /** Installs strict same-origin / loopback / anti-CSRF middleware on `/api/agent/cluster-graph*` (idempotent per app). */
 export function agentHubGuard(
   app: Hono,
-  opts: Pick<AgentHubBridgeOptions, "appOptions" | "token" | "localOnly" | "env"> = {},
+  opts: Pick<AgentHubBridgeOptions, "appOptions" | "token" | "localOnly" | "env" | "isHostAllowed"> = {},
 ) {
   if (guardedApps.has(app)) return;
   guardedApps.add(app);
   const token = effectiveToken(opts);
   const guard = async (c: Context, next: () => Promise<void>) => {
-    const check = validateAgentHubRequest(
-      (name) => c.req.header(name),
-      c.req.method,
-      { token, env: opts.env },
-    );
+    const check = validateAgentHubRequest((name) => c.req.header(name), c.req.method, { token, env: opts.env });
     if (!check.ok) return c.json({ error: "Forbidden" }, 403, { "Cache-Control": "no-store" });
     if (check.host && check.host !== c.req.header("host")) {
+      if (!(token && effectiveLocalOnly(opts) === false) && opts.isHostAllowed && !opts.isHostAllowed(check.host)) {
+        return c.json({ error: `host "${check.host}" refused` }, 421, { "Cache-Control": "no-store" });
+      }
       c.req.raw.headers.set("host", check.host);
     }
     c.header("Cache-Control", "no-store");

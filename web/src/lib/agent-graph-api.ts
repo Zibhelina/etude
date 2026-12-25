@@ -1,8 +1,13 @@
 // Typed client and live SSE/polling stream for the Agent Cluster Graph (/api/agent/cluster-graph/*).
 // Aligns directly with `src/server/routes-agent-hub.ts`.
 import { jsonFetch, safeJsonParse } from "@/lib/http";
-import { withBase } from "@/lib/router";
-import { etudeFetch, withApiToken } from "@/lib/transport";
+import { etudeFetch } from "@/lib/transport";
+import {
+  createClusterGraphSubscription,
+  type ClusterGraphSubscriptionHandlers,
+} from "@/lib/agent-graph-stream";
+
+export type { ClusterGraphSubscriptionHandlers };
 
 export type ClusterNodeType = "coordinator" | "worker" | "subagent" | "session" | "room";
 
@@ -632,161 +637,13 @@ export async function fetchTaskLogs(taskId: string, tail = 120, signal?: AbortSi
   return { lines, text: rawText };
 }
 
-export interface ClusterGraphSubscriptionHandlers {
-  onSnapshot(snapshot: ClusterGraphSnapshot): void;
-  onStatus?(status: StreamStatus): void;
-  onError?(error: Error): void;
-}
-
 /**
  * Streams live ClusterGraphSnapshot updates over SSE (`/api/agent/cluster-graph/events`),
  * falling back cleanly to 4s visibility-aware polling if SSE disconnects or is unavailable.
  */
 export function subscribeClusterGraph(handlers: ClusterGraphSubscriptionHandlers): () => void {
-  let closed = false;
-  let es: EventSource | null = null;
-  let pollTimer: number | null = null;
-  let reconnectTimer: number | null = null;
-  let reconnectAttempt = 0;
-  let pollAbort: AbortController | null = null;
-
-  const stopPolling = () => {
-    if (pollTimer !== null) {
-      window.clearInterval(pollTimer);
-      pollTimer = null;
-    }
-    if (pollAbort) {
-      pollAbort.abort();
-      pollAbort = null;
-    }
-  };
-
-  const pollOnce = async () => {
-    if (closed || document.hidden) return;
-    pollAbort?.abort();
-    const ctl = new AbortController();
-    pollAbort = ctl;
-    try {
-      const snap = await fetchClusterGraph(ctl.signal);
-      if (!closed) {
-        handlers.onSnapshot(snap);
-        handlers.onStatus?.(snap.hubConnected ? "polling" : "offline");
-      }
-    } catch (err) {
-      if (!closed && !ctl.signal.aborted) {
-        handlers.onStatus?.("offline");
-        handlers.onError?.(err instanceof Error ? err : new Error(String(err)));
-      }
-    }
-  };
-
-  const startPolling = () => {
-    if (closed || document.hidden || pollTimer !== null) return;
-    handlers.onStatus?.("polling");
-    void pollOnce();
-    pollTimer = window.setInterval(() => {
-      if (document.hidden) return stopPolling();
-      void pollOnce();
-    }, 4000);
-  };
-
-  const closeSse = () => {
-    es?.close();
-    es = null;
-  };
-
-  const scheduleReconnect = () => {
-    if (closed || reconnectTimer !== null) return;
-    const delay = Math.min(20_000, 3_000 * Math.pow(1.6, reconnectAttempt));
-    reconnectAttempt += 1;
-    reconnectTimer = window.setTimeout(() => {
-      reconnectTimer = null;
-      if (!closed && !document.hidden) connectSse();
-    }, delay);
-  };
-
-  const handlePayload = (rawText: string) => {
-    const parsed = safeJsonParse<unknown>(rawText);
-    if (!parsed) return;
-    const payload =
-      parsed && typeof parsed === "object" && "snapshot" in parsed
-        ? (parsed as { snapshot: unknown }).snapshot
-        : parsed;
-    const snap = normalizeClusterGraphSnapshot(payload);
-    handlers.onSnapshot(snap);
-    handlers.onStatus?.(snap.hubConnected ? "live" : "offline");
-  };
-
-  const connectSse = () => {
-    if (closed || document.hidden) return;
-    if (typeof EventSource === "undefined") {
-      startPolling();
-      return;
-    }
-    closeSse();
-    handlers.onStatus?.("connecting");
-    try {
-      const source = new EventSource(withApiToken(withBase("/api/agent/cluster-graph/events")));
-      es = source;
-      const markLive = () => {
-        reconnectAttempt = 0;
-        stopPolling();
-      };
-      source.addEventListener("open", () => {
-        if (closed) return;
-        markLive();
-        handlers.onStatus?.("live");
-      });
-      source.addEventListener("graph", (ev) => {
-        if (closed) return;
-        markLive();
-        handlePayload((ev as MessageEvent<string>).data);
-      });
-      source.onmessage = (ev) => {
-        if (closed || !ev.data) return;
-        markLive();
-        handlePayload(String(ev.data));
-      };
-      source.onerror = () => {
-        if (closed) return;
-        closeSse();
-        startPolling();
-        scheduleReconnect();
-      };
-    } catch {
-      startPolling();
-    }
-  };
-
-  const clearReconnect = () => {
-    if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  };
-
-  const onVisibility = () => {
-    if (closed) return;
-    if (document.hidden) {
-      closeSse();
-      stopPolling();
-      clearReconnect();
-      return;
-    }
-    reconnectAttempt = 0;
-    void pollOnce();
-    if (!es && reconnectTimer === null) connectSse();
-  };
-
-  if (!document.hidden) {
-    void pollOnce();
-    connectSse();
-  }
-  document.addEventListener("visibilitychange", onVisibility);
-
-  return () => {
-    closed = true;
-    closeSse();
-    stopPolling();
-    clearReconnect();
-    document.removeEventListener("visibilitychange", onVisibility);
-  };
+  return createClusterGraphSubscription(handlers, {
+    fetchGraph: fetchClusterGraph,
+    normalizeSnapshot: normalizeClusterGraphSnapshot,
+  });
 }

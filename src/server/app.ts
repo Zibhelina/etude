@@ -187,7 +187,6 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   });
 
   terminalGuard(app, etude, opts);
-  agentHubGuard(app, { appOptions: opts });
 
   // DNS rebinding: a page on evil.example that re-resolves to 127.0.0.1 still sends Host: evil.example.
   // Only names that can't be rebound by a stranger are served without a token.
@@ -223,7 +222,7 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
         headers: {
           "Access-Control-Allow-Origin": origin,
           "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-          "Access-Control-Allow-Headers": "Authorization, Content-Type",
+          "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Etude-Cluster-UI",
           "Access-Control-Max-Age": "600",
           Vary: "Origin",
         },
@@ -247,6 +246,8 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
       }
     }
   });
+
+  agentHubGuard(app, { appOptions: opts, isHostAllowed: (host) => hostAllowed(host, allowHosts) });
 
   // Lightweight async gzip compression on Node for compressible responses >= 4 KiB.
   // Runs outside telemetry (so telemetry still reads plain JSON) and skips SSE, ranges, media, and browser worker builds.

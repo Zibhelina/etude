@@ -510,12 +510,31 @@ export function useAgentGraphNav(opts: UseAgentGraphNavOptions) {
 
   const handleCanvasPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     const ps = panStateRef.current;
+    if (!ps.pointers.delete(e.pointerId)) return;
     const wasTap = ps.active && !ps.moved;
-    ps.pointers.delete(e.pointerId);
-    if (ps.pointers.size === 0) {
+    if (ps.pointers.size === 2) {
+      const [p1, p2] = [...ps.pointers.values()];
+      ps.moved = true;
+      ps.pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      ps.pinchScale = cameraRef.current.scale;
+      ps.pinchMid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      ps.camX = cameraRef.current.x;
+      ps.camY = cameraRef.current.y;
+    } else if (ps.pointers.size === 1) {
+      const [remaining] = ps.pointers.values();
+      ps.active = true;
+      ps.moved = true;
+      ps.pinchDist = null;
+      ps.pinchMid = null;
+      ps.startX = remaining.x;
+      ps.startY = remaining.y;
+      ps.camX = cameraRef.current.x;
+      ps.camY = cameraRef.current.y;
+    } else if (ps.pointers.size === 0) {
       ps.active = false;
       ps.moved = false;
       ps.pinchDist = null;
+      ps.pinchMid = null;
       setIsPanning(false);
       if (wasTap) {
         setPinnedEdgeId(null);

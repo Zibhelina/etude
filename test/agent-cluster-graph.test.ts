@@ -1284,3 +1284,225 @@ test("rich messaged edge metadata flows cleanly through /api/agent/cluster-graph
   assert.equal(memberEdge.lastMessagePreview, undefined);
   assert.equal(memberEdge.bidirectional, undefined);
 });
+
+test("native Capacitor mobile origins can read, stream, and steer cluster-graph through proxied server while keeping strict guards", async (t) => {
+  const hub = await startMockHub(t, (req, _rawReq, res) => {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    if (req.url === "/v1/graph") {
+      res.end(
+        JSON.stringify({
+          clusters: [{ cluster_id: "c-mob", label: "Mobile Watch" }],
+          rooms: [{ slug: "mob-room", title: "Mob Room", visibility: "private", status: "active" }],
+          nodes: [
+            {
+              id: "coord-1",
+              node_type: "coordinator",
+              display_name: "Coordinator",
+              role: "coordinator",
+              run_state: "running",
+              cluster_id: "c-mob",
+              rooms: ["mob-room"],
+              capabilities: ["*"],
+            },
+          ],
+          edges: [],
+        }),
+      );
+      return;
+    }
+    res.end(JSON.stringify({ ok: true }));
+  });
+
+  const home = mkdtempSync(join(tmpdir(), "etude-cluster-mobile-"));
+  const etude = await Etude.open(join(home, "etude.db"), { home });
+  const prevUrl = process.env.ETUDE_AGENT_HUB_URL;
+  const prevToken = process.env.ETUDE_AGENT_HUB_TOKEN;
+  const prevProxied = process.env.ETUDE_ALLOW_PROXIED_AGENT_HUB;
+  process.env.ETUDE_AGENT_HUB_URL = hub.url;
+  process.env.ETUDE_AGENT_HUB_TOKEN = "hub-mobile-token";
+  process.env.ETUDE_ALLOW_PROXIED_AGENT_HUB = "1";
+
+  t.after(() => {
+    if (prevUrl === undefined) delete process.env.ETUDE_AGENT_HUB_URL;
+    else process.env.ETUDE_AGENT_HUB_URL = prevUrl;
+    if (prevToken === undefined) delete process.env.ETUDE_AGENT_HUB_TOKEN;
+    else process.env.ETUDE_AGENT_HUB_TOKEN = prevToken;
+    if (prevProxied === undefined) delete process.env.ETUDE_ALLOW_PROXIED_AGENT_HUB;
+    else process.env.ETUDE_ALLOW_PROXIED_AGENT_HUB = prevProxied;
+    etude.close();
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  const app = createApp(etude, { localOnly: true });
+  const proxyHost = "my-host.tailnet.ts.net:10006";
+
+  // 1. CORS OPTIONS preflight passes with X-Etude-Cluster-UI allowed for all Capacitor origins.
+  for (const origin of ["capacitor://localhost", "ionic://localhost", "https://localhost"]) {
+    const pre = await app.request("/api/agent/cluster-graph/rooms/mob-room/steer", {
+      method: "OPTIONS",
+      headers: {
+        Host: "127.0.0.1:4610",
+        "X-Forwarded-Host": proxyHost,
+        "X-Forwarded-Proto": "https",
+        "X-Forwarded-For": "203.0.113.10",
+        Origin: origin,
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": "content-type, x-etude-cluster-ui",
+      },
+    });
+    assert.equal(pre.status, 204, origin);
+    assert.equal(pre.headers.get("access-control-allow-origin"), origin);
+    assert.match(pre.headers.get("access-control-allow-headers") ?? "", /\bX-Etude-Cluster-UI\b/);
+  }
+
+  // 2. Proxied GET /api/agent/cluster-graph and SSE /events succeed with CORS headers for iOS shells;
+  // Android's https://localhost requires a valid Bearer token even when proxied.
+  for (const origin of ["capacitor://localhost", "ionic://localhost"]) {
+    const res = await app.request("/api/agent/cluster-graph", {
+      headers: {
+        Host: "127.0.0.1:4610",
+        "X-Forwarded-Host": proxyHost,
+        "X-Forwarded-Proto": "https",
+        "X-Forwarded-For": "203.0.113.10",
+        Origin: origin,
+        "Sec-Fetch-Site": "cross-site",
+      },
+    });
+    assert.equal(res.status, 200, origin);
+    assert.equal(res.headers.get("access-control-allow-origin"), origin);
+    const snap = (await res.json()) as ClusterGraphSnapshot;
+    assert.equal(snap.hubConnected, true);
+    assert.equal(snap.nodes.length, 1);
+  }
+
+  const proxiedAndroidNoToken = await app.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "https://localhost",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(proxiedAndroidNoToken.status, 403);
+
+  const tokenApp = createApp(etude, { localOnly: true, token: "mobile-srv-tok" });
+  const proxiedAndroidWithToken = await tokenApp.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "https://localhost",
+      "Sec-Fetch-Site": "cross-site",
+      Authorization: "Bearer mobile-srv-tok",
+    },
+  });
+  assert.equal(proxiedAndroidWithToken.status, 200);
+  assert.equal(proxiedAndroidWithToken.headers.get("access-control-allow-origin"), "https://localhost");
+
+  const sseRes = await app.request("/api/agent/cluster-graph/events", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "capacitor://localhost",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(sseRes.status, 200);
+  assert.equal(sseRes.headers.get("access-control-allow-origin"), "capacitor://localhost");
+  assert.match(sseRes.headers.get("content-type") ?? "", /text\/event-stream/);
+  await sseRes.body?.cancel();
+
+  // 3. Proxied POST steer succeeds with X-Etude-Cluster-UI: 1 and fails without it.
+  const steerOk = await app.request("/api/agent/cluster-graph/rooms/mob-room/steer", {
+    method: "POST",
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "capacitor://localhost",
+      "Sec-Fetch-Site": "cross-site",
+      "Content-Type": "application/json",
+      "X-Etude-Cluster-UI": "1",
+    },
+    body: JSON.stringify({ body: "steer from phone" }),
+  });
+  assert.equal(steerOk.status, 200);
+  assert.equal(steerOk.headers.get("access-control-allow-origin"), "capacitor://localhost");
+
+  const steerNoUi = await app.request("/api/agent/cluster-graph/rooms/mob-room/steer", {
+    method: "POST",
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "capacitor://localhost",
+      "Sec-Fetch-Site": "cross-site",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ body: "missing ui header" }),
+  });
+  assert.equal(steerNoUi.status, 403);
+
+  // 4. Security guards still block unproxied native origins without token, foreign X-Forwarded-Host (421),
+  // malformed X-Forwarded-Proto, and arbitrary cross-site origins.
+  const localCapNoToken = await app.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      Origin: "capacitor://localhost",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(localCapNoToken.status, 403);
+
+  const localHttpsNoToken = await app.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      Origin: "https://localhost",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(localHttpsNoToken.status, 403);
+
+  const foreignForwardedHost = await app.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": "evil.example",
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "capacitor://localhost",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(foreignForwardedHost.status, 421);
+
+  const badProto = await app.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "ftp",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "capacitor://localhost",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(badProto.status, 403);
+
+  const evilProxied = await app.request("/api/agent/cluster-graph", {
+    headers: {
+      Host: "127.0.0.1:4610",
+      "X-Forwarded-Host": proxyHost,
+      "X-Forwarded-Proto": "https",
+      "X-Forwarded-For": "203.0.113.10",
+      Origin: "https://evil.example",
+      "Sec-Fetch-Site": "cross-site",
+    },
+  });
+  assert.equal(evilProxied.status, 403);
+});

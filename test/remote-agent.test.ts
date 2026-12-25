@@ -115,7 +115,7 @@ test("server CORS: preflight, GET, POST, SSE, and errors carry CORS for native o
     assert.equal(pre.status, 204, origin);
     assert.equal(pre.headers.get("access-control-allow-origin"), origin);
     assert.equal(pre.headers.get("access-control-allow-methods"), "GET, POST, PUT, PATCH, DELETE, OPTIONS");
-    assert.equal(pre.headers.get("access-control-allow-headers"), "Authorization, Content-Type");
+    assert.equal(pre.headers.get("access-control-allow-headers"), "Authorization, Content-Type, X-Etude-Cluster-UI");
     assert.equal(pre.headers.get("access-control-max-age"), "600");
     assert.match(pre.headers.get("vary") ?? "", /\bOrigin\b/i);
   }
@@ -482,5 +482,82 @@ test(
     assert.equal("body" in (capturedInit ?? {}), false);
     assert.equal("headers" in (capturedInit ?? {}), false);
     assert.equal("keepalive" in (capturedInit ?? {}), false);
+  }),
+);
+
+test(
+  "cluster-graph reads, SSE events, and X-Etude-Cluster-UI mutations route to remote host via etudeFetch",
+  withFakeBrowserEnv(async () => {
+    const g = globalThis as Record<string, unknown>;
+    g.__etudeTransport = async () =>
+      new Response(JSON.stringify({ hubConnected: false, nodes: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+
+    saveRemoteAgent("https://my-host.tailnet.ts.net:10006", "secret-tok", { connected: true });
+
+    const seen: { url: string; method: string; auth: string | null; ui: string | null }[] = [];
+    g.fetch = async (url: string, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      seen.push({
+        url,
+        method: init?.method ?? "GET",
+        auth: headers.get("Authorization"),
+        ui: headers.get("X-Etude-Cluster-UI"),
+      });
+      if (url.endsWith("/events")) {
+        const enc = new TextEncoder();
+        const stream = new ReadableStream<Uint8Array>({
+          start(ctl) {
+            ctl.enqueue(enc.encode('event: graph\ndata: {"hubConnected":true,"nodes":[]}\n\n'));
+            ctl.close();
+          },
+        });
+        return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+      }
+      return new Response(JSON.stringify({ hubConnected: true, nodes: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const gRes = await etudeFetch("/api/agent/cluster-graph");
+    assert.equal((await gRes.json()).hubConnected, true);
+
+    const sseRes = await etudeFetch("/api/agent/cluster-graph/events", {
+      method: "GET",
+      headers: { Accept: "text/event-stream" },
+    });
+    assert.match(sseRes.headers.get("content-type") ?? "", /text\/event-stream/);
+    assert.match(await sseRes.text(), /"hubConnected":true/);
+
+    const steerRes = await etudeFetch("/api/agent/cluster-graph/rooms/demo/steer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Etude-Cluster-UI": "1" },
+      body: JSON.stringify({ body: "hello" }),
+    });
+    assert.equal(steerRes.status, 200);
+
+    assert.deepEqual(seen, [
+      {
+        url: "https://my-host.tailnet.ts.net:10006/api/agent/cluster-graph",
+        method: "GET",
+        auth: "Bearer secret-tok",
+        ui: null,
+      },
+      {
+        url: "https://my-host.tailnet.ts.net:10006/api/agent/cluster-graph/events",
+        method: "GET",
+        auth: "Bearer secret-tok",
+        ui: null,
+      },
+      {
+        url: "https://my-host.tailnet.ts.net:10006/api/agent/cluster-graph/rooms/demo/steer",
+        method: "POST",
+        auth: "Bearer secret-tok",
+        ui: "1",
+      },
+    ]);
   }),
 );

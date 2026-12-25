@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.12.1
+
+- **Thirteen New University Flagship Courses (`/courses`):** Bundled **Astrophysics & Cosmology**, **Analytical Mechanics**, **Compilers & Interpreters**, **Computer Architecture**, **Differential Equations & Dynamical Systems**, **Financial Markets, Asset Pricing & Corporate Valuation**, **Information Theory, Compression & Channel Capacity**, **Macroeconomics, Money & Central Banking**, **Microeconomics & Game Theory**, **Molecular & Cell Biology**, **Music Theory, Acoustics & Functional Harmony**, **Organic Chemistry**, and **Quantum Mechanics** — adding 78 units, 234 lessons, 984 graded exercises, 306 interactive widgets, 39 HD Manim animations, 222 original covers and illustrations, and 78 unit spaced-repetition decks (950 flashcards), bringing Etude's built-in library to 31 full courses (194 quiz decks, 2,906 flashcards) ready for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).
+
 ## 3.12.0
 
 - **3D Living Worlds (`/games`):** Added three real-time Three.js + custom GLSL 3D interactive worlds — **Lumina Grove** (optics and beam geometry in a bioluminescent sanctuary), **Aether Drift** (aerodynamics, thermals, and vortex flight across sky archipelagos), and **Sonora** (underwater acoustics, harmonic intervals, and resonance chambers) — lazy-loaded to keep initial boot lean and localized across all 18 languages.

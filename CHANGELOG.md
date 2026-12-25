@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.11.2
+
+- **Five New Applied STEM Flagship Courses (`/courses`):** Bundled **Convex Optimization**, **Discrete Mathematics & Proof**, **Thermal & Statistical Physics**, **Neuroscience**, and **Causal Inference** — adding 30 units, 90 lessons, 275 graded exercises, 20 lazy-loaded interactive laboratories, 10 playable mini-games, 20 HD Manim animations, 35 original covers and unit illustrations, and 30 unit spaced-repetition decks (480 flashcards), bringing Etude's built-in library to 18 full courses (116 quiz decks, 1,940 flashcards) ready for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).
+
 ## 3.11.1
 
 - **Five New University CS & ML Flagship Courses (`/courses`):** Bundled **Operating Systems**, **Computer Networking**, **Distributed Systems & Data Architecture**, **Statistical Learning & Data Science**, and **Modern Cryptography & Security** — adding 30 units, 90 lessons, 275 graded exercises, 20 lazy-loaded interactive laboratories, 10 playable mini-games, 20 HD Manim animations, 35 original covers and unit illustrations, and 30 unit spaced-repetition decks (480 flashcards) for 1-click install on Desktop, iPad, iPhone, and Serverless Web Edition (`etude.study/app/`).

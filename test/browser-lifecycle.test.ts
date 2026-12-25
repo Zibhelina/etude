@@ -390,7 +390,7 @@ async function editorModule<T>(file: string | string[], stubs: Record<string, un
       resolveId(id) {
         if (id === "test-entry") return "\0test-entry";
         if (id.endsWith(".css")) return "\0test-style";
-        if (id.endsWith("?url")) return "\0test-url";
+        if (id.endsWith("?url") || /\.(?:webp|png|jpe?g|gif|svg|woff2?)$/i.test(id)) return "\0test-url";
       },
       load(id) {
         if (id === "\0test-style") return "";

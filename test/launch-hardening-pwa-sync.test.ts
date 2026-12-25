@@ -686,6 +686,7 @@ describe("launch hardening: PWA, offline SW, OPFS, backup restore, sync & perf",
     const liveReload = readFileSync(new URL("../web/src/lib/live-reload.ts", import.meta.url), "utf8");
     const syncCoord = readFileSync(new URL("../web/src/components/sync-coordinator.tsx", import.meta.url), "utf8");
     const agentGraphApi = readFileSync(new URL("../web/src/lib/agent-graph-api.ts", import.meta.url), "utf8");
+    const agentGraphStream = readFileSync(new URL("../web/src/lib/agent-graph-stream.ts", import.meta.url), "utf8");
 
     assert.doesNotMatch(desktopNotes, /from ["']\.\/note-start["']|from ["']@\/pages\/notes\/helpers["']/);
     assert.match(desktopNotes, /from ["']@\/components\/note-preview-utils["']/);
@@ -698,7 +699,8 @@ describe("launch hardening: PWA, offline SW, OPFS, backup restore, sync & perf",
     assert.match(lazyPages, /3_000/);
     assert.match(liveReload, /document\.hidden/);
     assert.match(syncCoord, /document\.hidden/);
-    assert.match(agentGraphApi, /if\s*\(document\.hidden\)/);
+    assert.match(agentGraphApi, /from\s+["']@\/lib\/agent-graph-stream["']/);
+    assert.match(agentGraphStream, /if\s*\(document\.hidden\)/);
   });
 
   it("P2: storageProblem handles NotAllowedError & QuotaExceededError, and client.ts broadcasts handoff-blocked to waiting tab cover", async (t) => {

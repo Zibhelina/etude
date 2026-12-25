@@ -56,6 +56,9 @@ import informationTheoryCover from "../../../examples/courses/information-theory
 import controlTheoryRoboticsCover from "../../../examples/courses/control-theory-robotics/media/cover.webp";
 import signalProcessingFourierCover from "../../../examples/courses/signal-processing-fourier/media/cover.webp";
 import biochemistryMetabolismCover from "../../../examples/courses/biochemistry-metabolism/media/cover.webp";
+import geneticsEvolutionaryBiologyCover from "../../../examples/courses/genetics-evolutionary-biology/media/cover.webp";
+import realAnalysisTopologyCover from "../../../examples/courses/real-analysis-topology/media/cover.webp";
+import specialGeneralRelativityCover from "../../../examples/courses/special-general-relativity/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -92,6 +95,9 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "control-theory-robotics": controlTheoryRoboticsCover,
   "signal-processing-fourier": signalProcessingFourierCover,
   "biochemistry-metabolism": biochemistryMetabolismCover,
+  "genetics-evolutionary-biology": geneticsEvolutionaryBiologyCover,
+  "real-analysis-topology": realAnalysisTopologyCover,
+  "special-general-relativity": specialGeneralRelativityCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

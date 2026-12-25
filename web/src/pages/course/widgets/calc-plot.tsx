@@ -61,7 +61,8 @@ export function fmtTick(v: number): string {
   if (Math.abs(c - Math.PI / 2) < 0.02) return "π/2";
   if (Math.abs(c + Math.PI / 2) < 0.02) return "−π/2";
   if (Math.abs(c - Math.round(c)) < 1e-6) return String(Math.round(c));
-  return c.toFixed(1);
+  if (Math.abs(c * 10 - Math.round(c * 10)) < 1e-5) return c.toFixed(1);
+  return c.toFixed(2);
 }
 
 export function samplePath(

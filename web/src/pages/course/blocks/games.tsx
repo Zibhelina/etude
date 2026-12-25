@@ -115,6 +115,56 @@ export const COURSE_GAME_REGISTRY: Readonly<Record<string, CourseGameRegistryEnt
     defaultTitle: "Training Diagnostics Lab",
     Component: lazyGame(() => import("./game-dl-hyperparam-tuner"), "DlHyperparamTunerGame"),
   },
+
+  // Operating Systems
+  "os-page-fault-defender": {
+    defaultTitle: "Page Fault Defender",
+    Component: lazyGame(() => import("./game-os-page-fault-defender"), "OsPageFaultDefenderGame"),
+  },
+  "os-deadlock-breaker": {
+    defaultTitle: "Deadlock Breaker",
+    Component: lazyGame(() => import("./game-os-deadlock-breaker"), "OsDeadlockBreakerGame"),
+  },
+
+  // Computer Networking
+  "net-packet-commander": {
+    defaultTitle: "Transport Packet Commander",
+    Component: lazyGame(() => import("./game-net-packet-commander"), "NetPacketCommanderGame"),
+  },
+  "net-bgp-router-sim": {
+    defaultTitle: "BGP Policy & LPM Router",
+    Component: lazyGame(() => import("./game-net-bgp-router-sim"), "NetBgpRouterSimGame"),
+  },
+
+  // Distributed Systems & Data Architecture
+  "dist-quorum-architect": {
+    defaultTitle: "Quorum & Isolation Architect",
+    Component: lazyGame(() => import("./game-dist-quorum-architect"), "DistQuorumArchitectGame"),
+  },
+  "dist-outage-commander": {
+    defaultTitle: "Production Outage Commander",
+    Component: lazyGame(() => import("./game-dist-outage-commander"), "DistOutageCommanderGame"),
+  },
+
+  // Statistical Learning & Data Science
+  "sl-overfit-surgeon": {
+    defaultTitle: "Overfitting & Leakage Surgeon",
+    Component: lazyGame(() => import("./game-sl-overfit-surgeon"), "SlOverfitSurgeonGame"),
+  },
+  "sl-model-matchmaker": {
+    defaultTitle: "Statistical Pipeline Matchmaker",
+    Component: lazyGame(() => import("./game-sl-model-matchmaker"), "SlModelMatchmakerGame"),
+  },
+
+  // Modern Cryptography & Security
+  "cry-protocol-auditor": {
+    defaultTitle: "Cryptographic Protocol Auditor",
+    Component: lazyGame(() => import("./game-cry-protocol-auditor"), "CryProtocolAuditorGame"),
+  },
+  "cry-attack-lab": {
+    defaultTitle: "Cryptanalysis Attack Lab",
+    Component: lazyGame(() => import("./game-cry-attack-lab"), "CryAttackLabGame"),
+  },
 };
 
 export function isRegisteredCourseGame(gameType: string): boolean {

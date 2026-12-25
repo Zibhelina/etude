@@ -65,6 +65,11 @@ const loadAlgoWidgets = () => import("./algo-widgets");
 const loadEmWidgets = () => import("./em-widgets");
 const loadProbWidgets = () => import("./prob-widgets");
 const loadDlWidgets = () => import("./dl-widgets");
+const loadOsWidgets = () => import("./os-widgets");
+const loadNetWidgets = () => import("./net-widgets");
+const loadDistWidgets = () => import("./dist-widgets");
+const loadSlWidgets = () => import("./sl-widgets");
+const loadCryWidgets = () => import("./cry-widgets");
 
 // Lazy widget components (also exported for direct JSX reuse without eager bundling).
 export const EtudimWidget = lazyWidget(loadEtudimWidget, "EtudimWidget");
@@ -100,6 +105,26 @@ export const DlReluPiecewiseWidget = lazyWidget(loadDlWidgets, "DlReluPiecewiseW
 export const DlGradientOptimizerWidget = lazyWidget(loadDlWidgets, "DlGradientOptimizerWidget");
 export const DlAttentionMatrixWidget = lazyWidget(loadDlWidgets, "DlAttentionMatrixWidget");
 export const DlConvKernelWidget = lazyWidget(loadDlWidgets, "DlConvKernelWidget");
+export const OsSchedulerLabWidget = lazyWidget(loadOsWidgets, "OsSchedulerLabWidget");
+export const OsPagingTlbLabWidget = lazyWidget(loadOsWidgets, "OsPagingTlbLabWidget");
+export const OsConcurrencyLabWidget = lazyWidget(loadOsWidgets, "OsConcurrencyLabWidget");
+export const OsFsJournalLabWidget = lazyWidget(loadOsWidgets, "OsFsJournalLabWidget");
+export const NetTcpCwndLabWidget = lazyWidget(loadNetWidgets, "NetTcpCwndLabWidget");
+export const NetCidrRoutingLabWidget = lazyWidget(loadNetWidgets, "NetCidrRoutingLabWidget");
+export const NetPacketJourneyLabWidget = lazyWidget(loadNetWidgets, "NetPacketJourneyLabWidget");
+export const NetTlsHandshakeLabWidget = lazyWidget(loadNetWidgets, "NetTlsHandshakeLabWidget");
+export const DistClocksLabWidget = lazyWidget(loadDistWidgets, "DistClocksLabWidget");
+export const DistRaftLabWidget = lazyWidget(loadDistWidgets, "DistRaftLabWidget");
+export const DistConsistentHashLabWidget = lazyWidget(loadDistWidgets, "DistConsistentHashLabWidget");
+export const DistResilienceLabWidget = lazyWidget(loadDistWidgets, "DistResilienceLabWidget");
+export const SlRocThresholdLabWidget = lazyWidget(loadSlWidgets, "SlRocThresholdLabWidget");
+export const SlRidgeLassoLabWidget = lazyWidget(loadSlWidgets, "SlRidgeLassoLabWidget");
+export const SlTreeEnsembleLabWidget = lazyWidget(loadSlWidgets, "SlTreeEnsembleLabWidget");
+export const SlSvmMarginLabWidget = lazyWidget(loadSlWidgets, "SlSvmMarginLabWidget");
+export const CryCipherModeLabWidget = lazyWidget(loadCryWidgets, "CryCipherModeLabWidget");
+export const CryDhEccLabWidget = lazyWidget(loadCryWidgets, "CryDhEccLabWidget");
+export const CryRatchetLabWidget = lazyWidget(loadCryWidgets, "CryRatchetLabWidget");
+export const CryZkpLabWidget = lazyWidget(loadCryWidgets, "CryZkpLabWidget");
 
 /**
  * Central Course v2 Widget Registry.
@@ -156,6 +181,36 @@ export const COURSE_WIDGET_REGISTRY: Readonly<Record<string, LazyCourseWidget>> 
   "dl-gradient-optimizer-lab": DlGradientOptimizerWidget,
   "dl-attention-matrix-lab": DlAttentionMatrixWidget,
   "dl-conv-kernel-lab": DlConvKernelWidget,
+
+  // Operating Systems
+  "os-scheduler-lab": OsSchedulerLabWidget,
+  "os-paging-tlb-lab": OsPagingTlbLabWidget,
+  "os-concurrency-lab": OsConcurrencyLabWidget,
+  "os-fs-journal-lab": OsFsJournalLabWidget,
+
+  // Computer Networking
+  "net-tcp-cwnd-lab": NetTcpCwndLabWidget,
+  "net-cidr-routing-lab": NetCidrRoutingLabWidget,
+  "net-packet-journey-lab": NetPacketJourneyLabWidget,
+  "net-tls-handshake-lab": NetTlsHandshakeLabWidget,
+
+  // Distributed Systems & Data Architecture
+  "dist-clocks-lab": DistClocksLabWidget,
+  "dist-raft-lab": DistRaftLabWidget,
+  "dist-consistent-hash-lab": DistConsistentHashLabWidget,
+  "dist-resilience-lab": DistResilienceLabWidget,
+
+  // Statistical Learning & Data Science
+  "sl-roc-threshold-lab": SlRocThresholdLabWidget,
+  "sl-ridge-lasso-lab": SlRidgeLassoLabWidget,
+  "sl-tree-ensemble-lab": SlTreeEnsembleLabWidget,
+  "sl-svm-margin-lab": SlSvmMarginLabWidget,
+
+  // Modern Cryptography & Security
+  "cry-cipher-mode-lab": CryCipherModeLabWidget,
+  "cry-dh-ecc-lab": CryDhEccLabWidget,
+  "cry-ratchet-lab": CryRatchetLabWidget,
+  "cry-zkp-lab": CryZkpLabWidget,
 };
 
 export function isRegisteredCourseWidget(kind: string): boolean {

@@ -76,6 +76,15 @@ html.dark .cw-root,
   line-height: 1.45;
 }
 
+.cw-inline-code {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.88em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+}
+
 /* Body container */
 .cw-body {
   padding: 14px 20px 18px;
@@ -741,6 +750,7 @@ svg.cw-svg,
   overscroll-behavior-x: contain;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  gap: 4px 12px;
   min-width: 0;
   max-width: 100%;
 }
@@ -766,6 +776,7 @@ svg.cw-svg,
     overscroll-behavior-x: contain;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+    gap: 4px 12px;
     min-width: 0;
     max-width: 100%;
   }

@@ -767,7 +767,7 @@ function renderDocHtml(
 
   const footerRewritten = footerHtml
     .replace(/\b(href|src)="\.\/(#[^"]*)?"/g, (_, attrName, hash) => `${attrName}="${siteRoot}${hash ?? ""}"`)
-    .replace(/\b(href|src)="(favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|download\.html|sync|support|tutorials|gallery|compare|for|vs\/[a-z0-9-]+|terms|privacy|refunds|creators|llms\.txt|llms-full\.txt|screenshots\.json|docs\/[^"]*)"/g, `$1="${siteRoot}$2"`);
+    .replace(/\b(href|src)="(favicon\.svg|favicon\.ico|favicon-48x48\.png|favicon-192x192\.png|apple-touch-icon\.png|icon-512\.png|app\/|download\.html|sync|support|tutorials|explain|gallery|compare|for|vs\/[a-z0-9-]+|terms|privacy|refunds|creators|llms\.txt|llms-full\.txt|screenshots\.json|docs\/[^"]*)"/g, `$1="${siteRoot}$2"`);
 
   const titleTag = p.slug === "index" ? "Etude Documentation — Guides, Card Types, CLI & MCP" : `${p.title} · Etude Docs`;
 

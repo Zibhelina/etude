@@ -17,6 +17,7 @@ import { JSDOM } from "jsdom";
 import { COMMANDS } from "../src/cli/registry.ts";
 import { head, modified, origin, writeSitemap } from "./seo.ts";
 import { tutorials } from "./tutorials.ts";
+import { explainPage } from "./explain.ts";
 import { FEATURED_SCREENSHOTS, galleryPage, screenshotsManifest } from "./gallery.ts";
 import { checkPublicContent } from "./public-content.ts";
 import { buildDocsSite, type BuiltDocsResult } from "./docs-build.ts";
@@ -80,6 +81,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       .replaceAll("{{SLUG}}", slug.replace(/[^a-z0-9-]/g, "-"))
       .replace("{{NAV_SYNC}}", slug === "sync" ? ' aria-current="page"' : "")
       .replace("{{NAV_SUPPORT}}", slug === "support" ? ' aria-current="page"' : "")
+      .replace("{{NAV_EXPLAIN}}", slug === "explain" ? ' aria-current="page"' : "")
       .replace("{{BODY}}", body.trim())
       .replace("{{FOOTER}}", footer);
   const frontMatter = (src: string) => {
@@ -227,7 +229,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     </div>
     <div><h4 aria-level="2">${attr(f.product)}</h4><ul><li><a href="./#practice">${attr(l.examples)}</a></li><li><a href="./#memory">${attr(l.memory ?? "Memória")}</a></li><li><a href="./#agents">${attr(l.agents)}</a></li><li><a href="./#market">${attr(l.market)}</a></li><li><a href="gallery">${attr(l.gallery ?? "Capturas de tela")}</a></li><li><a href="./#plans">${attr(l.plans)}</a></li><li><a href="sync">${attr(l.sync)}</a></li><li><a href="download.html">${attr(l.download)}</a></li><li><a href="app/">${attr(l.webApp)}</a></li></ul></div>
     <div class="footer-compare"><h4 aria-level="2">${attr(f.compare ?? "Comparar")}</h4><ul><li><a href="compare">${attr(l.compareAll ?? "Ver comparativo")}</a></li><li><a href="for">${attr(l.studyGuides ?? "Guias de estudo")}</a></li><li><a href="vs/anki">${attr(l.vsAnki ?? "Etude vs Anki")}</a></li><li><a href="vs/remnote">${attr(l.vsRemnote ?? "Etude vs RemNote")}</a></li><li><a href="vs/quizlet">${attr(l.vsQuizlet ?? "Etude vs Quizlet")}</a></li><li><a href="vs/notion">${attr(l.vsNotion ?? "Etude vs Notion")}</a></li><li><a href="vs/obsidian">${attr(l.vsObsidian ?? "Etude vs Obsidian")}</a></li></ul></div>
-    <div><h4 aria-level="2">${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="tutorials">Tutoriais</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
+    <div><h4 aria-level="2">${attr(f.docs)}</h4><ul><li><a href="docs/">${attr(l.docsHome ?? "Documentação (EN)")}</a></li><li><a href="explain">Explain</a></li><li><a href="tutorials">Tutoriais</a></li><li><a href="docs/quickstart">${attr(l.quickstart ?? "Início rápido")}</a></li><li><a href="docs/card-types">${attr(l.cardTypes)}</a></li><li><a href="docs/packs">${attr(l.packs)}</a></li><li><a href="docs/cli">${attr(l.cliRef)}</a></li><li><a href="docs/mcp">${attr(l.mcp ?? "Servidor MCP")}</a></li><li><a href="llms.txt">llms.txt</a></li><li><a href="llms-full.txt">llms-full.txt</a></li></ul></div>
     <div><h4 aria-level="2">${attr(f.project)}</h4><ul><li><a href="https://github.com/Zibhelina/etude">${attr(l.github)}</a></li><li><a href="https://discord.gg/zJzT8MQVc">Discord</a></li><li><a href="https://www.youtube.com/@etudeapp">${attr(l.youtube)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/CHANGELOG.md">${attr(l.changelog)}</a></li><li><a href="https://github.com/Zibhelina/etude/blob/main/SECURITY.md">${attr(l.security)}</a></li><li><a href="https://github.com/Zibhelina/etude/issues">${attr(l.issues)}</a></li><li><a href="https://ko-fi.com/jhca">${attr(l.kofi)}</a></li></ul></div>
     <div><h4 aria-level="2">${attr(f.helpLegal)}</h4><ul><li><a href="support">${attr(l.support)}</a></li><li><a href="mailto:hello@etude.study">hello@etude.study</a></li><li><a href="terms">${attr(l.terms)}</a></li><li><a href="privacy">${attr(l.privacy)}</a></li><li><a href="refunds">${attr(l.refunds)}</a></li><li><a href="creators">${attr(l.creators)}</a></li></ul></div>
     <div class="fine"><span>AGPL-3.0 · © 2026 João Henrique Costa Araujo</span><span>${f.madeWith}</span></div>
@@ -246,6 +248,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       .replace('<a href="./#market">Market</a>', `<a href="./#market">${attr(n.market)}</a>`)
       .replace('<a href="./#plans"{{NAV_SYNC}}>Plans</a>', `<a href="./#plans"{{NAV_SYNC}}>${attr(n.plans)}</a>`)
       .replace('<a href="docs/">Docs</a>', `<a href="docs/">${attr(n.docs ?? "Docs")}</a>`)
+      .replace('<a href="explain"{{NAV_EXPLAIN}}>Explain</a>', `<a href="explain"{{NAV_EXPLAIN}}>Explain</a>`)
       .replace('<a class="btn btn-ghost btn-sm nav-open" href="app/">Web app</a>', `<a class="btn btn-ghost btn-sm nav-open" href="app/">${attr(n.openApp)}</a>`)
       .replace('<a class="btn btn-ghost btn-sm nav-support" href="support"{{NAV_SUPPORT}}>Support</a>', `<a class="btn btn-ghost btn-sm nav-support" href="support"{{NAV_SUPPORT}}>${attr(n.support)}</a>`)
       .replace('<a class="btn btn-sm nav-mobile-app" href="app/">Open app</a>', `<a class="btn btn-sm nav-mobile-app" href="app/">${attr(n.mobileApp ?? "Abrir app")}</a>`)
@@ -258,6 +261,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
       .replaceAll("{{SLUG}}", slug.replace(/[^a-z0-9-]/g, "-"))
       .replace("{{NAV_SYNC}}", slug === "sync" ? ' aria-current="page"' : "")
       .replace("{{NAV_SUPPORT}}", slug === "support" ? ' aria-current="page"' : "")
+      .replace("{{NAV_EXPLAIN}}", slug === "explain" ? ' aria-current="page"' : "")
       .replace("{{BODY}}", body.trim())
       .replace("{{FOOTER}}", localizedFooter(s));
   };
@@ -278,7 +282,7 @@ for (const page of ["index.html", "download.html", "404.html", "llms.txt"]) {
     if (locP) {
       next = next
         .replace(/\bhref="\.\/(#[^"]*)?"/g, (_, hash) => `href="${locP}${hash ?? ""}"`)
-        .replace(/\bhref="(download\.html|sync|support|tutorials|gallery|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
+        .replace(/\bhref="(download\.html|sync|support|tutorials|explain|gallery|compare|for(?:\/[a-z0-9-]+)?|vs\/[a-z0-9-]+)(#[^"]*)?"/g, `href="${locP}$1$2"`);
     }
     return next;
   };
@@ -340,6 +344,13 @@ ${updated}
       ? rewritePagePaths(localizedLayout(localeStrings.get(loc), "tutorials", title, description, body), 1, 0)
       : page("tutorials", title, description, body);
     publish(html, "tutorials", loc, "site/tutorials.ts");
+  }
+  for (const loc of [null, ...siteLocales]) {
+    const ex = explainPage(loc ?? "en", origin);
+    const html = loc
+      ? rewritePagePaths(localizedLayout(localeStrings.get(loc), "explain", ex.title, ex.description, ex.body), 1, 0)
+      : page("explain", ex.title, ex.description, ex.body);
+    publish(html, "explain", loc, "site/explain.ts", undefined, ex.markdown);
   }
   writeFileSync(join(out, "screenshots.json"), JSON.stringify(screenshotsManifest(pkg.version, origin), null, 2) + "\n");
   for (const loc of [null, ...siteLocales]) {
@@ -795,8 +806,8 @@ if (fastCache && existsSync(join(fastCache, "live")) && existsSync(join(fastCach
   }
   const versions = new Map<string, string>();
   for (const rel of [
-    "data.js", "assets/site.css", "assets/showcase.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/site.js", "assets/showcase.js", "assets/modularity.js", "assets/minigames.js",
-    "assets/page.js", "assets/docs.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg", "favicon.ico", "favicon-48x48.png", "favicon-192x192.png", "apple-touch-icon.png", "icon-512.png",
+    "data.js", "assets/site.css", "assets/showcase.css", "assets/modularity.css", "assets/mobile.css", "assets/pages.css", "assets/docs.css", "assets/explain.css", "assets/site.js", "assets/showcase.js", "assets/modularity.js", "assets/minigames.js",
+    "assets/page.js", "assets/docs.js", "assets/explain.js", "assets/download.js", "assets/demo-driver.js", "assets/og.png", "favicon.svg", "favicon.ico", "favicon-48x48.png", "favicon-192x192.png", "apple-touch-icon.png", "icon-512.png",
     "assets/video/yt-tour-poster.webp", "assets/video/etude-tour.mp4", "assets/video/etude-tour.webm",
   ]) {
     if (existsSync(join(out, rel))) versions.set(rel, hashOf(rel));

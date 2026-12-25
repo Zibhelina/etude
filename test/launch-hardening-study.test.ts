@@ -542,10 +542,13 @@ test("P2 study-ahead honors noNew/limit/order, renameDeck refuses archived merge
   assert.equal(firstNew.card?.state, 0, "whole-library honors newMix=first from settings");
 });
 
-test("P1/P2 frontend helpers: course/2 import detection, card-frame lastIndexOf </head>, touch target & guards", () => {
+test("P1/P2 frontend helpers: course/2 & course/3 import detection, card-frame lastIndexOf </head>, touch target & guards", () => {
   const deckHelpersSrc = readFileSync(new URL("../web/src/pages/deck-helpers.tsx", import.meta.url), "utf8");
-  assert.match(deckHelpersSrc, /course\/2/);
+  assert.match(deckHelpersSrc, /isCourseImportPayload/);
   assert.match(deckHelpersSrc, /navigate\("\/courses"\)/);
+  const courseSchemaSrc = readFileSync(new URL("../src/shared/courses-schema.ts", import.meta.url), "utf8");
+  assert.match(courseSchemaSrc, /course\/2/);
+  assert.match(courseSchemaSrc, /course\/3/);
 
   const cardFrameSrc = readFileSync(new URL("../web/src/components/card-frame.tsx", import.meta.url), "utf8");
   assert.match(cardFrameSrc, /lastIndexOf\("<\/head>"\)/);

@@ -1131,6 +1131,129 @@
   min-width: 0;
 }
 
+.cv2-callout[data-callout-variant="warning"] {
+  background: color-mix(in oklab, #d99b52 10%, var(--card));
+  border-color: color-mix(in oklab, #d99b52 36%, var(--border));
+}
+
+.cv2-callout[data-callout-variant="warning"] .cv2-callout-head {
+  color: color-mix(in oklab, #d99b52 82%, var(--foreground));
+}
+
+.cv2-callout[data-callout-variant="warning"] .cv2-callout-head > svg {
+  color: color-mix(in oklab, #d99b52 85%, var(--foreground));
+}
+
+.cv2-callout[data-callout-variant="tip"] {
+  background: color-mix(in oklab, #7aa891 8%, var(--card));
+  border-color: color-mix(in oklab, #7aa891 30%, var(--border));
+}
+
+.cv2-callout[data-callout-variant="theorem"],
+.cv2-callout[data-callout-variant="formula"],
+.cv2-callout[data-callout-variant="insight"],
+.cv2-callout[data-callout-variant="intuition"] {
+  background: color-mix(in oklab, #7db0b3 8%, var(--card));
+  border-color: color-mix(in oklab, #7db0b3 30%, var(--border));
+}
+
+/* Course Markdown Tables — crisp desktop Booktabs + mobile stacked editorial cards */
+.cv2-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 18px 0;
+}
+
+.cv2-block-md .prose-etude table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.cv2-block-md .prose-etude th,
+.cv2-block-md .prose-etude td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.cv2-block-md .prose-etude thead th {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--foreground);
+  border-bottom: 1.5px solid color-mix(in oklab, var(--foreground) 24%, var(--border));
+  white-space: nowrap;
+}
+
+.cv2-block-md .prose-etude tbody td {
+  color: color-mix(in oklab, var(--foreground) 88%, var(--muted-foreground));
+}
+
+@media (max-width: 640px) {
+  .cv2-block-md .prose-etude table.cv2-table-cards {
+    display: block;
+    border: 0;
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards thead {
+    display: none;
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards tbody tr {
+    display: block;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--et-r-md, 12px);
+    padding: 13px 15px;
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards tbody td {
+    display: block;
+    padding: 7px 0;
+    border-bottom: 1px solid color-mix(in oklab, var(--border) 65%, transparent);
+    text-align: left !important;
+    white-space: normal !important;
+    font-size: 13.5px;
+    line-height: 1.52;
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards tbody td:first-child {
+    padding-top: 0;
+    padding-bottom: 9px;
+    margin-bottom: 2px;
+    font-size: 14.5px;
+    font-weight: 620;
+    color: var(--foreground);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 620;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin-bottom: 2px;
+  }
+
+  .cv2-block-md .prose-etude table.cv2-table-cards tbody td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
 .cv2-callout-head {
   display: flex;
   align-items: center;

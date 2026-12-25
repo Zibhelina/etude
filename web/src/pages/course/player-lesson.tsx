@@ -60,6 +60,28 @@ export interface CourseLessonViewProps {
   onDeckInstalled(): void;
 }
 
+function decorateLessonMarkdown(root: HTMLElement) {
+  root.querySelectorAll("table").forEach((table) => {
+    const headers = [...table.querySelectorAll("thead th")].map((th) => (th.textContent ?? "").trim());
+    if (headers.length >= 3) {
+      table.classList.add("cv2-table-cards");
+      table.querySelectorAll("tbody tr").forEach((tr) => {
+        [...tr.children].forEach((cell, idx) => {
+          if (cell instanceof HTMLElement && headers[idx]) {
+            cell.dataset.label = headers[idx];
+          }
+        });
+      });
+    }
+    if (!table.parentElement?.classList.contains("cv2-table-wrap")) {
+      const wrap = document.createElement("div");
+      wrap.className = "cv2-table-wrap";
+      table.parentNode?.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    }
+  });
+}
+
 export function CourseLessonView({
   courseId,
   manifest,
@@ -107,7 +129,7 @@ export function CourseLessonView({
                 <InlineMathText text={md.title} />
               </h3>
             )}
-            {text && <Markdown>{text}</Markdown>}
+            {text && <Markdown decorate={decorateLessonMarkdown}>{text}</Markdown>}
           </div>
         );
       }

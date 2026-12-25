@@ -21,6 +21,7 @@ jobs:
     outputs:
       env_ready: ${{ steps.env_ready.outputs.ready }}
       build_outcome: ${{ steps.build.outcome }}
+      mutation_outcome: ${{ steps.mutation.outcome }}
       fuzz_outcome: ${{ steps.fuzz.outcome }}
       actions_outcome: ${{ steps.actions.outcome }}
       volume_outcome: ${{ steps.volume.outcome }}
@@ -49,6 +50,15 @@ jobs:
           set -o pipefail
           mkdir -p "$LOG_DIR"
           npm run build:browser 2>&1 | tee "$LOG_DIR/build-browser.log"
+      - name: Core mutation check
+        id: mutation
+        timeout-minutes: 10
+        env:
+          LOG_DIR: ${{ runner.temp }}/nightly-artifacts/logs
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          node scripts/mutate.mjs --min-score 70 2>&1 | tee "$LOG_DIR/mutation.log"
       - name: Heavy browser and editor fuzzing
         id: fuzz
         timeout-minutes: 20
@@ -135,6 +145,7 @@ jobs:
           NIGHTLY_RESULT: ${{ needs.nightly.result }}
           ENV_READY: ${{ needs.nightly.outputs.env_ready }}
           BUILD_OUTCOME: ${{ needs.nightly.outputs.build_outcome }}
+          MUTATION_OUTCOME: ${{ needs.nightly.outputs.mutation_outcome }}
           FUZZ_OUTCOME: ${{ needs.nightly.outputs.fuzz_outcome }}
           ACTIONS_OUTCOME: ${{ needs.nightly.outputs.actions_outcome }}
           VOLUME_OUTCOME: ${{ needs.nightly.outputs.volume_outcome }}
@@ -202,7 +213,9 @@ jobs:
           const failedSuite =
             process.env.BUILD_OUTCOME === "failure"
               ? "Build browser bundle"
-              : process.env.FUZZ_OUTCOME === "failure"
+              : process.env.MUTATION_OUTCOME === "failure"
+                ? "Core mutation check"
+                : process.env.FUZZ_OUTCOME === "failure"
                 ? "Heavy browser and editor fuzzing"
                 : process.env.ACTIONS_OUTCOME === "failure"
                   ? "Action inventory"
@@ -212,6 +225,7 @@ jobs:
 
           const logOrder = [
             "build-browser.log",
+            "mutation.log",
             "fuzz-browser-populated.log",
             "fuzz-browser-compact.log",
             "fuzz-editor.log",

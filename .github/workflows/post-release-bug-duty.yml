@@ -1,0 +1,61 @@
+name: Post-Release Bug Duty
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      min_mutation_score:
+        description: "Minimum core mutation score percentage"
+        type: string
+        default: "70"
+
+permissions:
+  contents: read
+
+jobs:
+  bug-duty:
+    if: github.repository == 'Zibhelina/etude'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+        run: npm install --prefix "$PLAYWRIGHT_FROM" --no-audit --no-fund playwright-core@1.66.0
+      - name: Run post-release bug-duty harness
+        env:
+          PLAYWRIGHT_FROM: ${{ runner.temp }}/etude-playwright
+          SHOTS: ${{ runner.temp }}/bug-duty-artifacts/shots
+          MIN_SCORE: ${{ inputs.min_mutation_score || '70' }}
+        run: |
+          mkdir -p "${{ runner.temp }}/bug-duty-artifacts/shots" "${{ runner.temp }}/bug-duty-artifacts/evidence"
+          export CHROMIUM="$(command -v google-chrome)"
+          test -x "$CHROMIUM"
+          node scripts/bug-duty.mjs --out "${{ runner.temp }}/bug-duty-artifacts/bug-duty-report.json" --min-mutation-score "$MIN_SCORE"
+      - name: Collect residual fuzz evidence
+        if: always()
+        run: |
+          mkdir -p "${{ runner.temp }}/bug-duty-artifacts/evidence"
+          base_tmp="${TMPDIR:-/tmp}"
+          for dir in "${base_tmp%/}"/etude-navigation-* "${base_tmp%/}"/etude-date-controls-* "${base_tmp%/}"/etude-editor-* "${base_tmp%/}"/etude-explore-* "${base_tmp%/}"/etude-actions-*; do
+            if [ -d "$dir" ]; then
+              cp -a "$dir" "${{ runner.temp }}/bug-duty-artifacts/evidence/" || true
+            fi
+          done
+      - name: Upload bug-duty report, screenshots, and evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: post-release-bug-duty-report
+          path: ${{ runner.temp }}/bug-duty-artifacts
+          if-no-files-found: ignore
+          retention-days: 30

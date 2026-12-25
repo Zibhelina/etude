@@ -7,8 +7,15 @@ export default defineConfig({
     "web/public/etude-widgets/manim-runtime.js", "site/etudim/engine.js",
   ],
   categories: { correctness: "error" },
-  jsPlugins: [{ name: "quality", specifier: "@nkzw/oxlint-config/quality/index.js" }],
+  jsPlugins: [
+    { name: "quality", specifier: "@nkzw/oxlint-config/quality/index.js" },
+    { name: "etude", specifier: "./scripts/oxlint-etude-plugin.mjs" },
+  ],
   rules: {
+    // Custom Etude architectural and reliability guardrails.
+    "etude/no-empty-catch": "error",
+    "etude/no-main-in-renderer": "error",
+    "etude/no-hardcoded-timeout-hack": "error",
     // Guard against widening and re-asserting a value without banning open dictionaries at API boundaries.
     "quality/no-widen-then-assert": "error",
     "quality/no-unknown-type-aliases": "error",

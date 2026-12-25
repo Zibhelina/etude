@@ -50,16 +50,21 @@ i18n/          interface translations across 18 locales (i18n/locales/)
 site/          public website (etude.study): build.ts, docs-build.ts, site/docs/, legal/, compare/, locales/, src/
 docs/          architecture and feature guides, plus generated cli.md (see below)
 skill/         the portable agent skill and references for using Etude
-scripts/       check-pack.ts, gen-cli-docs.ts
-test/          node:test unit suites (including architecture-invariants.test.ts) and Playwright E2E scripts (test/e2e/)
+scripts/       check-pack.ts, gen-cli-docs.ts, oxlint-etude-plugin.mjs, mutate.mjs, ship-gate.mjs, gc-audit.mjs, bug-duty.mjs, install-git-hooks.mjs
+test/          node:test unit & fast-check property suites (including architecture-invariants.test.ts) and Playwright E2E scripts (test/e2e/)
 ```
 
 ## Commands
 
 ```sh
-npm run lint                              # Oxlint across the repo; warnings fail CI
+npm run lint                              # Oxlint across the repo (includes custom etude/* rules); warnings fail CI
 npm test                                  # node --test "test/**/*.test.ts"
 npm run typecheck                         # tsc for the server/CLI, web/, and src/browser/
+npm run ship-gate                         # sequential release gate (--fast skips wasm/browser build; --mutate adds mutation; --json)
+npm run test:mutate                       # isolated AST-guided mutation testing on core logic (--files, --diff, --min-score, --json)
+npm run gc:audit                          # monolith LOC, explicit-any, CLI docs staleness, and hygiene ratchet scorecard (--json)
+npm run check:dead-code                   # knip dead-file and dependency audit
+node scripts/install-git-hooks.mjs        # install pre-commit hook (optional etude-privacy-guard + staged oxlint)
 node src/cli/main.ts <group> <verb> ...   # the CLI from source (Node runs .ts directly)
 node scripts/gen-cli-docs.ts              # regenerate docs/cli.md after changing any command
 npm run site                              # build the public website & docs (runs site/build.ts & site/docs-build.ts)
@@ -72,6 +77,7 @@ node desktop/build.ts && node desktop/smoke.ts   # installers for this system in
 ## Conventions
 
 - **New operations go in the engine** (`src/core/engine.ts`) and are exposed by the server and the CLI. Anything the UI can do needs a CLI command. Add it to `src/cli/commands/<group>.ts` with a summary, args, flags, examples, `writes`/`dryRun`/`confirm` and an `output` shape, then regenerate `docs/cli.md` with `node scripts/gen-cli-docs.ts` (`test/cli-docs.test.ts` fails when the docs are stale). When changing public website docs under `site/docs/`, rebuild with `npm run site` (`site/docs-build.ts` compiles the docs pages).
+- Custom `etude/*` lint rules (`scripts/oxlint-etude-plugin.mjs`) enforce `etude/no-empty-catch` (handle errors or explain why ignoring is safe), `etude/no-main-in-renderer` (use `web/src/lib/api/` or `window.etudeDesktop` instead of importing `desktop/**`, `src/server/**`, or `node:*` in renderer/browser code), and `etude/no-hardcoded-timeout-hack` (no new `setTimeout(..., 0)` hacks in `web/src/**`). Ratchets in `test/architecture-invariants.test.ts` also freeze lint/TS suppressions and forbid thick `border-left: 3px`/`4px` accent bars.
 - CLI output is JSON with stable keys. Errors are `CliError` with a code (`usage`, `not_found`, `validation`, `conflict`, `external`, `sync_required`). Don't print anything else on stdout.
 - Keep dependencies light: use the Node stdlib (`node:sqlite`, `util.parseArgs`, `node:test`) before adding a package.
 - Card templates run in sandboxed iframes (`allow-scripts`, opaque origin) and user scripts run in QuickJS. Don't give either more access. Private fields stay on the server until an answer is submitted.

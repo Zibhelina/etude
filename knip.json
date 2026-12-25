@@ -1,0 +1,84 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [
+        "src/server/app.ts",
+        "src/shared/*.ts",
+        "src/browser/app-main.ts",
+        "src/browser/worker.ts",
+        "src/browser/harness.ts",
+        "src/browser/sw.js",
+        "src/browser/csp-boot.js",
+        "src/browser/frame-shim.js",
+        "src/browser/tools/*.mjs",
+        "src/browser/shims/*.ts",
+        "web/src/dev/workspace.tsx",
+        "site/docs-build.ts",
+        "site/tools/*.{ts,mjs}",
+        "site/stats-embed/main.tsx",
+        "site/stats-embed/vite.config.ts",
+        "site/stats-embed/shims/*.ts",
+        "scripts/*.{ts,mjs,js}",
+        "test/**/*.{ts,mjs,js}"
+      ],
+      "project": [
+        "src/**/*.{ts,tsx,js,mjs}",
+        "web/src/**/*.{ts,tsx,js,mjs}",
+        "scripts/**/*.{ts,js,mjs}",
+        "site/**/*.{ts,tsx,js,mjs}",
+        "test/**/*.{ts,tsx,js,mjs}"
+      ],
+      "paths": {
+        "@/*": ["./web/src/*"]
+      },
+      "ignore": [
+        "runtime/**",
+        "site/etudim/**",
+        "site/src/assets/**",
+        "site/stats-embed/legacy/**"
+      ]
+    },
+    "desktop": {
+      "entry": [
+        "preload.cjs",
+        "pages/*.js"
+      ],
+      "project": [
+        "**/*.{ts,js,mjs,cjs}"
+      ]
+    }
+  },
+  "ignoreDependencies": [
+    "@antithesishq/bombadil",
+    "@capacitor/android",
+    "@capacitor/assets",
+    "@capacitor/cli",
+    "@capacitor/ios",
+    "@codemirror/autocomplete",
+    "@lezer/common",
+    "@lezer/highlight",
+    "@lezer/markdown",
+    "buffer",
+    "fractional-indexing",
+    "pathe",
+    "playwright-core",
+    "postcss",
+    "rolldown"
+  ],
+  "ignoreBinaries": [
+    "bombadil",
+    "rg",
+    "rpmbuild",
+    "voxtype"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "exports": "off",
+    "types": "off",
+    "nsExports": "off",
+    "nsTypes": "off",
+    "enumMembers": "off",
+    "duplicates": "off"
+  }
+}

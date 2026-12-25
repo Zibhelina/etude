@@ -71,6 +71,10 @@
     "site:serve": "node site/tools/serve.mjs",
     "test:wasm": "ETUDE_SQL=wasm node test/run-tests.mjs",
     "test:fuzz": "bash test/fuzz/run.sh",
+    "test:mutate": "node scripts/mutate.mjs",
+    "check:dead-code": "knip --no-progress",
+    "ship-gate": "node scripts/ship-gate.mjs",
+    "gc:audit": "node scripts/gc-audit.mjs",
     "build:browser": "node src/browser/tools/build-frame.mjs && vite build --config src/browser/vite.config.ts"
   },
   "dependencies": {
@@ -140,8 +144,10 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "dompurify": "^3.4.17",
+    "fast-check": "^5.0.1",
     "fzstd": "^0.1.1",
     "jsdom": "^30.1.3",
+    "knip": "^6.58.0",
     "lucide-react": "^1.60.0",
     "oxlint": "1.97.0",
     "pathe": "^2.0.3",

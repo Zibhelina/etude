@@ -107,6 +107,39 @@ const HEAVY_LIBS = [
   "shiki",
 ];
 
+// Ratchet ceilings for lint/TS suppressions in production & scripts code (may only move downward).
+const GRANDFATHERED_SUPPRESSIONS: Record<string, number> = {
+  "src/browser/app-main.ts": 1,
+  "src/core/agent-llm.ts": 1,
+  "web/src/components/accent-wheel.tsx": 1,
+  "web/src/components/agent-rich.tsx": 1,
+  "web/src/components/agent/composer-editor.tsx": 1,
+  "web/src/components/agent/composer.tsx": 1,
+  "web/src/components/agent/use-turn-stream.ts": 1,
+  "web/src/components/appearance/theme-editor.tsx": 1,
+  "web/src/components/appearance/typing.tsx": 1,
+  "web/src/components/chat-sidebar.tsx": 3,
+  "web/src/components/live-editor.tsx": 1,
+  "web/src/components/note-graph.tsx": 2,
+  "web/src/components/phone-market/gallery.tsx": 1,
+  "web/src/components/place-picker.tsx": 1,
+  "web/src/components/settings-ui.tsx": 1,
+  "web/src/editor/canvas-board.tsx": 1,
+  "web/src/editor/note-embed.tsx": 1,
+  "web/src/editor/note-portal.tsx": 1,
+  "web/src/lib/lazy-pages.ts": 1,
+  "web/src/pages/calendar/time-grid.tsx": 1,
+  "web/src/pages/notes/file-view.tsx": 1,
+  "web/src/pages/notes/note-tabs.tsx": 1,
+  "web/src/pages/notes/page-view.tsx": 1,
+  "web/src/pages/notes/use-notebook-tree.ts": 1,
+  "web/src/pages/notes/use-notebook-view.ts": 1,
+  "web/src/pages/notes/web-view.tsx": 1,
+  "web/src/pages/settings.tsx": 2,
+};
+
+const MAX_THICK_LEFT_ACCENT_BARS = 0;
+
 function resolveLocal(fromAbs: string, spec: string): string | null {
   const clean = spec.split("?")[0];
   let base: string;
@@ -123,10 +156,14 @@ function parseEdges(files: string[]) {
   const runtime = new Map<string, Set<string>>();
   const allStatic = new Map<string, Set<string>>();
   const externalStatic = new Map<string, Set<string>>();
+  const programs = new Map<string, ReturnType<typeof parseSync>["program"]>();
+  const comments = new Map<string, ReturnType<typeof parseSync>["comments"]>();
   for (const r of files) {
     const abs = join(ROOT, r);
     const parsed = parseSync(abs, readFileSync(abs, "utf8"));
     assert.deepEqual(parsed.errors, [], `parse error in ${r}`);
+    programs.set(r, parsed.program);
+    comments.set(r, parsed.comments);
     const rt = new Set<string>();
     const st = new Set<string>();
     const ext = new Set<string>();
@@ -150,7 +187,7 @@ function parseEdges(files: string[]) {
     allStatic.set(r, st);
     externalStatic.set(r, ext);
   }
-  return { runtime, allStatic, externalStatic };
+  return { runtime, allStatic, externalStatic, programs, comments };
 }
 
 function findRuntimeCycles(nodes: Iterable<string>, edges: Map<string, Set<string>>): string[][] {
@@ -196,7 +233,7 @@ describe("architecture invariants", () => {
     cwd: ROOT,
     exclude: ["**/gen/**", "**/dist/**", "**/node_modules/**"],
   }).map((f) => f.replaceAll("\\", "/")).sort();
-  const { runtime, allStatic, externalStatic } = parseEdges(prodFiles);
+  const { runtime, allStatic, externalStatic, programs, comments } = parseEdges(prodFiles);
 
   it("enforces 0 static runtime import cycles across src/, web/src/, and desktop/", () => {
     for (const prefix of ["src/", "web/src/", "desktop/"]) {
@@ -224,8 +261,9 @@ describe("architecture invariants", () => {
 
   it("enforces 0 explicit any on protected domains and strict per-directory ceilings elsewhere", () => {
     const countAny = (r: string) => {
+      const program = programs.get(r) ?? parseSync(join(ROOT, r), readFileSync(join(ROOT, r), "utf8")).program;
       const serialized = JSON.stringify(
-        parseSync(join(ROOT, r), readFileSync(join(ROOT, r), "utf8")).program,
+        program,
         (_, v) => (typeof v === "bigint" ? v.toString() : v),
       );
       return (serialized.match(/"type":"TSAnyKeyword"/g) ?? []).length;
@@ -278,5 +316,80 @@ describe("architecture invariants", () => {
       if (lines > cap) breaches.push(`${f}: ${lines} LOC > cap ${cap}`);
     }
     assert.deepEqual(breaches, []);
+  });
+
+  it("enforces lint and TypeScript suppression ratchet (zero new suppressions without tightening baseline)", () => {
+    const files = globSync("{src,web/src,desktop,scripts}/**/*.{ts,tsx,js,mjs}", {
+      cwd: ROOT,
+      exclude: ["**/gen/**", "**/dist/**", "**/node_modules/**"],
+    }).map((f) => f.replaceAll("\\", "/")).sort();
+    const suppressionRe = /^(?:\*|\s|\/)*(?:oxlint-disable|eslint-disable|@ts-expect-error|@ts-ignore|@ts-nocheck)\b/m;
+    const breaches: string[] = [];
+    for (const f of files) {
+      const fileComments = comments.get(f) ?? parseSync(join(ROOT, f), readFileSync(join(ROOT, f), "utf8")).comments;
+      let count = 0;
+      for (const c of fileComments) {
+        if (suppressionRe.test(c.value)) count++;
+      }
+      const cap = GRANDFATHERED_SUPPRESSIONS[f] ?? 0;
+      if (count > cap) breaches.push(`${f}: ${count} suppression(s) > cap ${cap}`);
+    }
+    assert.deepEqual(breaches, [], "new lint/TS suppressions are forbidden; fix the underlying issue instead");
+  });
+
+  it("enforces CSS accent-bar hygiene (no new thick 3px/4px border-left accent bars in app or card CSS)", () => {
+    const cssFiles = [
+      ...globSync("web/src/styles/**/*.css", { cwd: ROOT }).map((f) => f.replaceAll("\\", "/")),
+      "runtime/card.css",
+    ].sort();
+    const hits: string[] = [];
+    for (const f of cssFiles) {
+      const cleaned = readFileSync(join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of cleaned.matchAll(/\bborder-(?:left|inline-start)(?:-width)?\s*:[^;}]+/gi)) {
+        if (/(?:^|[\s:])(?:3|4)px\b/i.test(m[0])) {
+          hits.push(`${f}: ${m[0].trim()}`);
+        }
+      }
+    }
+    assert.ok(
+      hits.length <= MAX_THICK_LEFT_ACCENT_BARS,
+      `thick 3px/4px left accent bars exceeded cap ${MAX_THICK_LEFT_ACCENT_BARS}:\n${hits.join("\n")}`,
+    );
+  });
+
+  it("enforces zero new setTimeout(..., 0) timing hacks in web/src/**", () => {
+    const baseline = JSON.parse(readFileSync(join(ROOT, "scripts/oxlint-ratchet-baseline.json"), "utf8")) as {
+      noHardcodedTimeoutHack: Record<string, number>;
+    };
+    const webFiles = prodFiles.filter((f) => f.startsWith("web/src/"));
+    const breaches: string[] = [];
+    const walk = (node: unknown, cb: (n: Record<string, unknown>) => void) => {
+      if (!node || typeof node !== "object") return;
+      const rec = node as Record<string, unknown>;
+      cb(rec);
+      for (const v of Object.values(rec)) {
+        if (Array.isArray(v)) v.forEach((c) => walk(c, cb));
+        else if (v && typeof v === "object" && "type" in v) walk(v, cb);
+      }
+    };
+    for (const f of webFiles) {
+      const program = programs.get(f) ?? parseSync(join(ROOT, f), readFileSync(join(ROOT, f), "utf8")).program;
+      let count = 0;
+      walk(program, (n) => {
+        if (n.type !== "CallExpression") return;
+        const callee = n.callee as Record<string, unknown> | undefined;
+        const prop = callee?.property as Record<string, unknown> | undefined;
+        const isST =
+          (callee?.type === "Identifier" && callee.name === "setTimeout") ||
+          (callee?.type === "MemberExpression" && !callee.computed && prop?.type === "Identifier" && prop.name === "setTimeout");
+        const args = n.arguments as Record<string, unknown>[] | undefined;
+        const isImplicitZero = isST && args?.length === 1;
+        const isExplicitZero = isST && args && args.length >= 2 && args[1]?.type === "Literal" && args[1].value === 0;
+        if (isImplicitZero || isExplicitZero) count++;
+      });
+      const cap = baseline.noHardcodedTimeoutHack[f] ?? 0;
+      if (count > cap) breaches.push(`${f}: ${count} setTimeout(..., 0) call(s) > cap ${cap}`);
+    }
+    assert.deepEqual(breaches, [], "new setTimeout(..., 0) timing hacks are forbidden in web/src/**");
   });
 });

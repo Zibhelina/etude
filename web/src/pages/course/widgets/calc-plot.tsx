@@ -108,17 +108,25 @@ export function PlotGridAndAxes({
   yTicks,
   xAxisLabel,
   yAxisLabel,
+  xAxisLabelAlign = "end",
+  tickFontSize,
+  labelFontSize,
 }: {
   plot: PlotMapper;
   xTicks: number[];
   yTicks: number[];
   xAxisLabel?: string;
   yAxisLabel?: string;
+  xAxisLabelAlign?: "end" | "center";
+  tickFontSize?: number;
+  labelFontSize?: number;
 }) {
   const yZeroIn = plot.yMin <= 0 && plot.yMax >= 0;
   const xZeroIn = plot.xMin <= 0 && plot.xMax >= 0;
   const yAxisPx = xZeroIn ? plot.sx(0) : plot.padLeft;
   const xAxisPx = yZeroIn ? plot.sy(0) : plot.padTop + plot.plotH;
+  const tickStyle = tickFontSize ? { fontSize: tickFontSize } : undefined;
+  const labelStyle = labelFontSize ? { fontSize: labelFontSize } : undefined;
 
   return (
     <g>
@@ -147,6 +155,7 @@ export function PlotGridAndAxes({
               y={plot.padTop + plot.plotH + 17}
               textAnchor="middle"
               className="cw-svg-tick"
+              style={tickStyle}
             >
               {fmtTick(t)}
             </text>
@@ -179,6 +188,7 @@ export function PlotGridAndAxes({
               y={py + 3.5}
               textAnchor="end"
               className="cw-svg-tick"
+              style={tickStyle}
             >
               {fmtTick(t)}
             </text>
@@ -220,10 +230,11 @@ export function PlotGridAndAxes({
 
       {xAxisLabel && (
         <text
-          x={plot.padLeft + plot.plotW}
+          x={xAxisLabelAlign === "center" ? plot.padLeft + plot.plotW / 2 : plot.padLeft + plot.plotW}
           y={plot.height - 6}
-          textAnchor="end"
+          textAnchor={xAxisLabelAlign === "center" ? "middle" : "end"}
           className="cw-svg-tag"
+          style={labelStyle}
         >
           {xAxisLabel}
         </text>
@@ -234,6 +245,7 @@ export function PlotGridAndAxes({
           y={plot.padTop - 6}
           textAnchor="start"
           className="cw-svg-tag"
+          style={labelStyle}
         >
           {yAxisLabel}
         </text>

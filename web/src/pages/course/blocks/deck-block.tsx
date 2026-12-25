@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import type { CourseBundledDeck, CourseDeckBlock, CourseDeckStatus } from "@/lib/api/types/courses";
 import { navigate } from "@/lib/router";
 import { Markdown } from "@/components/markdown";
+import { InlineMathText } from "../widgets/math-label";
 import "./blocks.css";
 
 export interface CourseDeckBlockViewProps {
@@ -222,9 +223,15 @@ export function CourseDeckBlockView({
             <Layers size={13} aria-hidden />
             <span>Course Quiz Deck</span>
           </div>
-          <h3 className="cb-title">{title}</h3>
+          <h3 className="cb-title">
+            <InlineMathText text={title} />
+          </h3>
           {deckBreadcrumb && <div className="cb-deck-path">{deckBreadcrumb}</div>}
-          {description && <p className="cb-subtitle">{description}</p>}
+          {description && (
+            <p className="cb-subtitle">
+              <InlineMathText text={description} />
+            </p>
+          )}
         </div>
 
         <div className="cb-head-meta">

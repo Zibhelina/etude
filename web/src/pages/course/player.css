@@ -2,6 +2,7 @@
  * Pure achromatic editorial canvas, uniform 1px solid var(--border) hairlines (zero thick border-left bars),
  * concentric soft-rect radii, collapsible syllabus rail, and responsive Desktop / Tablet / Phone layouts. */
 
+/* Keep tabular-nums off .cv2-root: Inter's tnum feature substitutes ASCII '-' with a wide tabular minus in prose/headings. */
 .cv2-root {
   display: flex;
   flex-direction: column;
@@ -11,6 +12,19 @@
   background: var(--background);
   color: var(--foreground);
   overflow: hidden;
+}
+
+.cv2-top-meta,
+.cv2-phone-header-sub,
+.cv2-hero-pct,
+.cv2-hero-stats,
+.cv2-deck-pill,
+.cv2-deck-count,
+.cv2-unit-pill,
+.cv2-lesson-check,
+.cv2-lesson-meta,
+.cv2-lesson-badges,
+.cv2-complete-copy span {
   font-variant-numeric: tabular-nums;
 }
 
@@ -975,6 +989,7 @@
 .cv2-reader {
   width: 100%;
   max-width: 780px;
+  min-width: 0;
   margin-inline: auto;
   padding: 36px clamp(20px, 4vw, 36px) 84px;
   display: flex;
@@ -1095,20 +1110,28 @@
 
 .cv2-block-md {
   min-width: 0;
+  scroll-margin-top: 72px;
   overflow-wrap: break-word;
 }
 
 .cv2-block-md .prose-etude {
+  min-width: 0;
+  max-width: 100%;
   font-size: 15.5px;
   line-height: 1.72;
   color: var(--foreground);
 }
 
-.cv2-block-md .katex-display {
+.cv2-block-md .katex-display,
+.cb-solution .katex-display,
+.cv2-callout .katex-display,
+.cv2-objectives .katex-display,
+.cv2-figure figcaption .katex-display {
   overflow-x: auto;
   overflow-y: hidden;
   max-width: 100%;
   padding-block: 4px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cv2-block-title {
@@ -1129,6 +1152,7 @@
   border: 1px solid var(--border);
   background: var(--card);
   min-width: 0;
+  scroll-margin-top: 72px;
 }
 
 .cv2-callout[data-callout-variant="warning"] {
@@ -1273,6 +1297,12 @@
   line-height: 1.62;
   color: color-mix(in oklab, var(--foreground) 88%, var(--muted-foreground));
   min-width: 0;
+  max-width: 100%;
+}
+
+.cv2-callout-body .prose-etude {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .cv2-callout-body .prose-etude p:first-child {
@@ -1283,26 +1313,63 @@
   margin-bottom: 0;
 }
 
-/* Figure Block */
+/* Figure Block — full-bleed 16:9 editorial WebP plates, uniform 1px border (never border-left bars), crisp captions */
 .cv2-figure {
   margin: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  scroll-margin-top: 72px;
   border-radius: var(--et-r-lg, 16px);
   border: 1px solid var(--border);
   background: var(--card);
   overflow: hidden;
 }
 
-.cv2-figure > img {
+.cv2-figure img {
   display: block;
   width: 100%;
+  max-width: 100%;
   height: auto;
+  object-fit: contain;
+  background: var(--muted);
 }
 
 .cv2-figure > figcaption {
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-top: 1px solid var(--border);
-  font-size: 13px;
-  color: var(--muted-foreground);
+  background: var(--card);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: color-mix(in oklab, var(--foreground) 80%, var(--muted-foreground));
+}
+
+.cv2-figure > figcaption .prose-etude {
+  min-width: 0;
+  max-width: 100%;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.cv2-figure > figcaption .prose-etude > :first-child {
+  margin-top: 0;
+}
+
+.cv2-figure > figcaption .prose-etude > :last-child {
+  margin-bottom: 0;
+}
+
+.cv2-figure > figcaption strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .cv2-figure > figcaption {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
 }
 
 /* ---- Bottom Lesson Footer ---- */

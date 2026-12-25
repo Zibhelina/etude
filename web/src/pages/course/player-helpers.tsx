@@ -209,7 +209,10 @@ export function CourseHeroCover({ courseId, manifest }: { courseId: string; mani
 }
 
 export function CourseFigureBlockView({ courseId, block }: { courseId: string; block: CourseFigureBlock }) {
-  const raw = (block.src ?? "").trim();
+  const raw =
+    (typeof block.src === "string" && block.src.trim()) ||
+    (typeof block.media === "string" && block.media.trim()) ||
+    "";
   const isSafeExternal = /^https?:\/\/|^data:image\/(?:png|jpe?g|gif|webp|avif);/i.test(raw);
   const isUnsafeScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !isSafeExternal;
   const resolved = useEtudeSrc(isSafeExternal || isUnsafeScheme || !raw ? null : api.courseMediaUrl(courseId, raw));
@@ -217,7 +220,7 @@ export function CourseFigureBlockView({ courseId, block }: { courseId: string; b
   if (!src) return null;
   return (
     <figure className="cv2-figure">
-      <img src={src} alt={block.alt ?? block.caption ?? ""} loading="lazy" />
+      <img src={src} alt={block.alt ?? block.caption ?? ""} loading="lazy" decoding="async" />
       {block.caption && (
         <figcaption>
           <Markdown>{block.caption}</Markdown>

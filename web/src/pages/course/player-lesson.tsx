@@ -239,9 +239,11 @@ export function CourseLessonView({
         <article className="cv2-reader" data-active-lesson={activeEntry.lesson.id}>
           <header className="cv2-lesson-head">
             <div className="cv2-lesson-kicker">
-              Unit {activeEntry.unit.number} · {activeEntry.unit.title}
+              Unit {activeEntry.unit.number} · <InlineMathText text={activeEntry.unit.title} />
             </div>
-            <h1 className="cv2-lesson-h1">{activeEntry.lesson.title}</h1>
+            <h1 className="cv2-lesson-h1">
+              <InlineMathText text={activeEntry.lesson.title} />
+            </h1>
             {(activeEntry.lesson.subtitle || activeEntry.lesson.summary) && (
               <p className="cv2-lesson-lead">
                 <InlineMathText text={activeEntry.lesson.subtitle || activeEntry.lesson.summary || ""} />
@@ -326,7 +328,9 @@ export function CourseLessonView({
                   <ArrowLeft size={16} aria-hidden="true" />
                   <span className="cv2-step-text">
                     <span className="cv2-step-kicker">Previous lesson</span>
-                    <span className="cv2-step-title">{prevEntry.lesson.title}</span>
+                    <span className="cv2-step-title">
+                      <InlineMathText text={prevEntry.lesson.title} />
+                    </span>
                   </span>
                 </button>
               ) : (
@@ -347,7 +351,9 @@ export function CourseLessonView({
                 >
                   <span className="cv2-step-text">
                     <span className="cv2-step-kicker">Next lesson</span>
-                    <span className="cv2-step-title">{nextEntry.lesson.title}</span>
+                    <span className="cv2-step-title">
+                      <InlineMathText text={nextEntry.lesson.title} />
+                    </span>
                   </span>
                   <ArrowRight size={16} aria-hidden="true" />
                 </button>

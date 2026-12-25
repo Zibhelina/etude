@@ -3,6 +3,7 @@ import { BookOpen, Check, X } from "lucide-react";
 import type { CourseBundledDeck, CourseDeckStatus, CourseV2Manifest } from "@/lib/api/types/courses";
 import { navigate } from "@/lib/router";
 import { compactRailDeckTitle, enc } from "./player-helpers";
+import { InlineMathText } from "./widgets/math-label";
 
 export interface SyllabusListProps {
   manifest: CourseV2Manifest;
@@ -22,7 +23,7 @@ export function SyllabusList({
       {manifest.units.map((unit) => (
         <div key={unit.id}>
           <div className="cv2-rail-unit-label">
-            Unit {unit.number} · {unit.title}
+            Unit {unit.number} · <InlineMathText text={unit.title} />
           </div>
           <div className="cv2-rail-items">
             {unit.lessons.map((lesson) => {
@@ -42,7 +43,9 @@ export function SyllabusList({
                   >
                     {isDone && <Check size={11} strokeWidth={2.6} />}
                   </span>
-                  <span className="cv2-rail-item-title">{lesson.title}</span>
+                  <span className="cv2-rail-item-title">
+                    <InlineMathText text={lesson.title} />
+                  </span>
                 </button>
               );
             })}
@@ -77,7 +80,7 @@ export function RailQuizDecks({
         return (
           <div key={deck.id} className="cv2-rail-deck-row">
             <span className="cv2-rail-deck-name" title={deck.title}>
-              {compactRailDeckTitle(deck.title)}
+              <InlineMathText text={compactRailDeckTitle(deck.title)} />
             </span>
             {installed ? (
               <button

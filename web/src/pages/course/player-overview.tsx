@@ -132,7 +132,11 @@ export function CourseOverviewView({
                       ? "Start course"
                       : allDone
                         ? "Review from Start"
-                        : `Continue: ${nextLessonEntry.lesson.title}`}
+                        : (
+                          <>
+                            Continue: <InlineMathText text={nextLessonEntry.lesson.title} />
+                          </>
+                        )}
                   </span>
                 </button>
               </div>
@@ -160,7 +164,9 @@ export function CourseOverviewView({
                 return (
                   <article key={deck.id} className="cv2-deck-card" data-course-deck={deck.id}>
                     <div className="cv2-deck-card-head">
-                      <h3 className="cv2-deck-card-title">{deck.title}</h3>
+                      <h3 className="cv2-deck-card-title">
+                        <InlineMathText text={deck.title} />
+                      </h3>
                       <span className={`cv2-deck-pill${installed ? " is-installed" : ""}`}>
                         {installed ? (
                           <>
@@ -174,7 +180,11 @@ export function CourseOverviewView({
                         )}
                       </span>
                     </div>
-                    {deck.description && <p className="cv2-deck-card-desc">{deck.description}</p>}
+                    {deck.description && (
+                      <p className="cv2-deck-card-desc">
+                        <InlineMathText text={deck.description} />
+                      </p>
+                    )}
                     <div className="cv2-deck-card-foot">
                       <span className="cv2-deck-count">
                         {fmtNumber(itemCount)} {itemCount === 1 ? "card" : "cards"}
@@ -232,7 +242,9 @@ export function CourseOverviewView({
                   <header className="cv2-unit-head">
                     <div className="min-w-0">
                       <div className="cv2-unit-kicker">Unit {unit.number}</div>
-                      <h3 className="cv2-unit-title">{unit.title}</h3>
+                      <h3 className="cv2-unit-title">
+                        <InlineMathText text={unit.title} />
+                      </h3>
                       {unit.summary && (
                         <div className="cv2-unit-summary">
                           <Markdown>{unit.summary}</Markdown>
@@ -267,7 +279,9 @@ export function CourseOverviewView({
                             {isDone ? <Check size={13} strokeWidth={2.5} /> : idx + 1}
                           </span>
                           <span className="cv2-lesson-info">
-                            <span className="cv2-lesson-title">{lesson.title}</span>
+                            <span className="cv2-lesson-title">
+                              <InlineMathText text={lesson.title} />
+                            </span>
                             {(lesson.subtitle || lesson.summary) && (
                               <span className="cv2-lesson-sub">
                                 <InlineMathText text={lesson.subtitle || lesson.summary || ""} />

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HtmlFrame } from "@/editor/note-embed";
 import { etudeFetch } from "@/lib/transport";
 import { withBase } from "@/lib/router";
@@ -18,11 +18,12 @@ const BRIDGE_SCRIPT = `<script>(()=>{const send=t=>{if(navigator.userActivation&
  *  Inside a card (`!bare`): flatten inner `.ew-surface` cards so nested card-in-a-card borders never appear. */
 const BARE = `<style>body{padding:0}</style>`;
 
-function widgetBridge(bare: boolean, allowSend = true): string {
-  return widgetLookCss() + (allowSend ? BRIDGE_SCRIPT : "") + (bare ? BARE : IN_CARD_FLATTEN_CSS);
+function widgetBridge(bare: boolean, allowSend = true, inCard = false): string {
+  const surfaceCss = bare ? (inCard ? BARE + IN_CARD_FLATTEN_CSS : BARE) : IN_CARD_FLATTEN_CSS;
+  return widgetLookCss() + (allowSend ? BRIDGE_SCRIPT : "") + surfaceCss;
 }
 
-const DECLARATIVE_SPEC_KINDS = new Set([
+export const DECLARATIVE_SPEC_KINDS: ReadonlySet<string> = new Set([
   "tree",
   "graph",
   "plane",
@@ -32,6 +33,10 @@ const DECLARATIVE_SPEC_KINDS = new Set([
   "equation",
   "manim",
 ]);
+
+export function isDeclarativeSpecKind(kind: string): boolean {
+  return DECLARATIVE_SPEC_KINDS.has(kind);
+}
 const MANIM_SPEC_KINDS = new Set(["plane", "surface3d", "equation", "manim"]);
 
 function escapeInlineScript(s: string): string {
@@ -72,8 +77,17 @@ function loadEtudeManimRuntime(): Promise<string> {
   return manimRuntimePromise;
 }
 
+export interface SpecWidgetProps {
+  spec: Record<string, unknown>;
+  height?: number;
+  bare?: boolean;
+  allowSend?: boolean;
+  inCard?: boolean;
+  fallback?: ReactNode;
+}
+
 /** Lazy-loaded renderer for model-agnostic declarative JSON widget specs (`kind: tree | graph | plane | trace | plot | surface3d | equation | manim`). */
-function SpecWidget({ spec, height, bare = true }: { spec: Record<string, unknown>; height?: number; bare?: boolean }) {
+export function SpecWidget({ spec, height, bare = true, allowSend = true, inCard = false, fallback }: SpecWidgetProps) {
   const kind = typeof spec.kind === "string" ? spec.kind : "";
   const wantsManim = MANIM_SPEC_KINDS.has(kind);
   const [loaded, setLoaded] = useState<{ js: string; engine: "manim" | "base" } | null>(null);
@@ -131,8 +145,8 @@ function SpecWidget({ spec, height, bare = true }: { spec: Record<string, unknow
     return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="ew-spec-root"></div><script>${safeRuntime}</script><script>(()=>{try{${mountCall};}catch(e){var d=document.getElementById("ew-spec-root");if(d){d.className="ew-frame";d.textContent="Widget render error: "+(e&&e.message?e.message:String(e));}}})()</script></body></html>`;
   }, [loaded, loadError, spec]);
 
-  if (!html) return <Pending what="widget" />;
-  return <HtmlWidget html={html} height={height} bare={bare} />;
+  if (!html) return <>{fallback ?? <Pending what="widget" />}</>;
+  return <HtmlWidget html={html} height={height} bare={bare} allowSend={allowSend} inCard={inCard} fallback={fallback} />;
 }
 
 /** Host-side gate for widget postMessage `send` requests: requires user activation / recent widget interaction + cooldown. */
@@ -151,10 +165,24 @@ export function canWidgetAutoSend(opts: {
   return true;
 }
 
-function HtmlWidget({ html, height, bare = false, allowSend = true }: { html: string; height?: number; bare?: boolean; allowSend?: boolean }) {
+function HtmlWidget({
+  html,
+  height,
+  bare = false,
+  allowSend = true,
+  inCard = false,
+  fallback,
+}: {
+  html: string;
+  height?: number;
+  bare?: boolean;
+  allowSend?: boolean;
+  inCard?: boolean;
+  fallback?: ReactNode;
+}) {
   const { t } = useI18n();
   const send = useSend();
-  const head = useMemo(() => widgetBridge(bare, allowSend), [bare, allowSend]);
+  const head = useMemo(() => widgetBridge(bare, allowSend, inCard), [bare, allowSend, inCard]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const mountedAtRef = useRef(Date.now());
@@ -209,7 +237,7 @@ function HtmlWidget({ html, height, bare = false, allowSend = true }: { html: st
     >
       {/* Keep the reply visible while the sandbox document is in transit. The frame still
           gets its real width and height to measure against, without pushing text offscreen. */}
-      {!ready && <Pending what="widget" />}
+      {!ready && (fallback ?? <Pending what="widget" />)}
       <div className={ready ? undefined : "h-0 overflow-hidden invisible"} onLoadCapture={() => setReady(true)}>
         <HtmlFrame html={html} height={height ?? null} title={t("agent.rich.widgetTitle")} head={head} onMessage={handleMessage} onSize={() => setReady(true)} />
       </div>

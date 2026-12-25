@@ -18,6 +18,7 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
+  scroll-margin-top: 72px;
   box-sizing: border-box;
   background: var(--card);
   border: 1px solid var(--border);
@@ -63,10 +64,14 @@ html.dark .cb-block {
   margin: 0.45em 0;
 }
 
-.cb-md .katex-display {
+.cb-md .katex-display,
+.cb-solution .katex-display {
   margin: 0.6em 0;
+  max-width: 100%;
   overflow-x: auto;
   overflow-y: hidden;
+  padding-block: 4px;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cb-md-inline {
@@ -815,6 +820,8 @@ html.dark .cb-block {
 }
 
 .cb-solution {
+  min-width: 0;
+  max-width: 100%;
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid var(--et-hairline);
@@ -1492,17 +1499,133 @@ html.dark .cb-block {
   color: var(--foreground);
 }
 
+/* Calm loading skeleton for lazy mini-games (zero spinners) */
+.cb-game-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cb-skel-stage {
+  width: 100%;
+  height: 176px;
+  border-radius: var(--et-r-md);
+  background: color-mix(in oklab, var(--muted) 72%, var(--background));
+  border: 1px solid var(--et-hairline);
+  animation: cb-skel-pulse 1.8s ease-in-out infinite;
+}
+
+.cb-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cb-skel-btn {
+  display: block;
+  height: 36px;
+  border-radius: var(--et-r-control);
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  animation: cb-skel-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes cb-skel-pulse {
+  0%, 100% { opacity: 0.58; }
+  50% { opacity: 1; }
+}
+
 /* ==========================================================================
    Responsive Breakpoints (360px Phone -> 900px Desktop)
    ========================================================================== */
-@media (pointer: coarse) {
-  .cb-step-btn {
-    min-width: 40px;
-    min-height: 40px;
+@media (pointer: coarse), (max-width: 640px) {
+  .cb-video-icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
   }
+
+  .cb-video-speed-btn {
+    min-width: 48px;
+    min-height: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+
+  .cb-video-scrub-wrap {
+    min-height: 44px;
+    height: 44px;
+  }
+
+  .cb-chapter-pill {
+    min-height: 44px;
+    padding: 6px 12px;
+    touch-action: manipulation;
+  }
+
+  .cb-disclosure-btn {
+    min-height: 44px;
+    padding: 8px 0;
+  }
+
+  .cb-btn,
+  .cb-btn-sm {
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+
+  .cb-step-btn {
+    min-width: 44px;
+    min-height: 44px;
+    touch-action: manipulation;
+  }
+}
+
+@media (pointer: coarse) {
   .cb-ex-input {
     font-size: 16px;
   }
+}
+
+[data-device="phone"] .cb-video-icon-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+[data-device="phone"] .cb-video-speed-btn {
+  min-width: 48px;
+  min-height: 44px;
+  height: 44px;
+  touch-action: manipulation;
+}
+
+[data-device="phone"] .cb-video-scrub-wrap {
+  min-height: 44px;
+  height: 44px;
+}
+
+[data-device="phone"] .cb-chapter-pill {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+
+[data-device="phone"] .cb-disclosure-btn {
+  min-height: 44px;
+  padding: 8px 0;
+}
+
+[data-device="phone"] .cb-btn,
+[data-device="phone"] .cb-btn-sm {
+  min-height: 44px;
+}
+
+[data-device="phone"] .cb-step-btn {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 @media (max-width: 600px) {
@@ -1556,25 +1679,22 @@ html.dark .cb-block {
   }
 }
 
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .cb-video-controls {
-    gap: 5px;
+    flex-wrap: wrap;
+    gap: 6px 8px;
   }
 
-  .cb-video-icon-btn {
-    width: 32px;
-    height: 32px;
-  }
-
-  .cb-video-speed-btn {
-    min-width: 40px;
-    height: 32px;
-    padding: 0 6px;
-    font-size: 11.5px;
+  .cb-video-scrub-wrap {
+    order: -1;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
   }
 
   .cb-video-time {
-    font-size: 11px;
+    margin-right: auto;
+    font-size: 12px;
   }
 
   .cb-atom-row {
@@ -1583,10 +1703,20 @@ html.dark .cb-block {
   }
 }
 
-@media (max-width: 380px) {
-  .cb-video-controls {
-    flex-wrap: wrap;
-  }
+[data-device="phone"] .cb-video-controls {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+[data-device="phone"] .cb-video-scrub-wrap {
+  order: -1;
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+[data-device="phone"] .cb-video-time {
+  margin-right: auto;
 }
 
 /* Reduced motion compliance */

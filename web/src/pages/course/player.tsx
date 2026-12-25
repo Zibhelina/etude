@@ -34,6 +34,7 @@ import {
   type CourseV2ProgressState,
   type FlatLesson,
 } from "./player-helpers";
+import { InlineMathText } from "./widgets/math-label";
 import { CourseOverviewView } from "./player-overview";
 import { CourseLessonView } from "./player-lesson";
 import { MobileSyllabusSheet } from "./player-syllabus";
@@ -457,7 +458,7 @@ export function CourseV2Player({
 
         <div className="cv2-phone-header-mid">
           <div className="cv2-phone-header-title">
-            {activeEntry ? activeEntry.lesson.title : manifest.name}
+            {activeEntry ? <InlineMathText text={activeEntry.lesson.title} /> : manifest.name}
           </div>
           <div className="cv2-phone-header-sub">
             {activeEntry

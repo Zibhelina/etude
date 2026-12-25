@@ -355,6 +355,7 @@ export function CourseVideoBlockView({ courseId, block }: CourseVideoBlockViewPr
           onPointerDown={handleScrubPointerDown}
           onPointerMove={handleScrubPointerMove}
           onPointerUp={handleScrubPointerUp}
+          onPointerCancel={handleScrubPointerUp}
           onKeyDown={handleScrubKeyDown}
         >
           <div className="cb-video-track">

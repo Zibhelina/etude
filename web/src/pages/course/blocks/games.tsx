@@ -165,6 +165,56 @@ export const COURSE_GAME_REGISTRY: Readonly<Record<string, CourseGameRegistryEnt
     defaultTitle: "Cryptanalysis Attack Lab",
     Component: lazyGame(() => import("./game-cry-attack-lab"), "CryAttackLabGame"),
   },
+
+  // Convex Optimization
+  "cvx-problem-classifier": {
+    defaultTitle: "Canonical Problem Classifier",
+    Component: lazyGame(() => import("./game-cvx-problem-classifier"), "CvxProblemClassifierGame"),
+  },
+  "cvx-kkt-detective": {
+    defaultTitle: "KKT Detective",
+    Component: lazyGame(() => import("./game-cvx-kkt-detective"), "CvxKktDetectiveGame"),
+  },
+
+  // Discrete Mathematics & Proof
+  "dm-proof-architect": {
+    defaultTitle: "Proof Architect",
+    Component: lazyGame(() => import("./game-dm-proof-architect"), "DmProofArchitectGame"),
+  },
+  "dm-modular-vault": {
+    defaultTitle: "Modular Vault",
+    Component: lazyGame(() => import("./game-dm-modular-vault"), "DmModularVaultGame"),
+  },
+
+  // Thermal & Statistical Physics
+  "th-cycle-engineer": {
+    defaultTitle: "Cycle Engineer Challenge",
+    Component: lazyGame(() => import("./game-th-cycle-engineer"), "ThCycleEngineerGame"),
+  },
+  "th-entropy-oracle": {
+    defaultTitle: "Entropy Oracle Challenge",
+    Component: lazyGame(() => import("./game-th-entropy-oracle"), "ThEntropyOracleGame"),
+  },
+
+  // Neuroscience
+  "neu-synapse-dispatcher": {
+    defaultTitle: "Synapse Dispatcher",
+    Component: lazyGame(() => import("./game-neu-synapse-dispatcher"), "NeuSynapseDispatcherGame"),
+  },
+  "neu-circuit-diagnostician": {
+    defaultTitle: "Circuit Diagnostician",
+    Component: lazyGame(() => import("./game-neu-circuit-diagnostician"), "NeuCircuitDiagnosticianGame"),
+  },
+
+  // Causal Inference
+  "ci-dag-surgeon": {
+    defaultTitle: "DAG Surgeon",
+    Component: lazyGame(() => import("./game-ci-dag-surgeon"), "CiDagSurgeonGame"),
+  },
+  "ci-design-matcher": {
+    defaultTitle: "Research Design Matcher",
+    Component: lazyGame(() => import("./game-ci-design-matcher"), "CiDesignMatcherGame"),
+  },
 };
 
 export function isRegisteredCourseGame(gameType: string): boolean {

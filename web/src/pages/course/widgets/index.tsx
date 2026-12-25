@@ -70,6 +70,11 @@ const loadNetWidgets = () => import("./net-widgets");
 const loadDistWidgets = () => import("./dist-widgets");
 const loadSlWidgets = () => import("./sl-widgets");
 const loadCryWidgets = () => import("./cry-widgets");
+const loadCvxWidgets = () => import("./cvx-widgets");
+const loadDmWidgets = () => import("./dm-widgets");
+const loadThWidgets = () => import("./th-widgets");
+const loadNeuWidgets = () => import("./neu-widgets");
+const loadCiWidgets = () => import("./ci-widgets");
 
 // Lazy widget components (also exported for direct JSX reuse without eager bundling).
 export const EtudimWidget = lazyWidget(loadEtudimWidget, "EtudimWidget");
@@ -125,6 +130,26 @@ export const CryCipherModeLabWidget = lazyWidget(loadCryWidgets, "CryCipherModeL
 export const CryDhEccLabWidget = lazyWidget(loadCryWidgets, "CryDhEccLabWidget");
 export const CryRatchetLabWidget = lazyWidget(loadCryWidgets, "CryRatchetLabWidget");
 export const CryZkpLabWidget = lazyWidget(loadCryWidgets, "CryZkpLabWidget");
+export const CvxConjugateEpigraphLabWidget = lazyWidget(loadCvxWidgets, "CvxConjugateEpigraphLabWidget");
+export const CvxDualityKktLabWidget = lazyWidget(loadCvxWidgets, "CvxDualityKktLabWidget");
+export const CvxSvmMarginLabWidget = lazyWidget(loadCvxWidgets, "CvxSvmMarginLabWidget");
+export const CvxSolverRaceLabWidget = lazyWidget(loadCvxWidgets, "CvxSolverRaceLabWidget");
+export const DmLogicQuantifierLabWidget = lazyWidget(loadDmWidgets, "DmLogicQuantifierLabWidget");
+export const DmRelationHasseLabWidget = lazyWidget(loadDmWidgets, "DmRelationHasseLabWidget");
+export const DmEuclidModularLabWidget = lazyWidget(loadDmWidgets, "DmEuclidModularLabWidget");
+export const DmCardinalityBijectionLabWidget = lazyWidget(loadDmWidgets, "DmCardinalityBijectionLabWidget");
+export const ThMultiplicityLabWidget = lazyWidget(loadThWidgets, "ThMultiplicityLabWidget");
+export const ThCarnotEngineLabWidget = lazyWidget(loadThWidgets, "ThCarnotEngineLabWidget");
+export const ThBoltzmannPartitionLabWidget = lazyWidget(loadThWidgets, "ThBoltzmannPartitionLabWidget");
+export const ThIsingLatticeLabWidget = lazyWidget(loadThWidgets, "ThIsingLatticeLabWidget");
+export const NeuNernstGhkLabWidget = lazyWidget(loadNeuWidgets, "NeuNernstGhkLabWidget");
+export const NeuActionPotentialLabWidget = lazyWidget(loadNeuWidgets, "NeuActionPotentialLabWidget");
+export const NeuReceptiveFieldLabWidget = lazyWidget(loadNeuWidgets, "NeuReceptiveFieldLabWidget");
+export const NeuLtpPlasticityLabWidget = lazyWidget(loadNeuWidgets, "NeuLtpPlasticityLabWidget");
+export const CiDagBackdoorLabWidget = lazyWidget(loadCiWidgets, "CiDagBackdoorLabWidget");
+export const CiDidExplorerLabWidget = lazyWidget(loadCiWidgets, "CiDidExplorerLabWidget");
+export const CiIv2slsLabWidget = lazyWidget(loadCiWidgets, "CiIv2slsLabWidget");
+export const CiRddCutoffLabWidget = lazyWidget(loadCiWidgets, "CiRddCutoffLabWidget");
 
 /**
  * Central Course v2 Widget Registry.
@@ -211,6 +236,36 @@ export const COURSE_WIDGET_REGISTRY: Readonly<Record<string, LazyCourseWidget>> 
   "cry-dh-ecc-lab": CryDhEccLabWidget,
   "cry-ratchet-lab": CryRatchetLabWidget,
   "cry-zkp-lab": CryZkpLabWidget,
+
+  // Convex Optimization
+  "cvx-conjugate-epigraph-lab": CvxConjugateEpigraphLabWidget,
+  "cvx-duality-kkt-lab": CvxDualityKktLabWidget,
+  "cvx-svm-margin-lab": CvxSvmMarginLabWidget,
+  "cvx-solver-race-lab": CvxSolverRaceLabWidget,
+
+  // Discrete Mathematics & Proof
+  "dm-logic-quantifier-lab": DmLogicQuantifierLabWidget,
+  "dm-relation-hasse-lab": DmRelationHasseLabWidget,
+  "dm-euclid-modular-lab": DmEuclidModularLabWidget,
+  "dm-cardinality-bijection-lab": DmCardinalityBijectionLabWidget,
+
+  // Thermal & Statistical Physics
+  "th-multiplicity-lab": ThMultiplicityLabWidget,
+  "th-carnot-engine-lab": ThCarnotEngineLabWidget,
+  "th-boltzmann-partition-lab": ThBoltzmannPartitionLabWidget,
+  "th-ising-lattice-lab": ThIsingLatticeLabWidget,
+
+  // Neuroscience
+  "neu-nernst-ghk-lab": NeuNernstGhkLabWidget,
+  "neu-action-potential-lab": NeuActionPotentialLabWidget,
+  "neu-receptive-field-lab": NeuReceptiveFieldLabWidget,
+  "neu-ltp-plasticity-lab": NeuLtpPlasticityLabWidget,
+
+  // Causal Inference
+  "ci-dag-backdoor-lab": CiDagBackdoorLabWidget,
+  "ci-did-explorer-lab": CiDidExplorerLabWidget,
+  "ci-iv-2sls-lab": CiIv2slsLabWidget,
+  "ci-rdd-cutoff-lab": CiRddCutoffLabWidget,
 };
 
 export function isRegisteredCourseWidget(kind: string): boolean {

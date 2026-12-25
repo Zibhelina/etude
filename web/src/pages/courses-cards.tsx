@@ -40,6 +40,19 @@ import discreteMathCover from "../../../examples/courses/discrete-math/media/cov
 import thermalPhysicsCover from "../../../examples/courses/thermal-physics/media/cover.webp";
 import neuroscienceCover from "../../../examples/courses/neuroscience/media/cover.webp";
 import causalInferenceCover from "../../../examples/courses/causal-inference/media/cover.webp";
+import microeconomicsGameTheoryCover from "../../../examples/courses/microeconomics-game-theory/media/cover.webp";
+import organicChemistryCover from "../../../examples/courses/organic-chemistry/media/cover.webp";
+import quantumMechanicsCover from "../../../examples/courses/quantum-mechanics/media/cover.webp";
+import computerArchitectureCover from "../../../examples/courses/computer-architecture/media/cover.webp";
+import molecularCellBiologyCover from "../../../examples/courses/molecular-cell-biology/media/cover.webp";
+import musicTheoryHarmonyCover from "../../../examples/courses/music-theory-harmony/media/cover.webp";
+import financialMarketsValuationCover from "../../../examples/courses/financial-markets-valuation/media/cover.webp";
+import differentialEquationsCover from "../../../examples/courses/differential-equations/media/cover.webp";
+import compilersInterpretersCover from "../../../examples/courses/compilers-interpreters/media/cover.webp";
+import classicalMechanicsCover from "../../../examples/courses/classical-mechanics/media/cover.webp";
+import macroeconomicsMonetaryPolicyCover from "../../../examples/courses/macroeconomics-monetary-policy/media/cover.webp";
+import astrophysicsCosmologyCover from "../../../examples/courses/astrophysics-cosmology/media/cover.webp";
+import informationTheoryCover from "../../../examples/courses/information-theory/media/cover.webp";
 
 export const BUNDLED_COVERS: Record<string, string> = {
   "calculus-1": calculusCover,
@@ -60,6 +73,19 @@ export const BUNDLED_COVERS: Record<string, string> = {
   "thermal-physics": thermalPhysicsCover,
   neuroscience: neuroscienceCover,
   "causal-inference": causalInferenceCover,
+  "microeconomics-game-theory": microeconomicsGameTheoryCover,
+  "organic-chemistry": organicChemistryCover,
+  "quantum-mechanics": quantumMechanicsCover,
+  "computer-architecture": computerArchitectureCover,
+  "molecular-cell-biology": molecularCellBiologyCover,
+  "music-theory-harmony": musicTheoryHarmonyCover,
+  "financial-markets-valuation": financialMarketsValuationCover,
+  "differential-equations": differentialEquationsCover,
+  "compilers-interpreters": compilersInterpretersCover,
+  "classical-mechanics": classicalMechanicsCover,
+  "macroeconomics-monetary-policy": macroeconomicsMonetaryPolicyCover,
+  "astrophysics-cosmology": astrophysicsCosmologyCover,
+  "information-theory": informationTheoryCover,
 };
 
 export function courseSubject(c: InstalledCourseInfo): string | null {

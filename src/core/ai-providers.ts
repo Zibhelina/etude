@@ -3,7 +3,7 @@
 
 type ProviderLike = { kind: string; url?: string; baseUrl?: string; server?: string } | null | undefined;
 
-export type DirectProviderId = "anthropic" | "openai" | "gemini" | "groq" | "deepseek" | "xai";
+export type DirectProviderId = "anthropic" | "openai" | "gemini" | "groq" | "deepseek" | "xai" | "trustedrouter";
 
 export interface DirectProviderSpec {
   id: DirectProviderId;
@@ -129,6 +129,24 @@ export const DIRECT_PROVIDERS: readonly DirectProviderSpec[] = [
       { id: "grok-3-mini", name: "Grok 3 Mini", vision: false },
     ],
   },
+  {
+    id: "trustedrouter",
+    label: "TrustedRouter",
+    kind: "openai-chat",
+    url: "https://api.trustedrouter.com/v1/chat/completions",
+    modelsUrl: "https://api.trustedrouter.com/v1/models",
+    host: "api.trustedrouter.com",
+    apiKeyEnv: "TRUSTEDROUTER_API_KEY",
+    defaultModel: "deepseek/deepseek-v4-flash",
+    keyPlaceholder: "sk-tr-…",
+    docsUrl: "https://trustedrouter.com/console/api-keys?utm_source=etude",
+    fallbackModels: [
+      { id: "deepseek/deepseek-v4-flash", name: "DeepSeek V4 Flash", vision: false },
+      { id: "anthropic/claude-sonnet-5.5", name: "Claude Sonnet 5.5", vision: true },
+      { id: "openai/gpt-6-luna", name: "GPT-6 Luna", vision: true },
+      { id: "google/gemini-3.8-flash", name: "Gemini 3.8 Flash", vision: true },
+    ],
+  },
 ];
 
 export const DIRECT_PROVIDER_IDS: readonly DirectProviderId[] = DIRECT_PROVIDERS.map((p) => p.id);
@@ -234,6 +252,7 @@ const NAMES: Record<string, string> = {
   "api.groq.com": "Groq",
   "api.deepseek.com": "DeepSeek",
   "api.x.ai": "xAI",
+  "api.trustedrouter.com": "TrustedRouter",
   chatgpt: "ChatGPT (OpenAI)",
   "etude-cloud": "Etude AI (hosted)",
 };

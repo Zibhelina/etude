@@ -19,7 +19,7 @@ Every outbound network request Etude can make—and its default state:
 | --- | --- | --- | --- |
 | **Core study, Notebook, deterministic grading** | Active | None (100% local) | Nothing. Math, numeric, code (JS), cloze, MCQ, match, order, and occlusion grade locally. |
 | **Local AI (Ollama / LM Studio / llama.cpp / vLLM)** | Off | `127.0.0.1` / `localhost` | Nothing leaves your machine. |
-| **BYOK Direct AI (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI) & OpenRouter** | Off | Selected provider's HTTPS API | For grading: only that card's prepared fields, instruction cascade, and answer (plus drawing image if applicable; never `generator` or other cards). For Ask: chat messages and tool outputs you authorize. |
+| **BYOK Direct AI (Anthropic, OpenAI, Google Gemini, Groq, DeepSeek, xAI, TrustedRouter) & OpenRouter** | Off | Selected provider's HTTPS API | For grading: only that card's prepared fields, instruction cascade, and answer (plus drawing image if applicable; never `generator` or other cards). For Ask: chat messages and tool outputs you authorize. |
 | **ChatGPT Plus/Pro OAuth** | Off | `auth.openai.com`, `api.openai.com/v1/{models,responses}` | Same per-card grading context or Ask chat messages, authenticated via PKCE OAuth tokens. |
 | **Etude AI (hosted credits)** | Off | `sync.etude.study/v1/ai/*` → OpenRouter | Same per-card grading context or Ask messages, proxied to meter credits (cards and answers are not stored by Etude). |
 | **Voice STT / TTS in Ask** | Off | Local STT, direct STT, or OpenRouter audio endpoints | Only audio recorded for dictation or reply text you click **Read aloud** on; mobile non-local endpoints require explicit per-provider `aiConsent`. |

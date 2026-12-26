@@ -218,6 +218,7 @@ export type ModelProvider =
   | "groq"
   | "deepseek"
   | "xai"
+  | "trustedrouter"
   | "openrouter"
   | "local"
   | "custom"

@@ -37,7 +37,7 @@ export class AgentModels {
     this.modelCache = null;
   }
 
-  /** A model ref as a provider. Refs: `etude:<id>`, `chatgpt:<slug>`, `anthropic:<id>`, `openai:<id>`, `gemini:<id>`, `groq:<id>`, `deepseek:<id>`, `xai:<id>`, `openrouter:<id>`, `local:<id>`, `custom:<id>`; null means the feedback provider. */
+  /** A model ref as a provider. Refs: `etude:<id>`, `chatgpt:<slug>`, `anthropic:<id>`, `openai:<id>`, `gemini:<id>`, `groq:<id>`, `deepseek:<id>`, `xai:<id>`, `trustedrouter:<id>`, `openrouter:<id>`, `local:<id>`, `custom:<id>`; null means the feedback provider. */
   resolveModel(ref: string | null | undefined): ChatProvider {
     this.host.assertEnabled();
     const ai = this.etude.settings().ai;
@@ -102,7 +102,7 @@ export class AgentModels {
       return { ...fb, model, timeoutMs: Math.max(fb.timeoutMs ?? 0, 180_000) };
     }
     if (kind === "agent") throw new AgentError(`"${r}" is an external agent, not a chat model`, 409);
-    throw new AgentError(`unknown model "${r}" (use etude:<model>, chatgpt:<model>, anthropic:<model>, openai:<model>, gemini:<model>, groq:<model>, deepseek:<model>, xai:<model>, openrouter:<model>, local:<model>, custom:<model> or agent:<id>)`);
+    throw new AgentError(`unknown model "${r}" (use etude:<model>, chatgpt:<model>, anthropic:<model>, openai:<model>, gemini:<model>, groq:<model>, deepseek:<model>, xai:<model>, trustedrouter:<model>, openrouter:<model>, local:<model>, custom:<model> or agent:<id>)`);
   }
 
   private visionOf(ref: string): boolean {
@@ -134,7 +134,7 @@ export class AgentModels {
           : { Authorization: `Bearer ${apiKey}` };
       const res = await fetch(spec.modelsUrl, { headers, signal: AbortSignal.timeout(8_000) });
       if (res.ok) {
-        const body = (await res.json()) as { data?: { id?: unknown; display_name?: unknown }[] };
+        const body = (await res.json()) as { data?: { id?: unknown; name?: unknown; display_name?: unknown; supported_parameters?: unknown; architecture?: { input_modalities?: unknown } }[] };
         const raw = Array.isArray(body?.data) ? body.data : [];
         const skipRe =
           spec.id === "openai"
@@ -154,6 +154,13 @@ export class AgentModels {
           if (spec.id === "gemini" && id.startsWith("models/")) id = id.slice("models/".length);
           if (skipRe.test(id) || seen.has(id)) continue;
           seen.add(id);
+          if (spec.id === "trustedrouter") {
+            // Its list says what each model takes, so keep the ones that can call tools, as for OpenRouter.
+            if (!Array.isArray(m.supported_parameters) || !m.supported_parameters.includes("tools")) continue;
+            const inputs = m.architecture?.input_modalities;
+            parsed.push({ ref: `trustedrouter:${id}`, name: typeof m.name === "string" && m.name ? m.name : id, vision: Array.isArray(inputs) && inputs.includes("image") });
+            continue;
+          }
           const name = typeof m?.display_name === "string" && m.display_name.trim() ? m.display_name.trim() : id;
           const vision = spec.id === "anthropic" || spec.id === "gemini" || spec.id === "openai" || /vision|vl|4o|gpt-5|gpt-6|scout|maverick|grok-2-vision|grok-3/i.test(id);
           parsed.push({ ref: `${spec.id}:${id}`, name, vision });

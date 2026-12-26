@@ -254,12 +254,65 @@ test("Agent resolves direct and local model refs and discovers live local models
     assert.match(resolvedGemini.url, /generativelanguage\.googleapis\.com/);
     assert.equal(resolvedGemini.apiKeyEnv, "GEMINI_API_KEY");
 
-    for (const ref of ["anthropic:claude-sonnet-4-6", "openai:gpt-6-luna", "gemini:gemini-2.5-flash", "groq:llama-3.3-70b-versatile", "deepseek:deepseek-chat", "xai:grok-3", "local:qwen3:8b"]) {
+    for (const ref of ["anthropic:claude-sonnet-4-6", "openai:gpt-6-luna", "gemini:gemini-2.5-flash", "groq:llama-3.3-70b-versatile", "deepseek:deepseek-chat", "xai:grok-3", "trustedrouter:anthropic/claude-sonnet-5.5", "local:qwen3:8b"]) {
       assert.equal(isModelRef(ref), true, `isModelRef should accept ${ref}`);
     }
   } finally {
     e.close();
     await srv.close();
+  }
+});
+
+test("TrustedRouter lists its live tool-capable models and resolves refs to its own endpoint and key", async () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "etude-trustedrouter-"));
+  const e = await Etude.open(join(dir, "etude.db"), { home: dir });
+  e.updateSettings({ ai: { ...e.settings().ai, assistantEnabled: true, decision: null, feedback: null } });
+  const prevKey = process.env.TRUSTEDROUTER_API_KEY;
+  const prevFetch = globalThis.fetch;
+  process.env.TRUSTEDROUTER_API_KEY = "sk-tr-test";
+  let status = 200;
+  const asked: { url: string; auth: string | null }[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (!url.startsWith("https://api.trustedrouter.com/")) throw new Error("network is off in this test");
+    asked.push({ url, auth: new Headers(init?.headers).get("authorization") });
+    const row = (id: string, name: string, supported_parameters: string[], input_modalities: string[]) => ({ id, name, supported_parameters, architecture: { input_modalities } });
+    return Response.json(
+      {
+        object: "list",
+        data: [
+          row("anthropic/claude-sonnet-5.5", "Anthropic: Claude Sonnet 5.5", ["tools", "max_tokens"], ["text", "image"]),
+          row("deepseek/deepseek-v4-flash", "DeepSeek: DeepSeek V4 Flash", ["tools", "temperature"], ["text"]),
+          row("openai/gpt-image-2.6-flare", "GPT Image 2.6 Flare", [], ["text"]),
+        ],
+      },
+      { status },
+    );
+  }) as typeof fetch;
+  try {
+    const a = agentFor(e);
+    const live = (await a.models(true)).groups.find((g) => g.provider === "trustedrouter");
+    assert.deepEqual(live?.models, [
+      { ref: "trustedrouter:anthropic/claude-sonnet-5.5", name: "Anthropic: Claude Sonnet 5.5", vision: true },
+      { ref: "trustedrouter:deepseek/deepseek-v4-flash", name: "DeepSeek: DeepSeek V4 Flash", vision: false },
+    ]);
+    assert.deepEqual(asked, [{ url: "https://api.trustedrouter.com/v1/models", auth: "Bearer sk-tr-test" }]);
+
+    const resolved = a.resolveModel("trustedrouter:anthropic/claude-sonnet-5.5");
+    assert.equal(resolved.kind, "openai-chat");
+    assert.equal(resolved.url, "https://api.trustedrouter.com/v1/chat/completions");
+    assert.equal(resolved.model, "anthropic/claude-sonnet-5.5");
+    assert.equal(resolved.apiKeyEnv, "TRUSTEDROUTER_API_KEY");
+    assert.equal(aiProviderName(aiProviderId(resolved)!), "TrustedRouter");
+
+    status = 503;
+    const offline = (await a.models(true)).groups.find((g) => g.provider === "trustedrouter");
+    assert.equal(offline?.models[0].ref, "trustedrouter:deepseek/deepseek-v4-flash", "falls back to the curated list");
+  } finally {
+    globalThis.fetch = prevFetch;
+    if (prevKey === undefined) delete process.env.TRUSTEDROUTER_API_KEY;
+    else process.env.TRUSTEDROUTER_API_KEY = prevKey;
+    e.close();
   }
 });
 

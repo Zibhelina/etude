@@ -14,7 +14,7 @@ export type Hermes = Partial<LocalAgentDiscovery> & Pick<LocalAgentDiscovery, "a
 export type BrainGroupSeg = "chatgpt" | "api" | "local";
 export type Seg = "harness" | BrainGroupSeg;
 
-const API_MODEL_PROVIDERS = new Set<ModelProvider>(["etude", "anthropic", "openai", "gemini", "openrouter", "groq", "deepseek", "xai"]);
+const API_MODEL_PROVIDERS = new Set<ModelProvider>(["etude", "anthropic", "openai", "gemini", "openrouter", "groq", "deepseek", "xai", "trustedrouter"]);
 const LOCAL_MODEL_PROVIDERS = new Set<ModelProvider>(["local", "custom"]);
 
 export const SEGS: { id: Seg; label?: string; labelKey?: string }[] = [
@@ -60,7 +60,7 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 const refProvider = (ref: string | null | undefined): ModelProvider | null =>
-  (ref?.match(/^(etude|chatgpt|anthropic|openai|gemini|groq|deepseek|xai|openrouter|local|custom):/)?.[1] as ModelProvider | undefined) ?? null;
+  (ref?.match(/^(etude|chatgpt|anthropic|openai|gemini|groq|deepseek|xai|trustedrouter|openrouter|local|custom):/)?.[1] as ModelProvider | undefined) ?? null;
 
 export const brainGroupOf = (ref: string | null | undefined): BrainGroupSeg | null => {
   const p = refProvider(ref);

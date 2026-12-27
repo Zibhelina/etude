@@ -182,7 +182,28 @@ async function check(width, height) {
         "daily"
       );
       const tomorrowNum = String(Number(dates[0].split("-")[2]));
-      await activate(page.locator(".cal-p-date-cell").getByText(tomorrowNum, { exact: true }).first());
+      const selectTomorrow = async () => {
+        const todayMonth = await page.evaluate(() => {
+          const d = new Date();
+          return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        });
+        const nextMonth = dates[0].slice(0, 7) !== todayMonth;
+        const weekCell = page.locator(".cal-p-date-cell.is-current-week").filter({ has: page.locator("b", { hasText: new RegExp(`^${tomorrowNum}$`) }) }).first();
+        if (!nextMonth && (await weekCell.count()) && (await weekCell.isVisible())) {
+          await activate(weekCell);
+          return;
+        }
+        const monthToggle = page.locator(".cal-p-month-toggle");
+        if ((await monthToggle.getAttribute("aria-expanded")) !== "true") {
+          await activate(monthToggle);
+        }
+        if (nextMonth) {
+          await activate(page.locator(".cal-p-month-step").last());
+        }
+        const monthCell = page.locator(".cal-p-date-cell:not(.is-outside)").filter({ has: page.locator("b", { hasText: new RegExp(`^${tomorrowNum}$`) }) }).first();
+        await activate(monthCell);
+      };
+      await selectTomorrow();
       await page.getByText(series, { exact: true }).first().waitFor();
       await activate(page.getByText(series, { exact: true }).first());
       await activate(button("Edit"));
@@ -195,7 +216,7 @@ async function check(width, height) {
         "one"
       );
       await page.reload();
-      await activate(page.locator(".cal-p-date-cell").getByText(tomorrowNum, { exact: true }).first());
+      await selectTomorrow();
       await page.getByText(changed, { exact: true }).first().waitFor();
       await activate(page.getByText(changed, { exact: true }).first());
       await activate(button("Delete"));

@@ -1086,7 +1086,7 @@ async function parityFeatures(p, url, root, ctx) {
     await p.locator(".db-pop .db-settings-nav button[title='Close']").click();
     await p.waitForTimeout(300);
     const todayCell = root.locator('[data-day="' + day(0) + '"]');
-    await todayCell.hover();
+    await todayCell.locator("span").first().hover();
     const countBeforeCalAdd = (await readDb()).rows.length;
     await todayCell.locator("button.db-hover").click();
     await p.locator(".db-peek").waitFor();

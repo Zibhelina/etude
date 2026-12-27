@@ -481,6 +481,7 @@ export function mkdtempSync(prefix: string) {
 }
 
 export const chmodSync = () => {};
+export const constants = { O_RDONLY: 0, O_NOFOLLOW: 0 };
 
 const fds = new Map<number, { path: string; chunks: Uint8Array[] }>();
 let nextFd = 3;
@@ -488,6 +489,11 @@ export function openSync(path: string, _flags?: unknown) {
   const fd = nextFd++;
   fds.set(fd, { path: norm(path), chunks: [] });
   return fd;
+}
+export function fstatSync(fd: number) {
+  const f = fds.get(fd);
+  if (!f) throw err("EBADF", "fstat", String(fd));
+  return statSync(f.path);
 }
 export function writeSync(fd: number, data: unknown) {
   const b = bytes(data);
@@ -510,4 +516,4 @@ export function closeSync(fd: number) {
   writeFileSync(f.path, all);
 }
 
-export default { existsSync, realpathSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, rmSync, unlinkSync, statSync, lstatSync, readdirSync, copyFileSync, mkdtempSync, chmodSync, openSync, writeSync, fsyncSync, closeSync, readSync };
+export default { existsSync, realpathSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, renameSync, rmSync, unlinkSync, statSync, lstatSync, fstatSync, readdirSync, copyFileSync, mkdtempSync, chmodSync, constants, openSync, writeSync, fsyncSync, closeSync, readSync };

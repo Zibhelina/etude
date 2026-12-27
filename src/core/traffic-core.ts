@@ -55,9 +55,9 @@ export function resolveTrafficPrecedence({ override, env = {}, automated, persis
 
 // Apply the same redaction before the window sends a report to the core and before the core stores it.
 const MODULE = /^(?:web\/src|src\/(?:core|server|cli|browser|shared)|desktop|runtime|assets|node_modules)\/(?:[@\w.-]+\/)*[\w.-]+\.[cm]?[jt]sx?$/;
-const URL_LOCATION = /(\b(?!file:)[a-z][\w+.-]*:\/\/[^\s"<>)]*)/gi;
+const URL_LOCATION = /((?<![\w+.-])(?!file:)[a-z][\w+.-]*:\/\/[^\s"<>)]*)/gi;
 // Unquoted file paths can contain spaces. Stop at frame boundaries or the next location.
-const FILE_LOCATION = /(?:\bfile:\/\/|(?:\b[a-z]:|~|\.\.?)?[\\/]+|\b(?:node:)?[\w.-]+[\\/])(?=\S)[^\n\r"<>]*?(?::\d+:\d+(?=\s|[),]|$)|(?=[\n\r"<>]|\)(?:\s|$)|\s+(?:[a-z]:[\\/]|~?[\\/])|$))/gi;
+const FILE_LOCATION = /(?:\bfile:\/\/|(?:\b[a-z]:|~|\.\.?)?[\\/]+|(?<![\w.-])(?:node:)?[\w.-]+[\\/])(?=\S)[^\n\r"<>]*?(?::\d+:\d+(?=\s|[),]|$)|(?=[\n\r"<>]|\)(?:\s|$)|(?<!\s)\s+(?:[a-z]:[\\/]|~?[\\/])|$))/gi;
 const POSITION = /:\d+:\d+$/;
 // Also cover bare file names in exceptions and host names in DNS errors. Leave method calls intact.
 const BARE_NAME = /(?<![\p{L}\p{N}_./-])[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*\.[a-z]{2,24}(?![\w.-]|\s*\()/giu;

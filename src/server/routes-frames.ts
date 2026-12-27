@@ -28,8 +28,25 @@ function vendorPath(name: string): string | null {
   return null;
 }
 
-function withAppCsp(res: Response, path: string, appCsp: string): Response {
-  if (path.endsWith(".html")) res.headers.set("Content-Security-Policy", appCsp);
+export function isEmbedRoute(reqUrl: string): boolean {
+  try {
+    if (new URL(reqUrl).pathname !== "/embed") return false;
+    const m = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]+([^?#]*)/i.exec(reqUrl);
+    return m?.[1] === "/embed";
+  } catch {
+    return false;
+  }
+}
+
+function withAppCsp(res: Response, filePath: string, reqUrl: string, appCsp: string, embedAppCsp: string): Response {
+  if (/\.html?$/i.test(filePath)) {
+    if (isEmbedRoute(reqUrl)) {
+      res.headers.set("Content-Security-Policy", embedAppCsp);
+    } else {
+      res.headers.set("Content-Security-Policy", appCsp);
+      res.headers.set("X-Frame-Options", "DENY");
+    }
+  }
   return res;
 }
 
@@ -64,6 +81,7 @@ const DOCS_MAX_BYTES = 64 * 1024 * 1024;
 
 export function frameRoutes(app: Hono, ctx: RouteContext) {
   const { etude, opts, appCsp } = ctx;
+  const embedAppCsp = ctx.embedAppCsp ?? appCsp.replace(/;\s*frame-ancestors\s+[^;]+/i, "");
   const plugins = pluginsFor(etude);
   const courses = coursesFor(etude);
 
@@ -279,11 +297,13 @@ export function frameRoutes(app: Hono, ctx: RouteContext) {
               stat: st,
             }),
             full,
+            c.req.url,
             appCsp,
+            embedAppCsp,
           );
         }
       }
-      return withAppCsp(sendFile(c, join(dist, "index.html")), "index.html", appCsp);
+      return withAppCsp(sendFile(c, join(dist, "index.html")), "index.html", c.req.url, appCsp, embedAppCsp);
     });
   }
 }

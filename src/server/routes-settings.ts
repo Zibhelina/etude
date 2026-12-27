@@ -1,4 +1,5 @@
 // Settings, themes, media, cleanup, packs/Anki import-export, view remote and telemetry API routes. ChatGPT sign-in, plugins and courses register from their own files.
+import { createHmac } from "node:crypto";
 import type { Hono } from "hono";
 import { EtudeError, type Etude } from "../core/engine.ts";
 import type { ConnectLocalAgent, SettingsPatch } from "../core/settings-contract.ts";
@@ -12,7 +13,7 @@ import { isEventName, isStreamEventName, resetTelemetryId, telemetryFor, type De
 import { writeTrafficConfig } from "../core/traffic.ts";
 import { viewCommandsAfter, viewDir, viewQueueStamp, writeViewState, type ViewPane, type ViewShell } from "../core/view-remote.ts";
 import { body, MAX_IMPORT_JSON_BYTES, mimeEssence, readBody } from "./http.ts";
-import { scopeOf, VERSION } from "./route-ctx.ts";
+import { scopeOf, VERSION, type AppOptions } from "./route-ctx.ts";
 import { chatGptRoutes } from "./routes-chatgpt.ts";
 import { extensionRoutes } from "./routes-extensions.ts";
 import { getViewOwner, setViewOwner } from "./view-owner.ts";
@@ -20,7 +21,9 @@ import { getViewOwner, setViewOwner } from "./view-owner.ts";
 /** Largest .apkg upload accepted. */
 const MAX_ANKI_UPLOAD = 2 * 1024 ** 3;
 
-export function settingsRoutes(app: Hono, etude: Etude) {
+const HANDSHAKE_NONCE_RE = /^[0-9a-f]{16,64}$/i;
+
+export function settingsRoutes(app: Hono, etude: Etude, opts: AppOptions = {}) {
   // --------------------------------------------------------------- media
   // The database doesn't change when only a file is added, so the clean-up report is dropped here.
   let cleanupCache: { stamp: string; at: number; body: { leftover: ReturnType<Etude["leftoverReport"]>; media: { count: number; bytes: number; files: { path: string; bytes: number }[] } } } | null = null;
@@ -134,6 +137,11 @@ export function settingsRoutes(app: Hono, etude: Etude) {
         [s.ai.decision?.apiKeyEnv, chatProviderKeyEnv(s.ai.feedback), chatProviderKeyEnv(s.ai.vision), ...ALL_PROVIDER_KEY_ENVS].filter(Boolean) as string[],
       ),
     ];
+    const nonce = c.req.query("handshake");
+    const engineProof =
+      opts.handshakeSecret && typeof nonce === "string" && HANDSHAKE_NONCE_RE.test(nonce)
+        ? createHmac("sha256", opts.handshakeSecret).update(nonce).digest("hex")
+        : undefined;
     return c.json({
       ...s,
       keyStatus: Object.fromEntries(keys.map((k) => [k, !!process.env[k]?.trim()])),
@@ -145,6 +153,7 @@ export function settingsRoutes(app: Hono, etude: Etude) {
       navigationPending: etude.db.navigationPending,
       feedbackReady: etude.gradingReady(s.ai.feedback),
       itemEditReady: s.ai.assistantEnabled !== false && etude.gradingReady(s.ai.feedback),
+      ...(engineProof ? { engineProof } : {}),
     });
   });
   app.get("/api/defaults", (c) => c.json(etude.defaultPreset()));

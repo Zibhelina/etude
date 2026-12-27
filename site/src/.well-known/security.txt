@@ -1,0 +1,6 @@
+Contact: mailto:hello@etude.study
+Contact: https://github.com/Zibhelina/etude/security/advisories/new
+Policy: https://github.com/Zibhelina/etude/blob/main/SECURITY.md
+Canonical: https://etude.study/.well-known/security.txt
+Preferred-Languages: en, pt
+Expires: 2027-12-27T23:59:59Z

@@ -7,6 +7,11 @@
 // load and card-frame.tsx puts it on the frame's own scripts (frame-local.ts marks where). The
 // frame's own policy (src/server/frame.ts) still applies on top. 'unsafe-eval' and blob: stay for
 // cards (code graders, plots, worker-backed types); the bundle itself uses neither.
+//
+// `frame-ancestors` is intentionally omitted here: per the CSP spec, `<meta http-equiv>` ignores
+// `frame-ancestors` and logs a warning, and static hosting cannot set per-route HTTP headers
+// without breaking `/embed`. The Node server enforces `frame-ancestors 'none'` and
+// `X-Frame-Options: DENY` on all non-`/embed` HTML routes (src/server/app.ts).
 (function () {
   var bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);

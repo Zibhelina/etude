@@ -362,4 +362,13 @@ test("desktop packaging & boot hardening contracts hold", () => {
   assert.match(smoke, /examples", "courses", "calculus-1", "course\.json"/);
   assert.match(smoke, /"course", "install-bundled", "calculus-1"/);
   assert.match(mainMjs, /new URL\("\.\.\/src\/", import\.meta\.url\)\.href/);
+
+  const aur = readFileSync(join(ROOT, ".github", "workflows", "aur.yml"), "utf8");
+  assert.doesNotMatch(aur, /ssh-keyscan/);
+  assert.match(aur, /aur\.archlinux\.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA\/k2g6NcyV5jmqwJ2s\+zpgZGZ7tpLIcN/);
+  assert.match(aur, /StrictHostKeyChecking yes/);
+  assert.match(aur, /UserKnownHostsFile ~\/\.ssh\/known_hosts/);
+  assert.match(aur, /\[\[\s*!\s*"\$TAG"\s*=~\s*\^v\[0-9\]\+\\\.\[0-9\]\+\\\.\[0-9\]\+\$\s*\]\]/);
+  assert.match(aur, /\[\[\s*!\s*"\$sum"\s*=~\s*\^\[0-9a-f\]\{64\}\$\s*\]\]/);
+  assert.doesNotMatch(aur, /sed -i/);
 });

@@ -154,6 +154,22 @@ test("WebSocket handshake enforces Host, Origin, and bearer token checks", async
   assert.equal(await rawUpgrade(port, "/api/ws", { Origin: "capacitor://localhost", Authorization: "Bearer secret-ws-token" }), 101);
 });
 
+test("tokenless /api/ws rejects other loopback ports and requires exact Origin/Host match", async (t) => {
+  const { port } = await startTestServer(t);
+
+  // Another loopback port or mismatched loopback host -> 403
+  assert.equal(await rawUpgrade(port, "/api/ws", { Origin: "http://localhost:5173" }), 403);
+  assert.equal(await rawUpgrade(port, "/api/ws", { Origin: "http://127.0.0.1:5173" }), 403);
+  assert.equal(await rawUpgrade(port, "/api/ws", { Origin: "http://[::1]:5173" }), 403);
+  assert.equal(await rawUpgrade(port, "/api/ws", { Origin: `http://localhost:${port}` }), 403);
+  // Exact same host+port origin -> 101
+  assert.equal(await rawUpgrade(port, "/api/ws", { Origin: `http://127.0.0.1:${port}` }), 101);
+  // Vite dev proxy preserves original Host header -> exact match succeeds
+  assert.equal(await rawUpgrade(port, "/api/ws", { Host: "localhost:4611", Origin: "http://localhost:4611" }), 101);
+  // Native Capacitor shell origin still allowed
+  assert.equal(await rawUpgrade(port, "/api/ws", { Origin: "capacitor://localhost" }), 101);
+});
+
 test("multiplexed /api/ws delivers view commands, owner changes, and non-blocking wait=0 fallback", async (t) => {
   const { e, base, wsBase } = await startTestServer(t);
   const ws = await openWs(`${wsBase}/api/ws`);

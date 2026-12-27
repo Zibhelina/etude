@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +25,7 @@ command({
   async run(ctx) {
     const { serve } = await import("@hono/node-server");
     const { createApp } = await import("../../server/app.ts");
+    const { removeServeHandshake, writeServeHandshake } = await import("../../server/handshake.ts");
     const { attachRealtimeWs } = await import("../../server/realtime.ts");
     const port = ctx.flags.port ?? Number(process.env.ETUDE_PORT ?? 4610);
     const host = ctx.flags.host ?? process.env.ETUDE_HOST ?? "127.0.0.1";
@@ -34,14 +36,29 @@ command({
     let detachRealtime: (() => void) | null = null;
     const allowHosts = [...(ctx.flags["allow-host"] ?? []), ...(process.env.ETUDE_ALLOW_HOSTS ?? "").split(",")].map((h: string) => h.trim()).filter(Boolean);
     const localOnly = host === "127.0.0.1" || host === "localhost";
-    const app = createApp(ctx.e, { token, allowHosts, localOnly, webDist: ctx.flags.dev ? null : existsSync(dist) ? dist : null, onRestart: () => restart(server, ctx, detachRealtime) });
+    const handshakeSecret = localOnly && !token ? randomBytes(32).toString("hex") : undefined;
+    const app = createApp(ctx.e, { token, allowHosts, localOnly, handshakeSecret, webDist: ctx.flags.dev ? null : existsSync(dist) ? dist : null, onRestart: () => restart(server, ctx, detachRealtime) });
     // Anonymous error reports and usage counts (Settings → Privacy) go out only from the desktop app's engine, or when
     // ETUDE_TELEMETRY=1 asks for it. A plain `etude serve` (an agent, a script, a server) sends nothing.
     const { startTelemetry, telemetryAllowed } = await import("../../core/telemetry.ts");
     if (process.env.ETUDE_APP === "desktop" || /^(1|on|true|yes)$/i.test(process.env.ETUDE_TELEMETRY ?? "")) {
       if (telemetryAllowed() && !ctx.flags.dev) startTelemetry(ctx.e);
     }
+    const cleanupHandshake = () => {
+      if (handshakeSecret) removeServeHandshake(ctx.dbPath, handshakeSecret);
+    };
+    if (handshakeSecret) {
+      ctx.e.onClose(cleanupHandshake);
+      process.once("exit", cleanupHandshake);
+    }
     server = serve({ fetch: app.fetch, port, hostname: host }, (info) => {
+      if (handshakeSecret) {
+        try {
+          writeServeHandshake(ctx.dbPath, { pid: process.pid, port: info.port, dbPath: ctx.dbPath, secret: handshakeSecret });
+        } catch (err) {
+          ctx.note(`handshake: ${(err as Error).message}`);
+        }
+      }
       ctx.note(`etude ${ctx.flags.dev ? "api (dev) " : ""}on http://${host}:${info.port}  db ${ctx.dbPath}`);
     });
     detachRealtime = attachRealtimeWs(server, ctx.e, { token, allowHosts, localOnly });

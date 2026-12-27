@@ -27,12 +27,7 @@ import { frameRoutes } from "./routes-frames.ts";
 
 export type { AppOptions };
 
-/**
- * The app page's own policy. Only the app's bundled scripts run here; card code runs in sandboxed
- * frames loaded by URL (/frame/<type>, /frame-doc/<id>), which carry their own policy. Embeds stay
- * framable by other apps, so there is no frame-ancestors.
- */
-export const APP_CSP = [
+const BASE_APP_CSP_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
@@ -46,7 +41,17 @@ export const APP_CSP = [
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
-].join("; ");
+];
+
+/** Policy for /embed pages, which stay framable by notes and external widgets. */
+export const EMBED_APP_CSP = BASE_APP_CSP_DIRECTIVES.join("; ");
+
+/**
+ * The app page's own policy. Only the app's bundled scripts run here; card code runs in sandboxed
+ * frames loaded by URL (/frame/<type>, /frame-doc/<id>), which carry their own policy.
+ * Disallows framing everywhere except /embed (which uses EMBED_APP_CSP).
+ */
+export const APP_CSP = [...BASE_APP_CSP_DIRECTIVES, "frame-ancestors 'none'"].join("; ");
 
 /**
  * Native Capacitor shell origins allowed to reach this server cross-origin when the phone app uses it as its remote
@@ -417,10 +422,10 @@ export function createApp(etude: Etude, opts: AppOptions = {}) {
   notificationRoutes(app, etude);
   calendarRoutes(app, etude);
   studyRoutes(app, etude);
-  settingsRoutes(app, etude);
+  settingsRoutes(app, etude, opts);
   agentRoutes(app, etude, opts);
   marketRoutes(app, etude, opts);
-  frameRoutes(app, { etude, opts, appCsp: APP_CSP });
+  frameRoutes(app, { etude, opts, appCsp: APP_CSP, embedAppCsp: EMBED_APP_CSP });
 
   return app;
 }

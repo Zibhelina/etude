@@ -131,6 +131,28 @@ test("redaction keeps only rooted app modules and removes network identifiers", 
   assert.equal(scrub(cleanInputs.join("\n")), cleanInputs.join("\n"));
 });
 
+test("telemetry: scrub stays linear on 64 KB adversarial inputs (no ReDoS blowup)", () => {
+  const cases: Array<[string, string]> = [
+    ["long url", "a://" + "x".repeat(64_000)],
+    ["repeated dots", "a.".repeat(32_000)],
+    ["repeated dots + digit", "a.".repeat(32_000) + "1"],
+    ["repeated dots + scheme", "a.".repeat(32_000) + "://secret"],
+    ["path + spaces", "/a" + " ".repeat(64_000)],
+    ["unclosed tags", "<".repeat(64_000)],
+    ["email dots", "a@" + "b.".repeat(32_000)],
+    ["at frame dots", "at " + "a.".repeat(32_000)],
+  ];
+  for (const [label, input] of cases) {
+    const t0 = performance.now();
+    const out = scrub(input);
+    const dt = performance.now() - t0;
+    assert.ok(dt < 250, `${label} took ${dt.toFixed(1)} ms (possible ReDoS)`);
+    if (label === "long url" || label === "repeated dots + scheme") {
+      assert.equal(out, "<url>", label);
+    }
+  }
+});
+
 test("telemetry: fingerprints ignore line numbers, build hashes and numbers in the message", () => {
   const a = fingerprint("window.error", "TypeError: x[3] is undefined", "at f (http://127.0.0.1:4610/assets/index-AbC12345.js:10:20)\nat g (index.js:3:4)");
   const b = fingerprint("window.error", "TypeError: x[7] is undefined", "at f (http://127.0.0.1:4611/assets/index-ZZZ98765.js:99:1)\nat g (index.js:8:9)");

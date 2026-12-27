@@ -26,21 +26,40 @@ jobs:
         with:
           persist-credentials: false
       - name: Update and push the recipe
+        shell: bash
         env:
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
+          set -euo pipefail
           if [ -z "$AUR_SSH_KEY" ]; then echo "No AUR_SSH_KEY secret yet: skipping."; exit 0; fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag: $TAG" >&2
+            exit 1
+          fi
           pacman -Syu --noconfirm --needed git openssh
-          version=${TAG#v}
+          version="${TAG#v}"
           curl -fsSL -o etude.deb "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/Etude-linux-amd64.deb"
           sum=$(sha256sum etude.deb | cut -d' ' -f1)
-          mkdir -p ~/.ssh && printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
-          printf 'Host aur.archlinux.org\n  IdentityFile ~/.ssh/aur\n  User aur\n' > ~/.ssh/config
-          ssh-keyscan aur.archlinux.org >> ~/.ssh/known_hosts
+          if [[ ! "$sum" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid sha256sum output: $sum" >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          # Pinned official Arch AUR Ed25519 host key (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4).
+          printf 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN\n' > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          printf 'Host aur.archlinux.org\n  IdentityFile ~/.ssh/aur\n  User aur\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n' > ~/.ssh/config
+          chmod 600 ~/.ssh/config
           git clone ssh://aur@aur.archlinux.org/etude-bin.git aur
           cp desktop/aur/PKGBUILD aur/PKGBUILD
-          sed -i "s/^pkgver=.*/pkgver=$version/; s/^pkgrel=.*/pkgrel=1/; s/^sha256sums=.*/sha256sums=('$sum')/" aur/PKGBUILD
+          VERSION="$version" SUM="$sum" awk '
+            /^pkgver=/ { print "pkgver=" ENVIRON["VERSION"]; next }
+            /^pkgrel=/ { print "pkgrel=1"; next }
+            /^sha256sums=/ { print sprintf("sha256sums=(%c%s%c)", 39, ENVIRON["SUM"], 39); next }
+            { print }
+          ' aur/PKGBUILD > aur/PKGBUILD.tmp && mv aur/PKGBUILD.tmp aur/PKGBUILD
           useradd -m builder && chown -R builder aur
           su builder -c "cd aur && makepkg --printsrcinfo > .SRCINFO"
           cd aur

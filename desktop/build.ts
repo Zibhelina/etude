@@ -68,6 +68,7 @@ writeFileSync(
       desktopName: "etude-desktop.desktop",
       dependencies: { ...pkg.dependencies, ...desktopPkg.dependencies },
       optionalDependencies: pkg.optionalDependencies,
+      ...(desktopPkg.overrides ? { overrides: desktopPkg.overrides } : {}),
       // How this build updates on a Mac: by itself once signed, else through a link.
       etudeDesktop: { macSigned: signed },
     },

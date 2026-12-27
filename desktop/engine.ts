@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { join, resolve } from "node:path";
 import type { UtilityProcess } from "electron";
-import { choose, collectionPath, freePort, lastError, portUnusable, probe, probeAt, usualPort } from "./find.ts";
+import { choose, collectionPath, freePort, lastError, portUnusable, probe, probeAt, probeLocal, usualPort } from "./find.ts";
 import { StartupError } from "./startup-error.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -108,13 +108,13 @@ export class Engine {
     }
     const collection = collectionPath(o.env);
     const usual = usualPort(o.env);
-    let found = await probe(usual);
+    let found = await probeLocal(usual, collection);
     // A running engine on the usual port can be momentarily busy under load: retry before giving up, and never
     // spawn a second engine against the same live collection on a timeout.
     for (let attempt = 1; found.kind === "timeout" && attempt <= 3; attempt++) {
       o.log(`port ${usual} timed out; retrying probe (${attempt}/3)`);
       await sleep(1000);
-      found = await probe(usual);
+      found = await probeLocal(usual, collection);
     }
     if (found.kind === "timeout") {
       throw new StartupError("engineTimeout", "the engine didn't answer within 30 seconds");

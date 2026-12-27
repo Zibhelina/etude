@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Etude } from "../src/core/engine.ts";
 import { createApp } from "../src/server/app.ts";
+import { isEmbedRoute } from "../src/server/routes-frames.ts";
 import { stampScriptNonce } from "../web/src/lib/frame-nonce.ts";
 
 test("app page has a strict CSP; card documents (saved and unsaved) are sandboxed", async (t) => {
@@ -17,10 +18,41 @@ test("app page has a strict CSP; card documents (saved and unsaved) are sandboxe
   writeFileSync(join(dist, "assets", "a.js"), "1");
   const app = createApp(e, { webDist: dist });
 
-  const csp = (await app.request("/decks")).headers.get("content-security-policy") ?? "";
+  const decksRes = await app.request("/decks");
+  const csp = decksRes.headers.get("content-security-policy") ?? "";
   assert.match(csp, /script-src 'self'(;|$)/, "no inline or eval scripts on the app page");
   assert.match(csp, /object-src 'none'/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(decksRes.headers.get("x-frame-options"), "DENY");
   assert.equal((await app.request("/assets/a.js")).headers.get("content-security-policy"), null);
+  assert.equal((await app.request("/assets/a.js")).headers.get("x-frame-options"), null);
+
+  for (const appPath of [
+    "/",
+    "/settings",
+    "/notes",
+    "/index.html",
+    "/embed/",
+    "/embed/widget",
+    "/embed/..%2fsettings",
+    "//embed",
+    "/%65mbed",
+    "/embed/../settings",
+  ]) {
+    const res = await app.request(appPath);
+    assert.match(res.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/, appPath);
+    assert.equal(res.headers.get("x-frame-options"), "DENY", appPath);
+  }
+  assert.equal(isEmbedRoute("http://localhost/./embed"), false);
+  assert.equal(isEmbedRoute("http://localhost/embed"), true);
+  assert.equal(isEmbedRoute("http://localhost/embed?card=1&host=note"), true);
+  for (const embedPath of ["/embed", "/embed?card=1&host=note"]) {
+    const res = await app.request(embedPath);
+    const embedCsp = res.headers.get("content-security-policy") ?? "";
+    assert.match(embedCsp, /script-src 'self'(;|$)/, embedPath);
+    assert.doesNotMatch(embedCsp, /frame-ancestors/, embedPath);
+    assert.equal(res.headers.get("x-frame-options"), null, embedPath);
+  }
 
   assert.equal((await app.request("/frame/basic")).headers.get("content-security-policy"), "sandbox allow-scripts");
   const made = await (await app.request("/api/frame-doc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ html: "<p>draft</p>" }) })).json();

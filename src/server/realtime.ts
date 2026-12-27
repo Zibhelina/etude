@@ -202,8 +202,7 @@ export function attachRealtimeWs(server: UpgradeEmitter, etude: Etude, opts: App
             const normHost = rawHost ? normalizeHostForProtocol(rawHost, o.protocol) : "";
             const normFwd = validFwd ? normalizeHostForProtocol(validFwd, o.protocol) : "";
             const sameHost = (normHost && oHost === normHost) || (normFwd && oHost === normFwd);
-            const loopback = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(oHost);
-            if (!sameHost && !loopback) {
+            if (!sameHost) {
               return { status: 403, message: "cross-origin websocket refused" };
             }
           } catch {

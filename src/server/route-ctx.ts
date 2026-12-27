@@ -55,12 +55,15 @@ export interface AppOptions {
   allowHosts?: string[];
   /** Listening on this computer only: keep the Host check even with a token, so a rebound name can't reach the pages outside /api. */
   localOnly?: boolean;
+  /** Per-launch secret used to prove local engine ownership on GET /api/settings?handshake=<nonce>. */
+  handshakeSecret?: string;
 }
 
 export interface RouteContext {
   etude: Etude;
   opts: AppOptions;
   appCsp: string;
+  embedAppCsp?: string;
 }
 
 /**

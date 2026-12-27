@@ -43,6 +43,7 @@ export interface EnvironmentContext {
   pixelScale: { value: number };
   rng: () => number;
   phone: boolean;
+  software?: boolean;
 }
 
 export interface EnvironmentResult {
@@ -69,7 +70,8 @@ function buildSkyAndGround(ctx: EnvironmentContext): void {
   sky.frustumCulled = false;
   sky.renderOrder = -10;
 
-  const geo = new THREE.PlaneGeometry(84, 84, 210, 210).rotateX(-Math.PI / 2);
+  const segs = ctx.software ? 48 : 210;
+  const geo = new THREE.PlaneGeometry(84, 84, segs, segs).rotateX(-Math.PI / 2);
   const p = geo.attributes.position;
   const colors = new Float32Array(p.count * 3);
   const violet = new THREE.Color("#1b0f35");
@@ -93,7 +95,7 @@ function buildSkyAndGround(ctx: EnvironmentContext): void {
 
 function buildGrass(ctx: EnvironmentContext): void {
   const { rng } = ctx;
-  const count = ctx.phone ? 7000 : 12000;
+  const count = ctx.software ? 600 : ctx.phone ? 7000 : 12000;
   const geo = tuftGeometry();
   const blade = new Float32Array(count * 4);
   const root = new Float32Array(count * 3);
@@ -206,7 +208,7 @@ function buildTrees(ctx: EnvironmentContext, perimeter: PerimeterItem[], swayers
     leaves: number;
   }
   const { rng, mats, scene } = ctx;
-  const heavy = ctx.phone ? 0.6 : 1;
+  const heavy = ctx.software ? 0.12 : ctx.phone ? 0.6 : 1;
   const palettes = [
     ["#ff3b1f", "#e01f2e", "#ff6a22", "#c4143c"],
     ["#ff7a1e", "#ff4a1c", "#ffa733", "#e8302a"],
@@ -433,7 +435,7 @@ function buildAtmosphere(ctx: EnvironmentContext): void {
     p.renderOrder = 3;
   }
 
-  const leafCount = 170;
+  const leafCount = ctx.software ? 40 : 170;
   const leafGeo = mapleLeafGeometry();
   const seeds = new Float32Array(leafCount * 4);
   const tint = new Float32Array(leafCount * 3);
@@ -448,7 +450,7 @@ function buildAtmosphere(ctx: EnvironmentContext): void {
   leaves.frustumCulled = false;
   scene.add(leaves);
 
-  const flies = 280;
+  const flies = ctx.software ? 60 : 280;
   const pos = new Float32Array(flies * 3);
   const fs = new Float32Array(flies * 4);
   for (let i = 0; i < flies; i++) {

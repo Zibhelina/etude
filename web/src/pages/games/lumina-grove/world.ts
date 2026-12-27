@@ -126,6 +126,7 @@ export class LuminaWorld {
   private readonly parallaxGoal = new THREE.Vector2();
   private raf = 0;
   private last = 0;
+  private lastRender = 0;
   private time = 0;
   private paused = false;
   /** Title screen: the beam plays by itself and the frame slides up to clear the type. */
@@ -157,6 +158,7 @@ export class LuminaWorld {
     });
     this.studio.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.grade = new ShaderPass(GRADE_SHADER);
+    if (this.studio.software) this.grade.enabled = false;
     // Grade before the output pass so tone mapping still runs last.
     this.studio.composer.insertPass(this.grade, this.studio.composer.passes.length - 1);
     this.env = createStylizedEnvMap(this.studio.renderer, { zenith: "#1a1050", horizon: "#b04a86", nadir: "#2a0f3e", sunColor: "#ffe2b0", sunDir: [0.3, 0.3] });
@@ -167,7 +169,7 @@ export class LuminaWorld {
     // Moon behind the grove: long shadows run toward the viewer and every canopy gets a lit edge.
     this.moonLight = new THREE.DirectionalLight("#c9b2ff", 2.5);
     this.moonLight.position.copy(this.u.uMoonDir.value).multiplyScalar(24);
-    this.moonLight.castShadow = true;
+    this.moonLight.castShadow = !this.studio.software;
     this.moonLight.shadow.mapSize.setScalar(opts.phone ? 1024 : 2048);
     const sc = this.moonLight.shadow.camera;
     sc.left = -13;
@@ -200,6 +202,7 @@ export class LuminaWorld {
       pixelScale: this.pixelScale,
       rng: this.rng,
       phone: opts.phone,
+      software: this.studio.software,
     });
     this.perimeter = envRes.perimeter;
     this.swayers = envRes.swayers;
@@ -505,7 +508,8 @@ export class LuminaWorld {
 
   /** Trade pixels for frame rate on GPUs that cannot hold the full resolution. */
   private applyScale(): void {
-    const ratio = Math.min(window.devicePixelRatio || 1, 2) * this.renderScale;
+    const base = Math.min(window.devicePixelRatio || 1, this.studio.maxPixelRatio);
+    const ratio = this.studio.software ? base : base * this.renderScale;
     this.studio.renderer.setPixelRatio(ratio);
     this.studio.composer.setPixelRatio(ratio);
   }
@@ -621,8 +625,11 @@ export class LuminaWorld {
 
   start(): void {
     this.last = performance.now();
+    this.lastRender = 0;
     const tick = (now: number) => {
       this.raf = requestAnimationFrame(tick);
+      if (this.studio.software && this.lastRender > 0 && now - this.lastRender < 120) return;
+      this.lastRender = now;
       this.watchFrameTime(now - this.last);
       // The first frame's timestamp can predate start(), and a negative step would fling the camera out.
       const dt = THREE.MathUtils.clamp((now - this.last) / 1000, 0, 0.05);

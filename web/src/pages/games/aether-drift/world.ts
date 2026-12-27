@@ -201,6 +201,7 @@ export class AetherWorld {
   private aspect = 1;
   private titleShift = 1;
   private frame = 0;
+  private lastRender = 0;
   private pixelScale = 1;
   private slowTime = 0;
   private fastTime = 0;
@@ -228,7 +229,7 @@ export class AetherWorld {
     const hemi = new THREE.HemisphereLight(color("#bcd8ff"), color("#d0a890"), 0.72);
     this.scene.add(hemi, this.sun, this.sun.target);
     const shadow = options.light ? 1024 : 2048;
-    this.sun.castShadow = true;
+    this.sun.castShadow = !this.studio.software;
     this.sun.shadow.mapSize.set(shadow, shadow);
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 620;
@@ -264,7 +265,7 @@ export class AetherWorld {
       rng: this.rng,
       noise: this.noise,
       time: this.time,
-      light: options.light,
+      light: options.light || this.studio.software,
       keep: <T extends THREE.Texture>(t: T) => this.keep(t),
       keepOut: this.keepOut,
       sizedSprites: this.sizedSprites,
@@ -611,10 +612,15 @@ export class AetherWorld {
   // --- Frame, size, teardown ----------------------------------------------
 
   render(): void {
+    if (this.studio.software) {
+      const now = performance.now();
+      if (this.lastRender > 0 && now - this.lastRender < 120) return;
+      this.lastRender = now;
+    }
     this.skyDome.position.copy(this.camera.position);
     sortPuffs(this.puffs, this.camera);
     // The sun barely moves relative to the scene, so shadows can run at half the frame rate.
-    this.studio.renderer.shadowMap.needsUpdate = this.frame++ % 2 === 0;
+    if (!this.studio.software) this.studio.renderer.shadowMap.needsUpdate = this.frame++ % 2 === 0;
     this.studio.composer.render();
   }
 
@@ -648,8 +654,8 @@ export class AetherWorld {
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
     this.studio.resize(width, height);
-    const limit = this.options.light ? 1.6 : 2;
-    const ratio = Math.min(window.devicePixelRatio || 1, limit) * this.pixelScale;
+    const limit = this.studio.software ? this.studio.maxPixelRatio : this.options.light ? 1.6 : 2;
+    const ratio = Math.min(window.devicePixelRatio || 1, limit) * (this.studio.software ? 1 : this.pixelScale);
     this.studio.renderer.setPixelRatio(ratio);
     this.studio.composer.setPixelRatio(ratio);
     // Bloom is all blur: half resolution looks the same for a quarter of the cost.

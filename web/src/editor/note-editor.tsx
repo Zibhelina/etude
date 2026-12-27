@@ -2,7 +2,6 @@
 // [] to-do, > quote, ``` code, --- divider, **bold**, *italic*, `code`), the "/" menu, a bubble bar for a
 // selection and code blocks coloured by language. The document is ProseMirror JSON, which is what's stored.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { EditorContent, NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState, type Editor, type JSONContent, type NodeViewProps } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
@@ -55,11 +54,9 @@ async function insertImages(editor: Editor, files: File[], pos?: number) {
   if (pos === undefined) editor.chain().focus().insertContent(nodes).run();
   else editor.chain().focus().insertContentAt(Math.min(pos, editor.state.doc.content.size), nodes).run();
 }
-import { Bold, Check, ChevronDown, Code, Eye, Heading2, Italic, Link2, List, ListTodo, Loader2, Pencil, Play, Redo2, Square, Strikethrough, Underline, Undo2, X } from "lucide-react";
+import { Bold, Check, Code, Eye, Italic, Link2, Loader2, Pencil, Play, Square, Strikethrough, Underline, X } from "lucide-react";
 import { isPhone } from "@/lib/device";
-import { usePhoneViewport } from "@/lib/phone";
-import { isNativeApp } from "@/lib/platform";
-import { haptic } from "@/lib/haptics";
+import { PhoneNoteKeyboardBar, editorDom } from "./phone-note-keyboard-bar";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import katex from "katex";
@@ -171,13 +168,15 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
   // Ctrl/⌘+Enter in this block runs it (the editor sends the event to the block holding the cursor).
   useEffect(() => {
     if (!runs) return;
+    const dom = editorDom(editor);
+    if (!dom) return;
     const on = (e: Event) => {
       const at = (e as CustomEvent<number>).detail;
       const pos = typeof getPos === "function" ? getPos() : -1;
       if (typeof pos === "number" && at >= pos && at <= pos + node.nodeSize) run.start(runs, node.textContent);
     };
-    editor.view.dom.addEventListener("etude:run-code", on);
-    return () => editor.view.dom.removeEventListener("etude:run-code", on);
+    dom.addEventListener("etude:run-code", on);
+    return () => dom.removeEventListener("etude:run-code", on);
   }, [runs, editor, getPos, node, run.start]);
 
   const rendered = useMemo(
@@ -1035,7 +1034,8 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
       const a = document.activeElement as HTMLElement | null;
       const mine = !!a && !!page?.contains(a);
       const elsewhere = !!a?.closest?.(".note-page, input, textarea, [contenteditable='true'], [role='dialog'], .cm-editor");
-      if (!mine && (elsewhere || lastFocused !== editor || !editor.view.dom.isConnected || !(editor.view.dom as HTMLElement).offsetParent)) return;
+      const dom = editorDom(editor);
+      if (!mine && (elsewhere || lastFocused !== editor || !dom?.isConnected || !dom.offsetParent)) return;
       e.preventDefault();
       setFind({ mode, ask: ++findAsk.current });
     };
@@ -1056,8 +1056,9 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
     }
   }, [editor, editable]);
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.view.dom.setAttribute("aria-label", t("notes.editor.pageAria"));
+    const dom = editorDom(editor);
+    if (!editor || !dom) return;
+    dom.setAttribute("aria-label", t("notes.editor.pageAria"));
     editor.view.dispatch(editor.state.tr.setMeta(EXTERNAL, true).setMeta("addToHistory", false));
   }, [editor, locale, t]);
   if (!editor) return null;
@@ -1086,7 +1087,8 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
           if (!editor.isEditable) return;
           // A click in the empty space under the last block puts the cursor at the end (a new line when the
           // page ends in something you can't type after, like code or a picture), the way Notion does.
-          const prose = editor.view.dom as HTMLElement;
+          const prose = editorDom(editor);
+          if (!prose) return;
           const last = prose.lastElementChild as HTMLElement | null;
           if (e.target !== prose && e.target !== e.currentTarget) return;
           if (last && e.clientY < last.getBoundingClientRect().bottom) return;
@@ -1095,176 +1097,5 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
         }}
       />
     </>
-  );
-}
-
-/** Phone only: floating glass formatting + keyboard-dismiss ("Done") bar pinned above the iOS keyboard while editing a note. */
-function PhoneNoteKeyboardBar({ editor }: { editor: Editor }) {
-  const [focusKind, setFocusKind] = useState<"none" | "title" | "body">("none");
-  const [, tick] = useState(0);
-  const nativeApp = isNativeApp();
-  const vp = usePhoneViewport(focusKind !== "none" && !nativeApp);
-
-  useEffect(() => {
-    const syncFocus = () => {
-      const a = document.activeElement as HTMLElement | null;
-      if (!a) return setFocusKind("none");
-      if (editor.view.dom.contains(a) || a === editor.view.dom) return setFocusKind("body");
-      if (a.classList.contains("note-title") && a.closest(".note-page")?.contains(editor.view.dom)) return setFocusKind("title");
-      setFocusKind("none");
-    };
-    const onBlur = () => requestAnimationFrame(syncFocus);
-    const onTx = () => tick((n) => n + 1);
-    document.addEventListener("focusin", syncFocus, true);
-    document.addEventListener("focusout", onBlur, true);
-    editor.on("selectionUpdate", onTx);
-    editor.on("transaction", onTx);
-    syncFocus();
-    return () => {
-      document.removeEventListener("focusin", syncFocus, true);
-      document.removeEventListener("focusout", onBlur, true);
-      editor.off("selectionUpdate", onTx);
-      editor.off("transaction", onTx);
-    };
-  }, [editor]);
-
-  if (focusKind === "none" || typeof document === "undefined") return null;
-
-  const dismiss = () => {
-    haptic("light");
-    editor.commands.blur();
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    setFocusKind("none");
-  };
-
-  const keepFocus = (e: React.PointerEvent) => e.preventDefault();
-  const run = (fn: () => void) => {
-    haptic("light");
-    fn();
-  };
-
-  const bottomOffset = !nativeApp && vp.keyboardOpen ? Math.max(0, window.innerHeight - (vp.top + vp.height)) : 0;
-
-  return createPortal(
-    <div
-      data-note-kbd-bar
-      data-above-keyboard
-      style={bottomOffset > 0 ? { bottom: bottomOffset } : undefined}
-      className="m-note-kbd-bar fixed inset-x-0 bottom-0 z-50 px-3 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] desktop:hidden"
-    >
-      <div className="m-glass-pill flex h-11 items-center gap-1 rounded-full px-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
-          {focusKind === "body" ? (
-            <>
-              <button
-                type="button"
-                aria-label={tr("shell.context.bold")}
-                aria-pressed={editor.isActive("bold")}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().toggleBold().run())}
-                className={cn("m-kbd-tool", editor.isActive("bold") && "is-on")}
-              >
-                <Bold className="size-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("shell.context.italic")}
-                aria-pressed={editor.isActive("italic")}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().toggleItalic().run())}
-                className={cn("m-kbd-tool", editor.isActive("italic") && "is-on")}
-              >
-                <Italic className="size-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("notes.editor.block.heading", { level: 2 })}
-                aria-pressed={editor.isActive("heading")}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().toggleHeading({ level: 2 }).run())}
-                className={cn("m-kbd-tool", editor.isActive("heading") && "is-on")}
-              >
-                <Heading2 className="size-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("notes.editor.block.bulletList")}
-                aria-pressed={editor.isActive("bulletList")}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().toggleBulletList().run())}
-                className={cn("m-kbd-tool", editor.isActive("bulletList") && "is-on")}
-              >
-                <List className="size-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("notes.editor.block.todoList")}
-                aria-pressed={editor.isActive("taskList")}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().toggleTaskList().run())}
-                className={cn("m-kbd-tool", editor.isActive("taskList") && "is-on")}
-              >
-                <ListTodo className="size-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("notes.editor.block.code")}
-                aria-pressed={editor.isActive("code")}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().toggleCode().run())}
-                className={cn("m-kbd-tool", editor.isActive("code") && "is-on")}
-              >
-                <Code className="size-[17px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("notes.editor.common.undo")}
-                disabled={!editor.can().undo()}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().undo().run())}
-                className="m-kbd-tool disabled:opacity-30"
-              >
-                <Undo2 className="size-[16px]" />
-              </button>
-              <button
-                type="button"
-                aria-label={tr("editor.occlusion.redoAria")}
-                disabled={!editor.can().redo()}
-                onPointerDown={keepFocus}
-                onClick={() => run(() => editor.chain().focus().redo().run())}
-                className="m-kbd-tool disabled:opacity-30"
-              >
-                <Redo2 className="size-[16px]" />
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onPointerDown={keepFocus}
-              onClick={() => {
-                haptic("light");
-                editor.view.focus();
-                editor.commands.setTextSelection(1);
-              }}
-              className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13.5px] font-medium text-muted-foreground active:bg-foreground/10 active:text-foreground"
-            >
-              {tr("notes.phone.editBody")}
-            </button>
-          )}
-        </div>
-        <span className="h-5 w-px shrink-0 bg-border/80" aria-hidden />
-        <button
-          type="button"
-          aria-label={tr("study.hideKeyboard")}
-          onPointerDown={keepFocus}
-          onClick={dismiss}
-          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-foreground/12 px-3 text-[13.5px] font-semibold text-foreground transition-transform active:scale-95"
-        >
-          <span>{tr("notes.editor.common.done")}</span>
-          <ChevronDown className="size-4" strokeWidth={2.2} />
-        </button>
-      </div>
-    </div>,
-    document.body,
   );
 }

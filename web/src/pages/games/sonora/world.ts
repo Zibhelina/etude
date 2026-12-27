@@ -155,6 +155,7 @@ export class SonoraWorld {
       bloom: { strength: 0.5, radius: 0.62, threshold: 0.92 },
     });
     this.studio.composer.insertPass(this.grade, 2);
+    if (this.studio.software) this.grade.enabled = false;
     const { renderer } = this.studio;
     // PCFSoftShadowMap was removed from Three; the plain filter is what it now falls back to.
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -192,14 +193,18 @@ export class SonoraWorld {
 
   start(): void {
     this.last = performance.now();
+    let lastRender = 0;
     const tick = (now: number) => {
       this.raf = requestAnimationFrame(tick);
+      if (this.studio.software && lastRender > 0 && now - lastRender < 120) return;
+      const firstFrame = lastRender === 0;
+      lastRender = now;
       const raw = (now - this.last) / 1000;
       this.last = now;
       this.adapt(raw);
       // The first frame can carry a timestamp from before the scene was built.
       this.update(THREE.MathUtils.clamp(raw, 0, 0.05));
-      this.caustics.render(this.studio.renderer);
+      if (!this.studio.software || firstFrame) this.caustics.render(this.studio.renderer);
       this.studio.composer.render();
     };
     this.raf = requestAnimationFrame(tick);
@@ -677,8 +682,8 @@ export class SonoraWorld {
   }
 
   private applyQuality(): void {
-    const { renderer, composer } = this.studio;
-    const ratio = Math.min(this.quality, window.devicePixelRatio || 1, 2);
+    const { renderer, composer, maxPixelRatio } = this.studio;
+    const ratio = Math.min(this.quality, window.devicePixelRatio || 1, maxPixelRatio);
     renderer.setPixelRatio(ratio);
     composer.setPixelRatio(ratio);
     const scale = (this.height * ratio) / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));

@@ -93,7 +93,7 @@ async function explore(width, height, touch) {
         }
       }
       await page.waitForTimeout(pace);
-      await page.waitForFunction(() => document.querySelector("#root")?.innerText.trim(), null, { timeout: 3500 });
+      await page.waitForFunction(() => document.querySelector("#root")?.innerText.trim(), null, { timeout: 8000 });
       if (await page.locator("#root > [role=alert] h1").count()) issues.push("root error boundary");
       if (issues.length) throw new Error(issues.join("\n"));
       if (i % 50 === 49) console.log(width, actions, "actions,", seen.size, "distinct route/label pairs");

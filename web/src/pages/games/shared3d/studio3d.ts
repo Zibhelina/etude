@@ -18,8 +18,26 @@ export interface StudioContext {
   renderer: THREE.WebGLRenderer;
   composer: EffectComposer;
   bloomPass: UnrealBloomPass;
+  /** True when WebGL runs on a CPU rasterizer (SwiftShader / llvmpipe / software fallback). */
+  software: boolean;
+  maxPixelRatio: number;
   resize: (width: number, height: number) => void;
   dispose: (scene: THREE.Scene) => void;
+}
+
+const SOFTWARE_RENDERER_RE = /swiftshader|llvmpipe|softpipe|mesa offscreen|basic render driver|software/i;
+
+/** Detect CPU/software WebGL renderers so 3D scenes degrade gracefully instead of stalling the main thread. */
+export function isSoftwareWebGLRenderer(renderer: THREE.WebGLRenderer): boolean {
+  try {
+    const gl = renderer.getContext();
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : "") || gl.getParameter(gl.RENDERER) || "");
+    return SOFTWARE_RENDERER_RE.test(name);
+  } catch {
+    // WebGL context may already be lost or restrict renderer strings.
+    return false;
+  }
 }
 
 /** True when `?capture=hero` is set so automated hero capsule shots show the pure 3D world with zero HUD. */
@@ -52,14 +70,16 @@ export function createStudioPipeline(
     preserveDrawingBuffer: false,
   });
 
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const software = !isHeroCaptureMode() && isSoftwareWebGLRenderer(renderer);
+  const maxPixelRatio = software ? 0.5 : 2;
+  const dpr = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
   renderer.setPixelRatio(dpr);
   renderer.setSize(Math.max(1, opts.width), Math.max(1, opts.height), false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = opts.exposure ?? 1.12;
 
-  if (opts.shadows !== false) {
+  if (!software && opts.shadows !== false) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
   }
@@ -68,8 +88,8 @@ export function createStudioPipeline(
     Math.max(1, Math.floor(opts.width * dpr)),
     Math.max(1, Math.floor(opts.height * dpr)),
     {
-      type: THREE.HalfFloatType,
-      samples: 4,
+      type: software ? THREE.UnsignedByteType : THREE.HalfFloatType,
+      samples: software ? 0 : 4,
     },
   );
 
@@ -86,6 +106,7 @@ export function createStudioPipeline(
     opts.bloom?.radius ?? 0.55,
     opts.bloom?.threshold ?? 0.72,
   );
+  if (software) bloomPass.enabled = false;
   composer.addPass(bloomPass);
 
   const outputPass = new OutputPass();
@@ -94,7 +115,7 @@ export function createStudioPipeline(
   const resize = (w: number, h: number) => {
     const safeW = Math.max(1, Math.floor(w));
     const safeH = Math.max(1, Math.floor(h));
-    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
     renderer.setPixelRatio(nextDpr);
     renderer.setSize(safeW, safeH, false);
     composer.setPixelRatio(nextDpr);
@@ -127,7 +148,7 @@ export function createStudioPipeline(
     renderer.dispose();
   };
 
-  return { renderer, composer, bloomPass, resize, dispose };
+  return { renderer, composer, bloomPass, software, maxPixelRatio, resize, dispose };
 }
 
 /** Generate a stylized equirectangular gradient IBL environment texture via PMREMGenerator. */

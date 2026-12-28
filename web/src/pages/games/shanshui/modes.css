@@ -1,0 +1,670 @@
+/* Shanshui game modes: the selector on the title, the action docks, the scenery bar and their result card. */
+
+/* Mode selector */
+.shanshui-modes {
+  display: inline-flex;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 20px;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 9999px;
+  background: var(--jade-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.shanshui-modes button,
+.shanshui-tiers button,
+.shanshui-biomes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--paper);
+  font-size: 14.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.shanshui-modes button > span {
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.shanshui-modes button:hover,
+.shanshui-tiers button:hover,
+.shanshui-biomes button:hover {
+  background: rgba(252, 247, 236, 0.12);
+}
+
+.shanshui-modes button[aria-pressed="true"],
+.shanshui-tiers button[aria-pressed="true"],
+.shanshui-biomes button[aria-pressed="true"] {
+  background: var(--paper);
+  color: #18211f;
+}
+
+.shanshui-modes button[aria-pressed="true"] > span {
+  color: #a52c21;
+}
+
+.shanshui-entry .shanshui-actions {
+  margin-top: 14px;
+}
+
+/* The chapter list opens over the selectors. */
+.shanshui-entry[data-picking="true"] :is(.shanshui-modes, .shanshui-tiers) {
+  visibility: hidden;
+}
+
+.shanshui-complete .shanshui-modes {
+  margin-top: 4px;
+}
+
+/* Dock header */
+.shanshui-mode-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.shanshui-hearts {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.shanshui-hearts svg {
+  color: rgba(252, 247, 236, 0.34);
+  transition: color 300ms ease;
+}
+
+.shanshui-hearts svg[data-lit="true"] {
+  color: #ff7a4d;
+  fill: var(--cinnabar);
+  filter: drop-shadow(0 0 6px rgba(255, 110, 60, 0.75));
+}
+
+.shanshui-tally {
+  color: var(--paper-soft);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.shanshui-tally b {
+  color: var(--paper);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.shanshui-stage :is(.shanshui-thunder, .shanshui-hear, .shanshui-reading) kbd {
+  font: 600 11px/1 system-ui, sans-serif;
+  opacity: 0.76;
+}
+
+.shanshui-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.shanshui-pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(252, 247, 236, 0.26);
+}
+
+.shanshui-pips i[data-on="true"] {
+  background: var(--gold);
+}
+
+.shanshui-thunder {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--hairline);
+  border-radius: 9999px;
+  background: rgba(252, 247, 236, 0.08);
+  color: var(--paper-soft);
+  cursor: pointer;
+}
+
+.shanshui-thunder b {
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.shanshui-thunder[data-charged="true"] {
+  border-color: #ffe08a;
+  background: linear-gradient(135deg, #ffd45e, #f0a92c);
+  box-shadow: 0 0 24px rgba(255, 206, 84, 0.7);
+  color: #2b1d05;
+  animation: shanshui-charge 1.3s ease-in-out infinite alternate;
+}
+
+.shanshui-thunder[data-charged="true"] .shanshui-pips i {
+  background: #6b4204;
+}
+
+@keyframes shanshui-charge {
+  to {
+    box-shadow: 0 0 38px rgba(255, 220, 120, 0.95);
+  }
+}
+
+.shanshui-boss {
+  color: #ffc2b6;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Demon targets */
+.shanshui-targets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 98px;
+}
+
+.shanshui-target {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 7px 4px 13px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: rgba(252, 247, 236, 0.08);
+  color: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.shanshui-target[data-kind="boss"] {
+  grid-column: 1 / -1;
+}
+
+.shanshui-target:hover {
+  background: rgba(252, 247, 236, 0.16);
+}
+
+.shanshui-target[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: rgba(232, 184, 92, 0.2);
+}
+
+.shanshui-target small,
+.shanshui-target > span {
+  max-width: 100%;
+  color: var(--paper-soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.shanshui-target b {
+  font-size: 23px;
+  font-weight: 400;
+}
+
+/* Fills as time runs out: gold first, cinnabar near the end. */
+.shanshui-bar {
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(252, 247, 236, 0.2);
+  overflow: hidden;
+}
+
+.shanshui-bar::after {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in srgb, #ff5f42 calc(var(--share) * 130% - 30%), var(--gold));
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  transition: transform 90ms linear;
+}
+
+.shanshui-bar.is-patience::after {
+  background: color-mix(in srgb, var(--celadon) calc(var(--share) * 160%), #ff7a4d);
+}
+
+.shanshui-target .shanshui-bar,
+.shanshui-riddle .shanshui-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 6px;
+}
+
+.shanshui-pad-idle {
+  background: rgba(252, 247, 236, 0.1);
+  cursor: default;
+}
+
+/* Listening */
+.shanshui-hear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  border: none;
+  border-radius: 14px;
+  background: var(--paper);
+  color: #18211f;
+  font-size: 15.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.shanshui-hear:hover {
+  background: #fff;
+}
+
+.shanshui-riddle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.shanshui-tiles {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.shanshui-tiles b {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: rgba(252, 247, 236, 0.1);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.shanshui-tiles b[data-blank="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--gold);
+  color: transparent;
+}
+
+.shanshui-cue {
+  color: var(--paper-soft);
+  font-size: 14px;
+}
+
+/* Lantern Riddles */
+.shanshui-riddle.is-lantern {
+  flex-direction: column;
+  gap: 6px;
+  min-height: 128px;
+  padding: 12px 10px 18px;
+  border-radius: 16px;
+  background: rgba(8, 14, 18, 0.5);
+}
+
+.is-lantern .shanshui-tiles b {
+  width: auto;
+  height: auto;
+  background: none;
+  font-size: 58px;
+}
+
+.is-lantern .shanshui-tiles b[data-gold="true"] {
+  color: #ffc65a;
+  text-shadow: 0 0 22px rgba(255, 178, 62, 0.6);
+}
+
+.shanshui-lamps {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.shanshui-lamps i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(252, 247, 236, 0.2);
+}
+
+.shanshui-lamps i[data-on="true"] {
+  background: #ffcf7a;
+  box-shadow: 0 0 9px 2px rgba(255, 164, 62, 0.8);
+}
+
+.shanshui-readings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 92px;
+}
+
+.shanshui-reading {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: rgba(252, 247, 236, 0.1);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.shanshui-reading:hover:not([data-wrong="true"]) {
+  background: rgba(252, 247, 236, 0.2);
+}
+
+.shanshui-reading b {
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.shanshui-reading kbd {
+  position: absolute;
+  top: 7px;
+  left: 9px;
+}
+
+.shanshui-reading[data-wrong="true"] {
+  border-color: var(--cinnabar);
+  background: rgba(214, 69, 56, 0.16);
+  color: #ffc2b6;
+  cursor: default;
+  animation: shanshui-shake 340ms ease;
+}
+
+.shanshui-reading[data-wrong="true"] b {
+  text-decoration: line-through;
+  text-decoration-color: #ff6a52;
+  text-decoration-thickness: 2px;
+}
+
+.shanshui-reading[data-hinted="true"] {
+  border-color: var(--gold);
+  background: rgba(232, 184, 92, 0.26);
+}
+
+/* Free Valley scenery */
+.shanshui-biomes {
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px);
+  z-index: 17;
+  display: flex;
+  gap: 2px;
+  max-width: calc(100% - 402px);
+  padding: 4px;
+  overflow-x: auto;
+  border-radius: 9999px;
+  background: var(--jade-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.shanshui-biomes button {
+  flex: none;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.shanshui-biomes button > span {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+@media (pointer: coarse) {
+  .shanshui-stage :is(.shanshui-thunder, .shanshui-hear, .shanshui-reading) kbd {
+    display: none;
+  }
+}
+
+/* Portrait tablets: a sheet along the bottom leaves every lane in view. */
+@container shanshui (max-width: 960px) and (orientation: portrait) {
+  .shanshui-dock.is-mode {
+    left: 18px;
+    width: auto;
+  }
+}
+
+/* Phones and narrow panes. */
+@container shanshui (max-width: 640px) {
+  .shanshui-modes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: min(340px, 100%);
+    margin-inline: auto;
+    border-radius: 24px;
+  }
+
+  .shanshui-modes button {
+    padding: 0 8px;
+  }
+
+  /* The dock and the ribbon fill the bottom, so scenery sits under the top bar. */
+  .shanshui-biomes {
+    left: 8px;
+    right: 8px;
+    top: max(68px, calc(env(safe-area-inset-top) + 58px));
+    bottom: auto;
+    max-width: none;
+  }
+
+  .shanshui-dock.is-mode {
+    left: 8px;
+    --pad: clamp(180px, min(250px, 100cqh - 560px), 250px);
+  }
+
+  .shanshui-riddle.is-lantern {
+    min-height: 112px;
+  }
+
+}
+
+/* Landscape phones: only the essentials, so the pad stays in reach. */
+@container shanshui (max-height: 540px) and (min-width: 560px) {
+  .shanshui-modes {
+    margin-top: 8px;
+  }
+
+  .shanshui-modes button {
+    padding: 0 11px;
+  }
+
+  .shanshui-dock.is-mode {
+    --pad: clamp(130px, 100cqh - 262px, 200px);
+  }
+
+  .shanshui-targets {
+    min-height: 54px;
+  }
+
+  .shanshui-target small,
+  .shanshui-target .shanshui-pips {
+    display: none;
+  }
+
+  .shanshui-hear {
+    min-height: 44px;
+  }
+
+  .shanshui-mode-head {
+    min-height: 34px;
+  }
+
+  .is-mode .shanshui-prompt {
+    min-height: 20px;
+  }
+
+  .shanshui-tiles b {
+    width: 34px;
+    height: 34px;
+    font-size: 24px;
+  }
+
+  .shanshui-riddle.is-lantern {
+    min-height: 84px;
+  }
+
+  .is-lantern .shanshui-tiles b {
+    font-size: 40px;
+  }
+
+  .shanshui-readings {
+    min-height: 64px;
+  }
+}
+
+/* The scroll that covers a change of world. */
+.shanshui-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, #f7f0df 0%, #ece1c8 62%, #d5c5a3 100%);
+  color: #20292b;
+  text-align: center;
+  cursor: progress;
+  animation: shanshui-unroll 190ms ease-out;
+  transition: opacity 320ms ease;
+}
+
+.shanshui-curtain[data-lifting="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@keyframes shanshui-unroll {
+  from {
+    opacity: 0;
+  }
+}
+
+.shanshui-curtain-ink {
+  position: absolute;
+  inset: auto -4% 0;
+  width: 108%;
+  height: 62%;
+  animation: shanshui-drift 2.6s ease-out;
+}
+
+@keyframes shanshui-drift {
+  from {
+    transform: translateX(-2.4%);
+  }
+}
+
+.shanshui-curtain-text {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 460px;
+}
+
+.shanshui-curtain-seal {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: #b8301f;
+  box-shadow: inset 0 0 0 4px #b8301f, inset 0 0 0 6px rgba(255, 244, 222, 0.8);
+  color: #fff6e4;
+  font-size: 56px;
+  line-height: 1;
+  animation: shanshui-stamp 320ms cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards;
+}
+
+@keyframes shanshui-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.35) rotate(-5deg);
+  }
+}
+
+.shanshui-curtain-step {
+  padding: 4px 14px;
+  border-radius: 9999px;
+  background: rgba(32, 41, 43, 0.88);
+  color: #fbf4e4;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.shanshui-stage .shanshui-curtain-step {
+  padding: 4px 14px;
+}
+
+.shanshui-curtain h2 {
+  font-size: 34px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.shanshui-curtain-reason {
+  font-size: 16px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+.shanshui-curtain-brush,
+.shanshui-curtain-brush i {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  height: 16px;
+  overflow: hidden;
+  animation: shanshui-paint 720ms cubic-bezier(0.4, 0, 0.3, 1) 120ms backwards;
+}
+
+.shanshui-curtain-brush {
+  --slide: -101%;
+  margin-top: 8px;
+}
+
+.shanshui-curtain-brush i {
+  --slide: 101%;
+}
+
+.shanshui-curtain-brush svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #b07a1c;
+}
+
+@keyframes shanshui-paint {
+  from {
+    transform: translateX(var(--slide));
+  }
+}

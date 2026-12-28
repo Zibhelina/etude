@@ -1,0 +1,289 @@
+/* Shanshui Ink Lexicon drawer. */
+
+.shanshui-lexicon-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+}
+
+.shanshui-scrim {
+  position: absolute;
+  inset: 0;
+  border: none;
+  background: rgba(10, 22, 24, 0.36);
+}
+
+.shanshui-lexicon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  background: rgba(12, 20, 24, 0.94);
+  backdrop-filter: blur(24px) saturate(130%);
+  -webkit-backdrop-filter: blur(24px) saturate(130%);
+  outline: none;
+  animation: shanshui-slide 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes shanshui-slide {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+.shanshui-lexicon > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(14px, env(safe-area-inset-top)) 16px 10px 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.shanshui-lexicon h2 {
+  flex: 1;
+  font-size: 19px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shanshui-lexicon h2 span {
+  margin-left: 4px;
+  font-weight: 400;
+}
+
+.shanshui-lexicon > header .shanshui-num {
+  color: var(--paper-soft);
+  font-size: 13px;
+}
+
+.shanshui-lexicon-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 20px max(24px, env(safe-area-inset-bottom));
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(252, 247, 236, 0.4) transparent;
+}
+
+.shanshui-lexicon-chapter h3 {
+  padding: 16px 0 8px;
+  color: var(--paper-soft);
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.shanshui-lexicon-chapter h3 span {
+  color: var(--paper);
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.shanshui-glyphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+}
+
+.shanshui-glyph {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(252, 247, 236, 0.07);
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.shanshui-glyph:hover {
+  background: rgba(252, 247, 236, 0.16);
+}
+
+.shanshui-glyph[aria-expanded="true"] {
+  border-color: var(--gold);
+  background: rgba(232, 184, 92, 0.16);
+}
+
+.shanshui-glyph b {
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.shanshui-glyph small {
+  color: var(--paper-soft);
+  font-size: 12.5px;
+}
+
+.shanshui-glyph i {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid rgba(252, 247, 236, 0.5);
+  border-radius: 50%;
+}
+
+.shanshui-glyph[data-status="learning"] i {
+  border-color: var(--gold);
+}
+
+.shanshui-glyph[data-status="known"] i {
+  border-color: var(--celadon);
+  background: var(--celadon);
+}
+
+.shanshui-detail {
+  display: grid;
+  gap: 14px;
+  margin-top: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(252, 247, 236, 0.08);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.shanshui-detail-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+}
+
+.shanshui-detail-strokes {
+  position: relative;
+}
+
+.shanshui-preview {
+  display: block;
+  width: 140px;
+  height: 140px;
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.shanshui-detail-strokes .shanshui-icon {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+  color: #4d4438;
+}
+
+.shanshui-detail-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.shanshui-detail-pinyin {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.shanshui-detail-gloss {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.shanshui-detail-kind {
+  color: var(--paper-soft);
+  font-size: 13px;
+}
+
+.shanshui-chip-button {
+  margin-top: auto;
+  white-space: normal;
+  text-align: left;
+}
+
+.shanshui-detail h4 {
+  color: var(--paper-soft);
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.shanshui-detail .shanshui-callout {
+  margin-top: 6px;
+  text-align: left;
+}
+
+.shanshui-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shanshui-stage .shanshui-parts {
+  margin-top: 4px;
+}
+
+.shanshui-parts li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 12px 6px 9px;
+  border: 1px solid var(--role, var(--hairline));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--role, transparent) 24%, transparent);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.shanshui-parts b {
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.shanshui-parts small {
+  display: block;
+  color: var(--paper-soft);
+  font-size: 12px;
+}
+
+.shanshui-word {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--paper);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shanshui-word b {
+  font-size: 22px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.shanshui-word span {
+  flex: 1;
+}
+
+.shanshui-practice {
+  width: 100%;
+}
+
+@container shanshui (max-width: 640px) {
+  .shanshui-lexicon h2 span {
+    display: none;
+  }
+}

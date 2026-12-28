@@ -14674,6 +14674,22 @@
     "description": "Games UI text: Card language",
     "kind": "label"
   },
+  "games.shanshui.badge": {
+    "kind": "badge",
+    "description": "Subject badge for Shanshui: the Mandarin language"
+  },
+  "games.shanshui.genre": {
+    "kind": "badge",
+    "description": "Short player-facing genre badge for Shanshui"
+  },
+  "games.shanshui.subtitle": {
+    "kind": "label",
+    "description": "Short description of Shanshui on its Games Hub card"
+  },
+  "games.shanshui.title": {
+    "kind": "heading",
+    "description": "Title of the Shanshui 3D Mandarin calligraphy and tone game. Keep it as Shanshui in every language"
+  },
   "games.shared.ambientSound": {
     "description": "Toggle label inside game settings popover controlling subtle background audio pads.",
     "kind": "label"

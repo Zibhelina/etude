@@ -1,0 +1,185 @@
+/* Shanshui daily path: its place in the mode selector, the strip of steps, the difficulty selector and the cards between steps. */
+
+/* The guided path leads, and the modes to pick freely follow it. */
+.shanshui-modes .is-daily {
+  margin-right: 5px;
+  box-shadow: inset 0 0 0 1px rgba(232, 184, 92, 0.6);
+}
+
+/* Today's path */
+.shanshui-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  font-size: 15px;
+  text-shadow: 0 1px 8px rgba(10, 22, 24, 0.8);
+}
+
+.shanshui-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shanshui-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  color: var(--paper-soft);
+  font-weight: 550;
+}
+
+.shanshui-stop b {
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.shanshui-stop[data-state="current"] {
+  color: #fffaf0;
+}
+
+.shanshui-stop[data-state="current"] b {
+  color: #ffd98a;
+}
+
+.shanshui-stop svg,
+.shanshui-path-done svg {
+  color: #7fe0c3;
+}
+
+.shanshui-path-link {
+  width: 16px;
+  height: 1px;
+  background: rgba(252, 247, 236, 0.5);
+}
+
+.shanshui-path-done,
+.shanshui-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.shanshui-streak {
+  color: #ffd08a;
+}
+
+.shanshui-streak svg {
+  color: #ff7a4d;
+  fill: var(--cinnabar);
+}
+
+/* Difficulty */
+.shanshui-tiers {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto 0;
+  padding: 3px;
+  border-radius: 9999px;
+  background: rgba(12, 20, 24, 0.44);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.shanshui-tiers button {
+  gap: 5px;
+  min-width: 44px;
+  padding: 0 13px;
+  font-size: 13.5px;
+}
+
+.shanshui-tiers button > span {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* What "Auto" comes to. */
+.shanshui-tiers button[data-recommended="true"] {
+  box-shadow: inset 0 0 0 1px rgba(252, 247, 236, 0.5);
+}
+
+/* Daily cards */
+.shanshui-stepper b {
+  font-weight: 650;
+}
+
+.shanshui-complete .shanshui-primary [lang] {
+  color: #a52c21;
+  font-size: 18px;
+}
+
+.shanshui-facts {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin: 8px 0 4px;
+}
+
+.shanshui-facts > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.shanshui-facts dt {
+  color: var(--paper-soft);
+  font-size: 13px;
+}
+
+.shanshui-facts dd {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 350;
+  line-height: 1.15;
+}
+
+/* Phones and narrow panes. */
+@container shanshui (max-width: 640px) {
+  .shanshui-modes .is-daily {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .shanshui-path {
+    font-size: 14px;
+  }
+
+  .shanshui-path-link {
+    display: none;
+  }
+
+  .shanshui-tiers button {
+    padding: 0 9px;
+  }
+
+  .shanshui-facts {
+    gap: 18px;
+  }
+}
+
+/* Landscape phones. */
+@container shanshui (max-height: 540px) and (min-width: 560px) {
+  .shanshui-path,
+  .shanshui-tiers {
+    margin-top: 8px;
+  }
+}
+
+/* The smallest phones have no room for the characters beside the names. */
+@container shanshui (max-width: 360px) {
+  .shanshui-tiers button > span {
+    display: none;
+  }
+}

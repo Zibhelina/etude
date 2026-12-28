@@ -1,7 +1,7 @@
 // Game catalog registry, hub filter metadata, i18n fallback helpers, and Sinuca match stats for `/games`.
 // Pure TypeScript (no asset imports) so both the web bundle and Node tests can import this module cleanly.
 
-export type LivingWorldGameId = "lumina-grove" | "aether-drift" | "sonora";
+export type LivingWorldGameId = "lumina-grove" | "aether-drift" | "sonora" | "shanshui";
 
 export type EducationalGameId =
   | "exotherm"
@@ -138,6 +138,15 @@ export const LIVING_WORLDS_CATALOG: readonly LivingWorldEntry[] = [
     subtitleKey: "games.sonora.subtitle",
     badgeKey: "games.sonora.badge",
     genreKey: "games.sonora.genre",
+    playersKey: "games.worlds.tag3d",
+  },
+  {
+    id: "shanshui",
+    route: "/games/shanshui",
+    titleKey: "games.shanshui.title",
+    subtitleKey: "games.shanshui.subtitle",
+    badgeKey: "games.shanshui.badge",
+    genreKey: "games.shanshui.genre",
     playersKey: "games.worlds.tag3d",
   },
 ];

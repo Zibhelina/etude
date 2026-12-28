@@ -1,0 +1,473 @@
+/* Shanshui HUD: ink, jade and rice paper over the living valley. Only what the shared studio3d styles don't already cover. */
+
+.shanshui-stage {
+  --jade-glass: rgba(12, 20, 24, 0.62);
+  --jade-glass-deep: rgba(12, 20, 24, 0.86);
+  --paper: rgba(252, 247, 236, 0.94);
+  --paper-soft: rgba(252, 247, 236, 0.8);
+  --hairline: rgba(252, 247, 236, 0.18);
+  --cinnabar: #d64538;
+  --celadon: #4fb89c;
+  --gold: #e8b85c;
+  --kai: "Kaiti SC", STKaiti, KaiTi, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", serif;
+  container: shanshui / size;
+  background: #7d9c94;
+  color: var(--paper);
+}
+
+.shanshui-stage canvas {
+  outline: none;
+}
+
+.shanshui-stage .s3d-canvas {
+  cursor: grab;
+}
+
+.shanshui-stage .s3d-canvas:active {
+  cursor: grabbing;
+}
+
+.shanshui-stage button {
+  font-family: inherit;
+}
+
+.shanshui-stage :is(p, h1, h2, h3, h4, ul) {
+  margin: 0;
+  padding: 0;
+}
+
+.shanshui-stage ul {
+  list-style: none;
+}
+
+.shanshui-stage button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.shanshui-ui {
+  display: contents;
+}
+
+.shanshui-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.shanshui-stage :lang(zh-CN) {
+  font-family: var(--kai);
+}
+
+/* Top bar */
+.shanshui-stage .s3d-pill {
+  height: 44px;
+  border-color: var(--hairline);
+  background: var(--jade-glass);
+  color: var(--paper);
+}
+
+.shanshui-stage .s3d-pill-icon {
+  width: 44px;
+}
+
+.shanshui-stage .s3d-pill:hover {
+  border-color: rgba(252, 247, 236, 0.36);
+  background: var(--jade-glass-deep);
+}
+
+.shanshui-stage .shanshui-mute[aria-pressed="true"] {
+  background: var(--paper);
+  color: #18211f;
+}
+
+/* The lexicon opens over this side of the bar, and its glass would let the buttons show through. */
+.shanshui-stage[data-lexicon="true"] .s3d-hud-group:last-child {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.shanshui-meter {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: conic-gradient(var(--gold) calc(var(--awake) * 360deg), rgba(252, 247, 236, 0.24) 0);
+  -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+}
+
+.shanshui-combo {
+  color: var(--gold);
+}
+
+.shanshui-note {
+  position: absolute;
+  top: max(72px, calc(env(safe-area-inset-top) + 62px));
+  left: 50%;
+  z-index: 16;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: var(--jade-glass-deep);
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, -4px);
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.shanshui-note[data-on="true"] {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Title, pause and chapter complete: type set on the water over a soft scrim, no card. */
+/* Under the top bar, so Back and Mute keep working. */
+.s3d-overlay-center.shanshui-overlay {
+  z-index: 18;
+  align-items: flex-end;
+  padding: 24px 20px max(5cqh, 24px, env(safe-area-inset-bottom));
+  background: linear-gradient(to top, rgba(10, 22, 24, 0.82) 0%, rgba(10, 22, 24, 0.42) 40%, transparent 78%);
+  pointer-events: none;
+}
+
+.shanshui-overlay > * {
+  pointer-events: auto;
+}
+
+.shanshui-entry {
+  position: relative;
+  width: min(940px, 100%);
+  text-align: center;
+}
+
+.shanshui-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.shanshui-seal {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  padding: 7px 5px;
+  border-radius: 6px;
+  background: var(--cinnabar);
+  color: #fff8ea;
+  font-size: 19px;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+}
+
+.shanshui-title {
+  font-size: clamp(38px, 8cqw, 84px);
+  font-weight: 350;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  text-shadow: 0 2px 26px rgba(10, 22, 24, 0.5);
+}
+
+.shanshui-stage .shanshui-lead {
+  max-width: 540px;
+  margin: 12px auto 0;
+  font-size: 17px;
+  line-height: 1.5;
+  text-shadow: 0 1px 8px rgba(10, 22, 24, 0.7);
+  text-wrap: balance;
+}
+
+.shanshui-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.shanshui-stage .shanshui-primary {
+  min-width: 128px;
+  background: #fcf7ec;
+  color: #18211f;
+}
+
+.shanshui-stage .shanshui-ghost {
+  border-color: rgba(252, 247, 236, 0.34);
+  background: var(--jade-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--paper);
+  font-size: 14px;
+}
+
+.shanshui-stage .shanshui-ghost:hover {
+  background: var(--jade-glass-deep);
+}
+
+.shanshui-stage .shanshui-quiet {
+  border-color: transparent;
+}
+
+.shanshui-chosen {
+  font-weight: 450;
+  opacity: 0.84;
+}
+
+.shanshui-ghost svg {
+  transition: transform 160ms ease;
+}
+
+.shanshui-ghost[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.shanshui-stage .shanshui-keys {
+  margin-top: 18px;
+  color: var(--paper-soft);
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* The list opens over the title, so the title steps aside. */
+.shanshui-heading,
+.shanshui-lead {
+  transition: opacity 160ms ease;
+}
+
+.shanshui-entry[data-picking="true"] :is(.shanshui-heading, .shanshui-lead) {
+  opacity: 0;
+}
+
+.shanshui-picker {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 1;
+  width: min(430px, 100%);
+  max-height: calc(100cqh - 230px);
+  overflow-y: auto;
+  transform: translateX(-50%);
+  padding: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  background: var(--jade-glass-deep);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  touch-action: pan-y;
+}
+
+.shanshui-chapter,
+.shanshui-switch {
+  display: grid;
+  grid-template-columns: 46px 1fr auto 48px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--paper);
+  font-size: 14.5px;
+  font-weight: 550;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shanshui-chapter:hover,
+.shanshui-switch:hover {
+  background: rgba(252, 247, 236, 0.08);
+}
+
+.shanshui-chapter[aria-pressed="true"] {
+  background: rgba(252, 247, 236, 0.16);
+}
+
+.shanshui-chapter .shanshui-hanzi {
+  font-size: 20px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.shanshui-chapter small {
+  display: block;
+  color: var(--paper-soft);
+  font-size: 12.5px;
+  font-weight: 450;
+}
+
+.shanshui-chapter > .shanshui-num {
+  color: var(--paper-soft);
+  font-size: 13px;
+}
+
+.shanshui-switch {
+  grid-template-columns: 1fr auto;
+  margin-top: 6px;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0 0 12px 12px;
+}
+
+.shanshui-switch i {
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border: 1px solid rgba(252, 247, 236, 0.6);
+  border-radius: 9999px;
+  background: rgba(252, 247, 236, 0.12);
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.shanshui-switch i::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fcf7ec;
+  transition: transform 160ms ease;
+}
+
+.shanshui-switch[aria-checked="true"] i {
+  border-color: var(--celadon);
+  background: var(--celadon);
+}
+
+.shanshui-switch[aria-checked="true"] i::after {
+  transform: translateX(16px);
+}
+
+.shanshui-stars {
+  display: inline-flex;
+  gap: 2px;
+  color: rgba(252, 247, 236, 0.5);
+}
+
+.shanshui-stars .on {
+  color: var(--gold);
+  fill: currentColor;
+}
+
+/* Chapter complete */
+.shanshui-complete {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(620px, 100%);
+  padding: 26px 24px 28px;
+  border-radius: 24px;
+  background: var(--jade-glass);
+  backdrop-filter: blur(20px) saturate(130%);
+  -webkit-backdrop-filter: blur(20px) saturate(130%);
+  text-align: center;
+  font-size: 14.5px;
+  line-height: 1.45;
+  animation: shanshui-rise 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shanshui-complete h1 {
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.shanshui-complete p {
+  color: var(--paper-soft);
+  text-wrap: balance;
+}
+
+.shanshui-complete .shanshui-score {
+  color: var(--paper);
+  font-size: 40px;
+  font-weight: 350;
+  line-height: 1.1;
+}
+
+.shanshui-score small {
+  font-size: 14.5px;
+  font-weight: 550;
+}
+
+.shanshui-complete .shanshui-actions {
+  margin-top: 8px;
+}
+
+/* Here the lexicon reaches the left side of the bar too. */
+@container shanshui (max-width: 780px) {
+  .shanshui-stage[data-lexicon="true"] .s3d-hud-group {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+/* Phones and narrow panes. */
+@container shanshui (max-width: 640px) {
+  .shanshui-wide {
+    display: none;
+  }
+
+  .shanshui-seal {
+    font-size: 15px;
+  }
+
+  .shanshui-stage .shanshui-lead,
+  .shanshui-lead {
+    font-size: 15.5px;
+  }
+
+  .shanshui-complete {
+    padding: 20px 14px;
+  }
+}
+
+/* Landscape phones. */
+@container shanshui (max-height: 540px) and (min-width: 560px) {
+  .shanshui-title {
+    font-size: 36px;
+  }
+
+  .shanshui-stage .shanshui-lead,
+  .shanshui-lead {
+    display: none;
+  }
+
+  .shanshui-actions {
+    margin-top: 12px;
+  }
+
+  .shanshui-stage .shanshui-keys,
+  .shanshui-keys {
+    margin-top: 10px;
+  }
+
+  .shanshui-picker {
+    max-height: calc(100cqh - 120px);
+  }
+
+  .shanshui-complete {
+    gap: 4px;
+    padding: 14px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shanshui-stage *,
+  .shanshui-stage *::after {
+    animation: none;
+    transition: none;
+  }
+}
+
+html[data-reduce-motion="on"] .shanshui-stage *,
+html[data-reduce-motion="on"] .shanshui-stage *::after {
+  animation: none;
+  transition: none;
+}

@@ -10,6 +10,7 @@ import luminaGroveCover from "@/assets/games/lumina-grove.webp";
 import lysisCapsule from "@/assets/games/lysis/capsule.webp";
 import overclockCapsule from "@/assets/games/overclock/capsule.webp";
 import slipstreamCapsule from "@/assets/games/slipstream/capsule.webp";
+import shanshuiCover from "@/assets/games/shanshui.webp";
 import sonoraCover from "@/assets/games/sonora.webp";
 import { reportMountError } from "@/components/lazy-boundary";
 import { Page } from "@/components/page";
@@ -41,6 +42,7 @@ import "./games.css";
 const LazyLuminaGroveGame = lazy(() => import("./games/lumina-grove/LuminaGroveGame"));
 const LazyAetherDriftGame = lazy(() => import("./games/aether-drift/AetherDriftGame"));
 const LazySonoraGame = lazy(() => import("./games/sonora/SonoraGame"));
+const LazyShanshuiGame = lazy(() => import("./games/shanshui/ShanshuiGame"));
 const LazyExothermGame = lazy(() => import("./games/exotherm/ExothermGame").then((m) => ({ default: m.ExothermGame })));
 const LazySlipstreamGame = lazy(() => import("./games/slipstream/SlipstreamGame").then((m) => ({ default: m.SlipstreamGame })));
 const LazyLysisGame = lazy(() => import("./games/lysis/LysisGame").then((m) => ({ default: m.LysisGame })));
@@ -51,6 +53,7 @@ const WORLD_COVER_ART: Readonly<Record<LivingWorldGameId, string>> = {
   "lumina-grove": luminaGroveCover,
   "aether-drift": aetherDriftCover,
   sonora: sonoraCover,
+  shanshui: shanshuiCover,
 };
 
 const CAPSULE_ART: Readonly<Record<EducationalGameId, string>> = {
@@ -272,6 +275,7 @@ function renderLivingWorldStage(slug: LivingWorldGameId): ReactNode {
     case "lumina-grove": return <LazyLuminaGroveGame />;
     case "aether-drift": return <LazyAetherDriftGame />;
     case "sonora": return <LazySonoraGame />;
+    case "shanshui": return <LazyShanshuiGame />;
   }
 }
 

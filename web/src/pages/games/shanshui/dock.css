@@ -1,0 +1,605 @@
+/* Shanshui gameplay dock: encounter header, Radical Forge, calligraphy pad, reveal and Free Valley ribbon. */
+
+/* Gameplay dock */
+.shanshui-dock {
+  --pad: clamp(190px, min(300px, 100cqh - 420px), 320px);
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 17;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 348px;
+  max-height: calc(100cqh - 90px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--jade-glass);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  touch-action: pan-y;
+  animation: shanshui-rise 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shanshui-dock.is-free {
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 70px);
+  max-height: calc(100cqh - 160px);
+}
+
+@keyframes shanshui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.shanshui-encounter {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.shanshui-encounter-char {
+  min-width: 52px;
+  font-size: 52px;
+  line-height: 1;
+  text-align: center;
+}
+
+.shanshui-encounter-text {
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.shanshui-encounter-gloss {
+  font-size: 16px;
+}
+
+.shanshui-encounter-gloss strong {
+  font-weight: 650;
+}
+
+.shanshui-encounter-gloss span,
+.shanshui-encounter-word {
+  color: var(--paper-soft);
+}
+
+.shanshui-encounter-word b {
+  color: var(--paper);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.shanshui-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  margin: 0 2px 0 -6px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(252, 247, 236, 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+
+.shanshui-word:hover {
+  background: rgba(252, 247, 236, 0.2);
+}
+
+.shanshui-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--paper-soft);
+  font-size: 12.5px;
+}
+
+.shanshui-tags .is-revisit {
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: var(--gold);
+  color: #2b1d05;
+  font-weight: 600;
+}
+
+.shanshui-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(252, 247, 236, 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+
+.shanshui-icon:hover {
+  background: rgba(252, 247, 236, 0.2);
+}
+
+.shanshui-work {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.shanshui-prompt {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.shanshui-prompt[data-miss="true"] {
+  color: #ffc2b6;
+}
+
+.shanshui-pad {
+  display: block;
+  flex: none;
+  width: var(--pad);
+  height: var(--pad);
+  border-radius: 16px;
+  background: var(--paper);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.shanshui-pad[data-mode="tone"] {
+  height: calc(var(--pad) * 0.72);
+}
+
+.shanshui-tools,
+.shanshui-tones {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.shanshui-tools button,
+.shanshui-tones button,
+.shanshui-chip-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(252, 247, 236, 0.1);
+  color: var(--paper);
+  font-size: 13.5px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.shanshui-tools button:hover,
+.shanshui-tones button:hover,
+.shanshui-chip-button:hover {
+  background: rgba(252, 247, 236, 0.2);
+}
+
+/* The stroke guide is showing. The tint is nearly opaque so the label stays readable over a bright valley. */
+.shanshui-tools button[aria-pressed="true"],
+.shanshui-tools button[aria-pressed="true"]:hover {
+  background: rgba(84, 38, 24, 0.82);
+  box-shadow: inset 0 0 0 1px rgba(232, 184, 92, 0.6);
+  color: #ffe6b0;
+  cursor: default;
+}
+
+.shanshui-tones button {
+  flex: 1;
+  max-width: 76px;
+  font-size: 16px;
+}
+
+.shanshui-tone-mark {
+  flex: none;
+  width: 30px;
+  height: 21px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shanshui-callout {
+  color: var(--paper-soft);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.shanshui-callout strong {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+/* Radical Forge */
+.shanshui-forge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.shanshui-equation,
+.shanshui-slot-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+}
+
+.shanshui-slot {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 76px;
+  border: 1.5px dashed rgba(252, 247, 236, 0.42);
+  border-radius: 14px;
+}
+
+.shanshui-slot b {
+  font-size: 34px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.shanshui-slot small {
+  color: var(--paper-soft);
+  font-size: 12px;
+}
+
+.shanshui-slot[data-filled="true"] {
+  border: 1.5px solid var(--role, var(--gold));
+  background: color-mix(in srgb, var(--role, var(--gold)) 30%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--role, var(--gold)) 50%, transparent);
+  animation: shanshui-snap 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shanshui-stage [data-role="meaning"] {
+  --role: var(--cinnabar);
+}
+
+.shanshui-stage [data-role="sound"] {
+  --role: var(--celadon);
+}
+
+@keyframes shanshui-snap {
+  from {
+    transform: scale(1.16);
+  }
+}
+
+.shanshui-equation-result {
+  font-size: 48px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.shanshui-origin {
+  color: var(--paper-soft);
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.shanshui-tablets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.shanshui-tablet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  min-height: 98px;
+  padding: 16px 2px 8px;
+  border: 1px solid rgba(252, 247, 236, 0.2);
+  border-radius: 14px;
+  background: rgba(252, 247, 236, 0.1);
+  color: var(--paper);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.shanshui-tablet:hover:not(:disabled) {
+  background: rgba(252, 247, 236, 0.2);
+  transform: translateY(-2px);
+}
+
+.shanshui-tablet[data-role] {
+  border-color: var(--role, var(--gold));
+  background: color-mix(in srgb, var(--role, var(--gold)) 30%, transparent);
+}
+
+.shanshui-tablet:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.shanshui-tablet kbd {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  color: var(--paper-soft);
+  font: 600 11px/1 system-ui, sans-serif;
+}
+
+/* The numbers are keyboard shortcuts. */
+@media (pointer: coarse) {
+  .shanshui-tablet {
+    padding-top: 12px;
+  }
+
+  .shanshui-tablet kbd {
+    display: none;
+  }
+}
+
+.shanshui-tablet b {
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.shanshui-tablet small {
+  max-width: 100%;
+  color: var(--paper-soft);
+  font-size: 12px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.shanshui-tablet.is-wrong {
+  border-color: var(--cinnabar);
+  animation: shanshui-shake 340ms ease;
+}
+
+@keyframes shanshui-shake {
+  25% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+/* The finished character, held while the valley answers. */
+.shanshui-reveal {
+  position: absolute;
+  left: 50%;
+  bottom: max(9cqh, 40px);
+  z-index: 17;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(460px, 100%);
+  padding: 34px 40px 38px;
+  border: none;
+  background: radial-gradient(closest-side, rgba(10, 22, 24, 0.86), rgba(10, 22, 24, 0.68) 62%, transparent);
+  color: var(--paper);
+  font-size: 15px;
+  transform: translateX(-50%);
+  cursor: pointer;
+  animation: shanshui-bloom 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shanshui-reveal b {
+  color: #ffe6b0;
+  font-size: 108px;
+  font-weight: 400;
+  line-height: 1;
+  text-shadow: 0 0 34px rgba(232, 184, 92, 0.8);
+}
+
+.shanshui-reveal strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+@keyframes shanshui-bloom {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.9);
+  }
+}
+
+/* Free Valley ribbon */
+.shanshui-ribbon {
+  --fade-before: 0px;
+  --fade-after: 0px;
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 17;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-radius: 16px;
+  background: var(--jade-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(252, 247, 236, 0.4) transparent;
+  touch-action: pan-x;
+  scroll-padding-inline: 44px;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-before), #000 calc(100% - var(--fade-after)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-before), #000 calc(100% - var(--fade-after)), transparent);
+}
+
+.shanshui-ribbon[data-before="true"] {
+  --fade-before: 44px;
+}
+
+.shanshui-ribbon[data-after="true"] {
+  --fade-after: 44px;
+}
+
+.shanshui-stage .shanshui-ribbon {
+  padding: 4px;
+}
+
+.shanshui-ribbon button {
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--paper-soft);
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.shanshui-ribbon button:hover {
+  background: rgba(252, 247, 236, 0.12);
+}
+
+.shanshui-ribbon button[data-known="true"] {
+  color: var(--gold);
+}
+
+.shanshui-ribbon button[aria-current="true"] {
+  background: var(--paper);
+  color: #18211f;
+}
+
+/* Phones and narrow panes: the dock becomes a bottom sheet and the valley keeps the upper half. */
+@container shanshui (max-width: 640px) {
+  .shanshui-dock {
+    --pad: clamp(190px, min(264px, 100cqh - 470px), 264px);
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 8px;
+    width: auto;
+    padding: 12px;
+  }
+
+  .shanshui-dock.is-free {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 62px);
+  }
+
+  .shanshui-ribbon {
+    left: 8px;
+    right: 8px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+
+  .shanshui-prompt {
+    min-height: 24px;
+  }
+
+  .shanshui-work {
+    gap: 8px;
+  }
+
+  .shanshui-encounter-char {
+    min-width: 44px;
+    font-size: 44px;
+  }
+}
+
+/* Landscape phones: a narrower dock beside the valley. */
+@container shanshui (max-height: 540px) and (min-width: 560px) {
+  .shanshui-dock,
+  .shanshui-dock.is-free {
+    --pad: clamp(150px, 100cqh - 192px, 220px);
+    left: auto;
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 330px;
+    max-height: calc(100cqh - 72px);
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .shanshui-dock .shanshui-encounter-word,
+  .shanshui-dock .shanshui-tags,
+  .shanshui-dock .shanshui-callout,
+  .shanshui-dock .shanshui-origin {
+    display: none;
+  }
+
+  /* The tools move beside the pad, which keeps all the height there is. */
+  .shanshui-work[data-step="write"] {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 10px;
+  }
+
+  .shanshui-work[data-step="write"] .shanshui-prompt {
+    grid-column: 1 / -1;
+  }
+
+  .shanshui-work[data-step="write"] .shanshui-tools {
+    flex-direction: column;
+  }
+
+  .shanshui-work[data-step="write"] .shanshui-tools span {
+    display: none;
+  }
+
+  .shanshui-prompt {
+    min-height: 38px;
+  }
+
+  .shanshui-encounter-char {
+    font-size: 40px;
+  }
+
+  .shanshui-forge {
+    gap: 8px;
+  }
+
+  .shanshui-slot {
+    width: 54px;
+    height: 58px;
+  }
+
+  .shanshui-slot b {
+    font-size: 26px;
+  }
+
+  .shanshui-tablet {
+    min-height: 84px;
+    padding: 12px 2px 4px;
+  }
+
+  .shanshui-tablet b {
+    font-size: 26px;
+  }
+
+  .shanshui-ribbon {
+    right: 352px;
+  }
+}

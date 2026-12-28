@@ -25,19 +25,21 @@ export interface SchoolGuide {
 
 /** One tile of moving light web, painted once a frame and sampled by every surface. */
 export class CausticMap {
-  private readonly target = new THREE.WebGLRenderTarget(512, 512, {
-    wrapS: THREE.RepeatWrapping,
-    wrapT: THREE.RepeatWrapping,
-    minFilter: THREE.LinearMipmapLinearFilter,
-    generateMipmaps: true,
-    depthBuffer: false,
-    anisotropy: 4,
-  });
+  private readonly target: THREE.WebGLRenderTarget;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.Camera();
   private readonly quad: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
-  constructor(water: WaterUniforms) {
+  constructor(water: WaterUniforms, software = false) {
+    const size = software ? 128 : 512;
+    this.target = new THREE.WebGLRenderTarget(size, size, {
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      minFilter: software ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter,
+      generateMipmaps: !software,
+      depthBuffer: false,
+      anisotropy: software ? 1 : 4,
+    });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), createCausticBake(water));
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
@@ -60,15 +62,18 @@ export class CausticMap {
 export class Reef {
   private readonly scene: THREE.Scene;
   private readonly water: WaterUniforms;
+  private readonly software: boolean;
+  private readonly fishCount: number;
+  private readonly sparkCount: number;
   private readonly textures: THREE.Texture[] = [];
   private readonly kelp: THREE.ShaderMaterial;
   private readonly fish: THREE.InstancedMesh;
   private readonly fishMaterial: THREE.ShaderMaterial;
-  private readonly fishPos = new Float32Array(FISH * 3);
-  private readonly fishVel = new Float32Array(FISH * 3);
-  private readonly fishSize = new Float32Array(FISH);
+  private readonly fishPos: Float32Array;
+  private readonly fishVel: Float32Array;
+  private readonly fishSize: Float32Array;
   /** Flocking force per fish, refreshed for half the school each frame. */
-  private readonly fishFlock = new Float32Array(FISH * 3);
+  private readonly fishFlock: Float32Array;
   private readonly jellies: THREE.InstancedMesh;
   private readonly jellySeeds: { r: number; a: number; y: number; s: number; speed: number }[] = [];
   private readonly sparks: THREE.Points;
@@ -81,12 +86,20 @@ export class Reef {
   private readonly m1 = new THREE.Matrix4();
   private readonly q1 = new THREE.Quaternion();
 
-  constructor(scene: THREE.Scene, water: WaterUniforms) {
+  constructor(scene: THREE.Scene, water: WaterUniforms, software = false) {
     this.scene = scene;
     this.water = water;
+    this.software = software;
+    this.fishCount = software ? 32 : FISH;
+    this.sparkCount = software ? 96 : SPARKS;
+    this.fishPos = new Float32Array(this.fishCount * 3);
+    this.fishVel = new Float32Array(this.fishCount * 3);
+    this.fishSize = new Float32Array(this.fishCount);
+    this.fishFlock = new Float32Array(this.fishCount * 3);
     const rng = createSeededRng(7741);
-    const sand = this.keep(createPainterlySurfaceTexture({ base: "#b0a88f", accentA: "#cfc4a4", accentB: "#93917f", seed: 23, strokes: 700 }));
-    const coral = this.keep(createPainterlySurfaceTexture({ base: "#a7a09c", accentA: "#efe0d8", accentB: "#736a72", seed: 37, strokes: 1200 }));
+    const texSize = software ? 128 : 512;
+    const sand = this.keep(createPainterlySurfaceTexture({ base: "#b0a88f", accentA: "#cfc4a4", accentB: "#93917f", size: texSize, seed: 23, strokes: software ? 80 : 700 }));
+    const coral = this.keep(createPainterlySurfaceTexture({ base: "#a7a09c", accentA: "#efe0d8", accentB: "#736a72", size: texSize, seed: 37, strokes: software ? 80 : 1200 }));
     this.buildSea(sand);
     this.kelp = createKelpMaterial(water);
     this.buildKelp(rng);
@@ -94,7 +107,7 @@ export class Reef {
     this.fishMaterial = createFishMaterial(water);
     this.fish = this.buildFish(rng);
     this.jellies = this.buildJellies(rng);
-    this.sparks = this.buildSparks(this.keep(createGlowParticleTexture(64)));
+    this.sparks = this.buildSparks(this.keep(createGlowParticleTexture(software ? 32 : 64)));
     this.buildBubbles(rng);
   }
 
@@ -129,7 +142,7 @@ export class Reef {
 
   spark(x: number, y: number, z: number, dx: number, dy: number, dz: number, life: number, size: number, hue: number): void {
     const i = this.sparkCursor;
-    this.sparkCursor = (i + 1) % SPARKS;
+    this.sparkCursor = (i + 1) % this.sparkCount;
     const g = this.sparks.geometry;
     for (const [name, values] of [["position", [x, y, z]], ["aDrift", [dx, dy, dz]], ["aSpark", [this.time, life, size, hue]]] as const) {
       const attr = g.getAttribute(name);
@@ -149,7 +162,7 @@ export class Reef {
     if (glow) glow.value = damp(Number(glow.value), pull * (0.35 + this.water.uResonance.value), 2.5, dt);
     const lift = Math.sin(this.time * 0.13) * 1.1;
 
-    for (let i = 0; i < FISH; i++) {
+    for (let i = 0; i < this.fishCount; i++) {
       const o = i * 3;
       const x = pos[o]!;
       const y = pos[o + 1]!;
@@ -271,14 +284,18 @@ export class Reef {
   }
 
   private buildSea(sandTexture: THREE.Texture): void {
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 32), createDomeMaterial(this.water));
+    const dome = new THREE.Mesh(
+      this.software ? new THREE.SphereGeometry(100, 20, 14) : new THREE.SphereGeometry(100, 48, 32),
+      createDomeMaterial(this.water),
+    );
     dome.renderOrder = -10;
     dome.frustumCulled = false;
     const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), createCeilingMaterial(this.water));
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = 30;
 
-    const floor = new THREE.PlaneGeometry(170, 170, 120, 120);
+    const segs = this.software ? 32 : 120;
+    const floor = new THREE.PlaneGeometry(170, 170, segs, segs);
     floor.rotateX(-Math.PI / 2);
     displace(floor, (p) => {
       p.y = terrain(p.x, p.z);
@@ -288,10 +305,10 @@ export class Reef {
       floor,
       createStoneMaterial(this.water, { surface: sandTexture, tile: 9, low: "#b3a796", high: "#d8bf98", drift: "#e2c9a0", driftAmount: 0.5, causticStrength: 1.35, sandRipples: true, roughness: 0.94 }),
     );
-    sand.receiveShadow = true;
+    sand.receiveShadow = !this.software;
 
     const shafts = new THREE.InstancedBufferGeometry();
-    const strip = new THREE.PlaneGeometry(1, 1, 1, 24);
+    const strip = new THREE.PlaneGeometry(1, 1, 1, this.software ? 6 : 24);
     shafts.setIndex(strip.getIndex());
     shafts.setAttribute("position", strip.getAttribute("position"));
     shafts.setAttribute("uv", strip.getAttribute("uv"));
@@ -304,7 +321,9 @@ export class Reef {
   }
 
   private buildKelp(rng: Rng): void {
-    const count = KELP_TALL + KELP_LOW;
+    const tallCount = this.software ? 70 : KELP_TALL;
+    const lowCount = this.software ? 30 : KELP_LOW;
+    const count = tallCount + lowCount;
     const geometry = kelpFrond();
     const fronds = new Float32Array(count * 4);
     const mesh = new THREE.InstancedMesh(geometry, this.kelp, count);
@@ -314,7 +333,7 @@ export class Reef {
       return { x: Math.sin(a) * r, z: -Math.cos(a) * r, s: 1 + rng() * 2.4 };
     });
     for (let i = 0; i < count; i++) {
-      const tall = i < KELP_TALL;
+      const tall = i < tallCount;
       let x: number;
       let z: number;
       if (tall) {
@@ -345,8 +364,9 @@ export class Reef {
   private buildReef(texture: THREE.Texture, rng: Rng): void {
     const tint = (low: string, high: string, drift: string) => createStoneMaterial(this.water, { surface: texture, tile: 1.4, low, high, drift, driftAmount: 0.35, causticStrength: 0.7, roughness: 0.72 });
     const scatter = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, near: number, far: number, size: [number, number], { back = false, shadow = false } = {}) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, count);
-      for (let i = 0; i < count; i++) {
+      const n = this.software ? Math.max(4, Math.round(count * 0.2)) : count;
+      const mesh = new THREE.InstancedMesh(geometry, material, n);
+      for (let i = 0; i < n; i++) {
         const a = back ? (rng() * 2 - 1) * 2.1 : (rng() * 2 - 1) * 2.75;
         const r = near + rng() * (far - near);
         const x = Math.sin(a) * r;
@@ -357,8 +377,8 @@ export class Reef {
         this.m1.compose(new THREE.Vector3(x, terrain(x, z) - 0.06, z), this.q1, new THREE.Vector3(s, s * (0.85 + rng() * 0.35), s));
         mesh.setMatrixAt(i, this.m1);
       }
-      mesh.castShadow = shadow;
-      mesh.receiveShadow = true;
+      mesh.castShadow = !this.software && shadow;
+      mesh.receiveShadow = !this.software;
       mesh.frustumCulled = false;
       this.scene.add(mesh);
     };
@@ -370,7 +390,7 @@ export class Reef {
     scatter(brainCoral(), tint("#a88436", "#e8c871", "#fff0b8"), 22, 10.4, 24, [0.35, 1.05], { shadow: true });
     scatter(rockSpire(), tint("#3d7f8c", "#7fbcbc", "#9fd0b4"), 26, 30, 56, [1.1, 3], { back: true });
 
-    const count = 74;
+    const count = this.software ? 16 : 74;
     const geometry = anemone(rng);
     const tints = new Float32Array(count * 3);
     const mesh = new THREE.InstancedMesh(geometry, createAnemoneMaterial(this.water), count);
@@ -391,11 +411,12 @@ export class Reef {
   }
 
   private buildFish(rng: Rng): THREE.InstancedMesh {
+    const count = this.fishCount;
     const geometry = fishGeometry();
-    const data = new Float32Array(FISH * 3);
-    const mesh = new THREE.InstancedMesh(geometry, this.fishMaterial, FISH);
+    const data = new Float32Array(count * 3);
+    const mesh = new THREE.InstancedMesh(geometry, this.fishMaterial, count);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    for (let i = 0; i < FISH; i++) {
+    for (let i = 0; i < count; i++) {
       const a = rng() * Math.PI * 2;
       const r = 7 + rng() * 4;
       this.fishPos.set([Math.cos(a) * r, 4 + rng() * 4, Math.sin(a) * r - 2], i * 3);
@@ -410,11 +431,12 @@ export class Reef {
   }
 
   private buildJellies(rng: Rng): THREE.InstancedMesh {
+    const count = this.software ? 3 : JELLIES;
     const geometry = jellyGeometry(rng);
-    const data = new Float32Array(JELLIES * 3);
-    const mesh = new THREE.InstancedMesh(geometry, createJellyMaterial(this.water), JELLIES);
-    for (let i = 0; i < JELLIES; i++) {
-      this.jellySeeds.push({ r: 9.5 + rng() * 9, a: -1.6 + (i / (JELLIES - 1)) * 3.2, y: 6 + rng() * 6.5, s: 0.55 + rng() * 0.75, speed: 0.6 + rng() * 0.5 });
+    const data = new Float32Array(count * 3);
+    const mesh = new THREE.InstancedMesh(geometry, createJellyMaterial(this.water), count);
+    for (let i = 0; i < count; i++) {
+      this.jellySeeds.push({ r: 9.5 + rng() * 9, a: -1.6 + (i / Math.max(1, count - 1)) * 3.2, y: 6 + rng() * 6.5, s: 0.55 + rng() * 0.75, speed: 0.6 + rng() * 0.5 });
       data.set([rng() * 6.28, i % 3 === 1 ? 0.85 : rng() * 0.25, 1.1 + rng() * 0.5], i * 3);
     }
     geometry.setAttribute("aJelly", new THREE.InstancedBufferAttribute(data, 3));
@@ -425,10 +447,11 @@ export class Reef {
   }
 
   private buildSparks(glow: THREE.Texture): THREE.Points {
+    const count = this.sparkCount;
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute("aDrift", new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute("aSpark", new THREE.BufferAttribute(new Float32Array(SPARKS * 4).fill(-100), 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aDrift", new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("aSpark", new THREE.BufferAttribute(new Float32Array(count * 4).fill(-100), 4).setUsage(THREE.DynamicDrawUsage));
     const material = createPlanktonMaterial(this.water, glow);
     this.pointMaterials.push(material);
     const points = new THREE.Points(g, material);
@@ -460,7 +483,7 @@ export class Reef {
       this.scene.add(points);
     };
     make(
-      vents.length * 34,
+      vents.length * (this.software ? 8 : 34),
       (i) => {
         const [x, z] = vents[i % vents.length] ?? [0, 0];
         return [x + (rng() - 0.5) * 0.5, terrain(x, z), z + (rng() - 0.5) * 0.5];
@@ -469,6 +492,6 @@ export class Reef {
       25,
     );
     // Marine snow: near-still motes that give the open water its depth.
-    make(520, () => [(rng() - 0.5) * 44, rng() * 14, (rng() - 0.5) * 40 - 3], () => [rng(), 0.006 + rng() * 0.01, 0.018 + rng() * 0.03, 0.3 + rng() * 0.5], 6);
+    make(this.software ? 90 : 520, () => [(rng() - 0.5) * 44, rng() * 14, (rng() - 0.5) * 40 - 3], () => [rng(), 0.006 + rng() * 0.01, 0.018 + rng() * 0.03, 0.3 + rng() * 0.5], 6);
   }
 }

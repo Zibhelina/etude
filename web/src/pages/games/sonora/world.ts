@@ -79,7 +79,7 @@ export class SonoraWorld {
   private readonly studio: StudioContext;
   private readonly water: WaterUniforms = createWaterUniforms();
   private readonly audio: SonoraAudio;
-  private readonly caustics = new CausticMap(this.water);
+  private readonly caustics: CausticMap;
   private readonly grade = new ShaderPass(GRADE_SHADER);
   private readonly textures: THREE.Texture[] = [];
   private readonly marble: THREE.MeshStandardMaterial;
@@ -148,15 +148,11 @@ export class SonoraWorld {
     this.audio = opts.audio;
     this.width = opts.width;
     this.height = opts.height;
-    this.studio = createStudioPipeline(opts.canvas, this.scene, this.camera, {
-      width: opts.width,
-      height: opts.height,
-      exposure: EXPOSURE,
-      bloom: { strength: 0.5, radius: 0.62, threshold: 0.92 },
-    });
+    this.studio = createStudioPipeline(opts.canvas, this.scene, this.camera, { width: opts.width, height: opts.height, exposure: EXPOSURE, bloom: { strength: 0.5, radius: 0.62, threshold: 0.92 } });
+    const { renderer, software } = this.studio;
     this.studio.composer.insertPass(this.grade, 2);
-    if (this.studio.software) this.grade.enabled = false;
-    const { renderer } = this.studio;
+    if (software) this.grade.enabled = false;
+    this.caustics = new CausticMap(this.water, software);
     // PCFSoftShadowMap was removed from Three; the plain filter is what it now falls back to.
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -164,13 +160,13 @@ export class SonoraWorld {
     this.scene.environment = createStylizedEnvMap(renderer, { zenith: "#8ff0ea", horizon: "#1b6a80", nadir: "#08202f", sunColor: "#fff3cf", sunDir: [0.4, 0.18] });
     this.scene.environmentIntensity = 0.3;
 
-    const stoneTexture = this.keep(createPainterlySurfaceTexture({ base: "#a9a59b", accentA: "#d8d0bd", accentB: "#7d8a8c", seed: 11, strokes: 900 }));
-    const coralTexture = this.keep(createPainterlySurfaceTexture({ base: "#a7a09c", accentA: "#efe0d8", accentB: "#736a72", seed: 37, strokes: 1200 }));
+    const stoneTexture = this.keep(createPainterlySurfaceTexture({ base: "#a9a59b", accentA: "#d8d0bd", accentB: "#7d8a8c", size: software ? 128 : 512, seed: 11, strokes: software ? 80 : 900 }));
+    const coralTexture = this.keep(createPainterlySurfaceTexture({ base: "#a7a09c", accentA: "#efe0d8", accentB: "#736a72", size: software ? 128 : 512, seed: 37, strokes: software ? 80 : 1200 }));
     this.marble = createStoneMaterial(this.water, { surface: stoneTexture, tile: 5, low: "#9aa6b4", high: "#f6dfc6", drift: "#e6cba8", driftAmount: 0.34, causticStrength: 1 });
     this.coralCrust = createStoneMaterial(this.water, { surface: coralTexture, tile: 1.6, low: "#e2506e", high: "#ff9385", drift: "#ffb9a0", driftAmount: 0.4, causticStrength: 0.6, roughness: 0.7 });
 
     this.buildLights();
-    this.reef = new Reef(this.scene, this.water);
+    this.reef = new Reef(this.scene, this.water, software);
     this.manta = new Manta(this.scene, this.water);
     this.foundry = new BellFoundry(this.water, this.marble);
     this.filaments = new FilamentWeb(this.scene, this.water);
@@ -205,7 +201,8 @@ export class SonoraWorld {
       // The first frame can carry a timestamp from before the scene was built.
       this.update(THREE.MathUtils.clamp(raw, 0, 0.05));
       if (!this.studio.software || firstFrame) this.caustics.render(this.studio.renderer);
-      this.studio.composer.render();
+      if (this.studio.software) this.studio.renderer.render(this.scene, this.camera);
+      else this.studio.composer.render();
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -289,7 +286,7 @@ export class SonoraWorld {
   private buildLights(): void {
     this.sun.position.set(-10, 24, 9);
     this.sun.target.position.set(0, 0, -3);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !this.studio.software;
     this.sun.shadow.mapSize.setScalar(this.touch ? 1024 : 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.05;
@@ -357,8 +354,8 @@ export class SonoraWorld {
     const add = (parts: THREE.BufferGeometry[], material: THREE.Material, shadows: boolean) => {
       if (!parts.length) return;
       const mesh = new THREE.Mesh(merge(parts), material);
-      mesh.castShadow = shadows;
-      mesh.receiveShadow = shadows;
+      mesh.castShadow = !this.studio.software && shadows;
+      mesh.receiveShadow = !this.studio.software && shadows;
       this.chamberGroup.add(mesh);
     };
     add(build.marble, this.marble, true);
@@ -561,7 +558,7 @@ export class SonoraWorld {
     this.shells.update(dt);
     this.updateCamera(dt, false);
     this.updateHud();
-    if (this.frame % 3 === 0) this.studio.renderer.shadowMap.needsUpdate = true;
+    if (!this.studio.software && this.frame % 3 === 0) this.studio.renderer.shadowMap.needsUpdate = true;
   }
 
   private updateBells(dt: number): void {

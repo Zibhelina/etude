@@ -30,11 +30,15 @@ type Copy = (key: CopyKey, params?: Record<string, string | number>) => string;
 interface Config { readonly trackId: TrackId; readonly mode: RunMode; readonly nonce: number; }
 interface Caption { readonly text: string; readonly tone: "hint" | "good" | "bad"; }
 
-const EMBLEM: Record<TrackId, string> = { japanese: "赤", spanish: "Ñ", roots: "Θ", cipher: "" };
+const EMBLEM: Record<TrackId, string> = { japanese: "赤", spanish: "Ñ", mandarin: "中", german: "ß", roots: "Θ", cipher: "" };
 const FLAP_POOL: Record<TrackId, string> = {
-  japanese: "駅時刻表東西南北口番線上下発着行先特快", spanish: "ABCDEFGHILMNOPRSTUVZ", roots: "ABCDEGHIKLMNOPRSTUXY", cipher: "",
+  japanese: "駅時刻表東西南北口番線上下発着行先特快", spanish: "ABCDEFGHILMNOPRSTUVZ",
+  mandarin: "站台时刻东西南北发车到达特快普快入口出口", german: "ABCDEFGHIJKLMNOPRSTUVWZÄÖÜ",
+  roots: "ABCDEGHIKLMNOPRSTUXY", cipher: "",
 };
-const LANG: Record<TrackId, string | undefined> = { japanese: "ja", spanish: "es", roots: undefined, cipher: undefined };
+const LANG: Record<TrackId, string | undefined> = {
+  japanese: "ja", spanish: "es", mandarin: "zh-Hans", german: "de", roots: undefined, cipher: undefined,
+};
 const vars = (v: Record<string, string | number>): CSSProperties => v as CSSProperties;
 const isTrack = (v: unknown): v is TrackId => TRACK_IDS.some((id) => id === v);
 
@@ -224,7 +228,7 @@ function Notebook({ track, run, selected, beat, copy, onSelect, onGuess, onTray,
         <h3>{selected ? <>{copy("notebook.seen")} <b><WordText form={lexemeOf(track, selected).base} lang={LANG[track.id]} /></b></> : copy("notebook.pick")}</h3>
         <div className="bx-seen">
           {seen.map((s, i) => <span key={i} className="bx-photo"><Scene track={track} scene={s} copy={copy} /></span>)}
-          {cue && <span className="bx-photo is-cue" lang="ja">{cue.part}<Art art={cue.art} /></span>}
+          {cue && <span className="bx-photo is-cue" lang={LANG[track.id]}>{cue.part}<Art art={cue.art} /></span>}
         </div>
         <h3>{copy("notebook.pictures")}</h3>
         <div className="bx-palette">

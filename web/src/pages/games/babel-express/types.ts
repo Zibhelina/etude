@@ -1,7 +1,7 @@
 // Shared types, tuning constants, and fallback copy for Babel Express (`/games/babel-express`).
 
-export type TrackId = "japanese" | "spanish" | "roots" | "cipher";
-export const TRACK_IDS: readonly TrackId[] = ["japanese", "spanish", "roots", "cipher"];
+export type TrackId = "japanese" | "spanish" | "mandarin" | "german" | "roots" | "cipher";
+export const TRACK_IDS: readonly TrackId[] = ["japanese", "spanish", "mandarin", "german", "roots", "cipher"];
 export type RunMode = "daily" | "endless";
 
 export type WordClass = "modifier" | "thing" | "action" | "negation";
@@ -32,9 +32,11 @@ export interface Lexeme {
   readonly base: WordForm;
   /** Form taken by a verb under negation (Japanese dictionary form before the prohibitive na). */
   readonly negated?: WordForm;
-  /** Feminine agreement form (Spanish adjectives). */
+  /** Agreement forms picked by the noun's gender (Spanish feminine, German strong accusative). Missing ones use `base`. */
+  readonly masculine?: WordForm;
   readonly feminine?: WordForm;
-  readonly gender?: "m" | "f";
+  readonly neuter?: WordForm;
+  readonly gender?: "m" | "f" | "n";
   /** Visual radical cue: this part of the character is a drawing of that picture. */
   readonly cue?: { readonly part: string; readonly art: ArtId };
 }
@@ -103,6 +105,10 @@ export const COPY = {
   "track.japanese.line": "Shinjuku Express",
   "track.spanish": "Spanish",
   "track.spanish.line": "Madrid Sol",
+  "track.mandarin": "Mandarin",
+  "track.mandarin.line": "Beijing South",
+  "track.german": "German",
+  "track.german.line": "Berlin Mitte",
   "track.roots": "Greek & Latin",
   "track.roots.line": "Alexandria Line",
   "track.cipher": "Babel Cipher",

@@ -67,6 +67,69 @@ describe("Babel Express languages", () => {
     assert.equal(say(t, find(t, "plain", "white", "suitcase", "open")), "ABRIR MALETA BLANCA");
   });
 
+  it("validates Mandarin verb-adjective-object order with an initial prohibitive", () => {
+    const t = track("mandarin");
+    const order = find(t, "plain", "red", "train", "stop");
+    assert.equal(say(t, order), "停止 红色 列车");
+    assert.equal(judgeDispatch(t, order, ["stop", "red", "train"]), "ok");
+    assert.equal(judgeDispatch(t, order, ["stop", "train", "red"]), "syntax");
+    assert.equal(judgeDispatch(t, order, ["red", "train", "stop"]), "syntax");
+    assert.equal(judgeDispatch(t, order, ["stop", "blue", "train"]), "meaning");
+    const negated = find(t, "negated", "door", "open", "not");
+    assert.equal(say(t, negated), "别 打开 门");
+    assert.equal(judgeDispatch(t, negated, ["open", "door", "not"]), "syntax");
+    assert.equal(say(t, find(t, "boss", "red", "door", "open", "not")), "别 打开 红色 门");
+  });
+
+  it("gives every Mandarin word a tone-marked reading and only cues parts drawn from a listed picture", () => {
+    const t = track("mandarin");
+    for (const l of t.lexemes) {
+      const spelled = (l.base.reading ?? "").normalize("NFD");
+      assert.match(spelled, /\u0300|\u0301|\u0304|\u030c/, `${l.concept} carries a tone mark`);
+      assert.match(spelled.replace(/\p{M}/gu, ""), /^[a-z]+$/, l.concept);
+    }
+    assert.equal(wordForm(t, "green").reading, "lǜsè");
+    assert.equal(wordForm(t, "suitcase").reading, "xíngli");
+    const cues = Object.fromEntries(t.lexemes.flatMap((l) => (l.cue ? [[l.concept, `${l.cue.part}/${l.cue.art}`]] : [])));
+    assert.deepEqual(cues, {
+      train: "车/wheel", door: "门/gate", ticket: "车/wheel", umbrella: "伞/umbrella", go: "行/foot",
+      stop: "止/foot", close: "门/gate", load: "车/wheel", not: "刂/blade",
+    });
+    for (const l of t.lexemes) if (l.cue) assert.ok(ART[l.cue.art].length > 0);
+  });
+
+  it("validates German verb-first imperatives with a clause-final NICHT", () => {
+    const t = track("german");
+    const order = find(t, "plain", "red", "train", "stop");
+    assert.equal(judgeDispatch(t, order, ["stop", "red", "train"]), "ok");
+    assert.equal(judgeDispatch(t, order, ["red", "train", "stop"]), "syntax");
+    assert.equal(judgeDispatch(t, order, ["stop", "train", "red"]), "syntax");
+    assert.equal(judgeDispatch(t, order, ["go", "red", "train"]), "meaning");
+    const negated = find(t, "negated", "door", "open", "not");
+    assert.equal(say(t, negated), "ÖFFNE TÜR NICHT");
+    assert.equal(judgeDispatch(t, negated, ["not", "open", "door"]), "syntax");
+    assert.equal(say(t, find(t, "boss", "red", "door", "open", "not")), "ÖFFNE ROTE TÜR NICHT");
+    assert.equal(say(t, find(t, "boss", "red", "train", "stop", "not")), "HALTE ROTEN ZUG NICHT");
+    assert.equal(say(t, find(t, "boss", "white", "suitcase", "load", "not")), "LADE WEISSES GEPÄCK NICHT");
+  });
+
+  it("agrees German colours with all three genders and keeps the lemma in the notebook", () => {
+    const t = track("german");
+    const forms = {
+      red: ["ROT", "ROTEN", "ROTE", "ROTES"], blue: ["BLAU", "BLAUEN", "BLAUE", "BLAUES"], green: ["GRÜN", "GRÜNEN", "GRÜNE", "GRÜNES"],
+      yellow: ["GELB", "GELBEN", "GELBE", "GELBES"], white: ["WEISS", "WEISSEN", "WEISSE", "WEISSES"],
+    } as const;
+    for (const color of ["red", "blue", "green", "yellow", "white"] as const) {
+      const [lemma, masculine, feminine, neuter] = forms[color];
+      assert.equal(wordForm(t, color).text, lemma);
+      assert.equal(say(t, find(t, "plain", color, "train", "stop")), `HALTE ${masculine} ZUG`);
+      assert.equal(say(t, find(t, "plain", color, "door", "open")), `ÖFFNE ${feminine} TÜR`);
+      assert.equal(say(t, find(t, "plain", color, "suitcase", "load")), `LADE ${neuter} GEPÄCK`);
+    }
+    const genders = Object.fromEntries(t.lexemes.flatMap((l) => (l.gender ? [[l.concept, l.gender]] : [])));
+    assert.deepEqual(genders, { train: "m", express: "m", suitcase: "n", door: "f", ticket: "f", umbrella: "m" });
+  });
+
   it("composes only attested Greek and Latin compounds", () => {
     assert.equal(composeRoots(["far", "look"]), "TELESCOPE");
     assert.equal(composeRoots(["heat", "measure"]), "THERMOMETER");

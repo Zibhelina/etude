@@ -13542,11 +13542,27 @@
     "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
     "kind": "label"
   },
+  "games.babel.track.german": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.german.line": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
   "games.babel.track.japanese": {
     "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
     "kind": "label"
   },
   "games.babel.track.japanese.line": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.mandarin": {
+    "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
+    "kind": "label"
+  },
+  "games.babel.track.mandarin.line": {
     "description": "Language track name or railway line name in the line picker, board header, or result dialog.",
     "kind": "label"
   },

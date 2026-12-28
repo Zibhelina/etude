@@ -1,6 +1,7 @@
-// Lexicons, grammars, and concept artwork for the four Babel Express lines.
+// Lexicons, grammars, and concept artwork for the six Babel Express lines.
 // Word order and inflection are real: Japanese verb-final with the prohibitive na, Spanish verb-object-adjective
-// with gender agreement, and attested Greek/Latin compounds.
+// with gender agreement, Mandarin verb-adjective-object after the prohibitive bié, German verb-first imperatives with
+// strong accusative adjectives and a final nicht, and attested Greek/Latin compounds. The daily cipher invents its own.
 
 import { seededPick, seededShuffle, type Rng } from "../shared/daily.ts";
 import type {
@@ -65,6 +66,49 @@ const SPANISH: readonly Lexeme[] = [
   { concept: "not", cls: "negation", base: w("NO") },
 ];
 
+const MANDARIN: readonly Lexeme[] = [
+  { concept: "red", cls: "modifier", base: w("红色", "hóngsè") },
+  { concept: "blue", cls: "modifier", base: w("蓝色", "lánsè") },
+  { concept: "green", cls: "modifier", base: w("绿色", "lǜsè") },
+  { concept: "yellow", cls: "modifier", base: w("黄色", "huángsè") },
+  { concept: "white", cls: "modifier", base: w("白色", "báisè") },
+  { concept: "train", cls: "thing", base: w("列车", "lièchē"), cue: { part: "车", art: "wheel" } },
+  { concept: "express", cls: "thing", base: w("特快", "tèkuài") },
+  { concept: "suitcase", cls: "thing", base: w("行李", "xíngli") },
+  { concept: "door", cls: "thing", base: w("门", "mén"), cue: { part: "门", art: "gate" } },
+  { concept: "ticket", cls: "thing", base: w("车票", "chēpiào"), cue: { part: "车", art: "wheel" } },
+  { concept: "umbrella", cls: "thing", base: w("雨伞", "yǔsǎn"), cue: { part: "伞", art: "umbrella" } },
+  { concept: "go", cls: "action", base: w("放行", "fàngxíng"), cue: { part: "行", art: "foot" } },
+  { concept: "stop", cls: "action", base: w("停止", "tíngzhǐ"), cue: { part: "止", art: "foot" } },
+  { concept: "open", cls: "action", base: w("打开", "dǎkāi") },
+  { concept: "close", cls: "action", base: w("关闭", "guānbì"), cue: { part: "门", art: "gate" } },
+  { concept: "load", cls: "action", base: w("装载", "zhuāngzài"), cue: { part: "车", art: "wheel" } },
+  { concept: "show", cls: "action", base: w("出示", "chūshì") },
+  { concept: "not", cls: "negation", base: w("别", "bié"), cue: { part: "刂", art: "blade" } },
+];
+
+/** Colours carry strong accusative endings: every noun here is the bare object of an imperative. */
+const GERMAN: readonly Lexeme[] = [
+  { concept: "red", cls: "modifier", base: w("ROT"), masculine: w("ROTEN"), feminine: w("ROTE"), neuter: w("ROTES") },
+  { concept: "blue", cls: "modifier", base: w("BLAU"), masculine: w("BLAUEN"), feminine: w("BLAUE"), neuter: w("BLAUES") },
+  { concept: "green", cls: "modifier", base: w("GRÜN"), masculine: w("GRÜNEN"), feminine: w("GRÜNE"), neuter: w("GRÜNES") },
+  { concept: "yellow", cls: "modifier", base: w("GELB"), masculine: w("GELBEN"), feminine: w("GELBE"), neuter: w("GELBES") },
+  { concept: "white", cls: "modifier", base: w("WEISS"), masculine: w("WEISSEN"), feminine: w("WEISSE"), neuter: w("WEISSES") },
+  { concept: "train", cls: "thing", base: w("ZUG"), gender: "m" },
+  { concept: "express", cls: "thing", base: w("EILZUG"), gender: "m" },
+  { concept: "suitcase", cls: "thing", base: w("GEPÄCK"), gender: "n" },
+  { concept: "door", cls: "thing", base: w("TÜR"), gender: "f" },
+  { concept: "ticket", cls: "thing", base: w("KARTE"), gender: "f" },
+  { concept: "umbrella", cls: "thing", base: w("SCHIRM"), gender: "m" },
+  { concept: "go", cls: "action", base: w("FAHRE") },
+  { concept: "stop", cls: "action", base: w("HALTE") },
+  { concept: "open", cls: "action", base: w("ÖFFNE") },
+  { concept: "close", cls: "action", base: w("SCHLIESSE") },
+  { concept: "load", cls: "action", base: w("LADE") },
+  { concept: "show", cls: "action", base: w("ZEIGE") },
+  { concept: "not", cls: "negation", base: w("NICHT") },
+];
+
 const ROOTS: readonly Lexeme[] = [
   { concept: "far", cls: "modifier", base: w("TELE") },
   { concept: "small", cls: "modifier", base: w("MICRO") },
@@ -115,6 +159,16 @@ const SPANISH_GRAMMAR: Grammar = {
   plain: ["action", "thing", "modifier"],
   negated: ["negation", "action", "thing"],
   boss: ["negation", "action", "thing", "modifier"],
+};
+const MANDARIN_GRAMMAR: Grammar = {
+  plain: ["action", "modifier", "thing"],
+  negated: ["negation", "action", "thing"],
+  boss: ["negation", "action", "modifier", "thing"],
+};
+const GERMAN_GRAMMAR: Grammar = {
+  plain: ["action", "modifier", "thing"],
+  negated: ["action", "thing", "negation"],
+  boss: ["action", "modifier", "thing", "negation"],
 };
 const ROOTS_GRAMMAR: Grammar = {
   plain: ["modifier", "thing", "action"],
@@ -173,10 +227,12 @@ function buildCipher(rng: Rng): Track {
   };
 }
 
-/** Builds a line. Only the cipher consumes `rng`; the other three are fixed real languages. */
+/** Builds a line. Only the cipher consumes `rng`; the other five are fixed real languages. */
 export function buildTrack(id: TrackId, rng: Rng): Track {
   if (id === "japanese") return { id, lexemes: JAPANESE, grammar: JAPANESE_GRAMMAR };
   if (id === "spanish") return { id, lexemes: SPANISH, grammar: SPANISH_GRAMMAR };
+  if (id === "mandarin") return { id, lexemes: MANDARIN, grammar: MANDARIN_GRAMMAR };
+  if (id === "german") return { id, lexemes: GERMAN, grammar: GERMAN_GRAMMAR };
   if (id === "roots") return { id, lexemes: ROOTS, grammar: ROOTS_GRAMMAR };
   return buildCipher(rng);
 }
@@ -200,11 +256,10 @@ export function wordForm(track: Track, concept: ConceptId, context?: Utterance):
   const lex = lexemeOf(track, concept);
   if (!context) return lex.base;
   if (lex.negated && context.concepts.includes("not")) return lex.negated;
-  if (lex.feminine) {
-    const noun = context.concepts.map((c) => lexemeOf(track, c)).find((l) => l.cls === "thing");
-    if (noun?.gender === "f") return lex.feminine;
-  }
-  return lex.base;
+  if (lex.cls !== "modifier") return lex.base;
+  const gender = context.concepts.map((c) => lexemeOf(track, c)).find((l) => l.cls === "thing")?.gender;
+  const agreed = gender === "m" ? lex.masculine : gender === "f" ? lex.feminine : gender === "n" ? lex.neuter : undefined;
+  return agreed ?? lex.base;
 }
 
 /** The finished English word for a root compound (TELE + SCOPE gives TELESCOPE), or null when it is not a real one. */

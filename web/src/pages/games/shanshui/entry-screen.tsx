@@ -1,7 +1,7 @@
 // The frameless title, pause and chapter selection layer of Shanshui, set over the living valley.
 
-import { useEffect, useRef } from "react";
-import { BookOpen, ChevronDown, Star } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, ChevronDown, RotateCcw, Star } from "lucide-react";
 import { navigate } from "@/lib/router";
 import { DAILY_HANZI, MODE_HANZI, fill, gloss, type Copy } from "./copy";
 import { PathStrip, TierBar } from "./daily-path";
@@ -78,16 +78,20 @@ interface EntryScreenProps {
   onSelect: (which: Selection) => void;
   onSpeech: () => void;
   onLexicon: () => void;
+  onReset?: () => void;
   onPlay: () => void;
 }
 
 export function EntryScreen({
   copy, choice, daily, recommended, paused, resumable, coarse, picking, selected, progress,
-  onChoice, onTier, onPicking, onSelect, onSpeech, onLexicon, onPlay,
+  onChoice, onTier, onPicking, onSelect, onSpeech, onLexicon, onReset, onPlay,
 }: EntryScreenProps) {
   const playRef = useRef<HTMLButtonElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
+  const [armReset, setArmReset] = useState(false);
+
+  useEffect(() => setArmReset(false), [choice, onReset]);
 
   useEffect(() => {
     if (!picking) return;
@@ -200,6 +204,21 @@ export function EntryScreen({
               墨典
             </span>
           </button>
+          {onReset && (
+            <button
+              type="button"
+              className="s3d-btn-ghost shanshui-ghost shanshui-quiet"
+              data-testid="shanshui-reset"
+              onClick={() => {
+                if (!armReset) return setArmReset(true);
+                setArmReset(false);
+                onReset();
+              }}
+            >
+              <RotateCcw size={15} aria-hidden />
+              {armReset ? copy.resetConfirm : copy.reset}
+            </button>
+          )}
         </div>
         {!guided && <p className="shanshui-keys">{coarse ? touch : keys}</p>}
       </section>

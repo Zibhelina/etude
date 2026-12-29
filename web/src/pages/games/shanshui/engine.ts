@@ -137,6 +137,7 @@ export interface ShanshuiSession {
   /** Characters of a study step, which replace the selection's own. */
   readonly customEntries: readonly HanziEntry[] | null;
   readonly strictStrokes: boolean;
+  readonly coarse: boolean;
   /** The lesson's characters, then any revisits. Free play holds only the selected character. */
   queue: QueueItem[];
   queueIndex: number;
@@ -192,6 +193,7 @@ export interface SessionOptions {
   /** Teach exactly these characters, in order. An empty list is ignored. */
   readonly customEntries?: readonly HanziEntry[];
   readonly strictStrokes?: boolean;
+  readonly coarse?: boolean;
 }
 
 /** Free play, which wanders from character to character without an end. */
@@ -209,6 +211,7 @@ export function createSession(
     selection,
     customEntries,
     strictStrokes: opts.strictStrokes ?? false,
+    coarse: opts.coarse ?? false,
     queue: entries.map((e) => ({ entryId: e.id, revisit: false })),
     queueIndex: 0,
     phase: "write",
@@ -287,7 +290,7 @@ export function submitStroke(session: ShanshuiSession, drawnPoints: readonly Poi
   if (!entry) return ignored();
 
   const strokeIndex = session.strokeIndex;
-  const strokeResult = checkStroke(drawnPoints, entry.strokes[strokeIndex], { strict: session.strictStrokes });
+  const strokeResult = checkStroke(drawnPoints, entry.strokes[strokeIndex], { strict: session.strictStrokes, coarse: session.coarse });
   if (!strokeResult.accepted) {
     // A stray touch is not an attempt, so it costs nothing.
     if (strokeResult.reason !== "too-short") recordMistake(session, entry);

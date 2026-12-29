@@ -257,7 +257,7 @@ export function useActionMode({ copy, worldRef, audioRef, speak, toast, onGrade,
     const first = run.session.strokeIndex === 0;
     // A stroke that fits the demon on the pad belongs to it, even if another one has just overtaken it.
     const strict = DIFFICULTY_TUNING[run.session.difficulty].strictStrokes;
-    if (run.mode === "demons" && run.session.lockedDemonId === null && shownId.current !== null && checkStroke(points, entry.strokes[0], { strict }).accepted) {
+    if (run.mode === "demons" && run.session.lockedDemonId === null && shownId.current !== null && checkStroke(points, entry.strokes[0], { strict, coarse: run.session.coarse }).accepted) {
       selectDemon(run.session, shownId.current);
     }
     const asked = keyOf(run);

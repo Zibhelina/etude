@@ -4,8 +4,9 @@ import { AWAKENING_KEYS, type AudioEvent, type ToneId } from "./types.ts";
 import { SHANSHUI_VOICE_MAP, type VoiceClip } from "./voice-map.ts";
 
 const MASTER_LEVEL = 0.92;
-const VOICE_LEVEL = 1.15;
-const VOICE_HALL = 0.08;
+const SFX_LEVEL = 0.48;
+const SFX_DUCK = 0.16;
+const VOICE_LEVEL = 1.22;
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 const clamp01 = (v: number) => (v > 0 ? Math.min(1, v) : 0);
 
@@ -36,7 +37,7 @@ const JADE_PARTIALS: Partials = [[1, 1, 1], [2.003, 0.3, 0.6], [3.01, 0.16, 0.34
 const BELL_PARTIALS: Partials = [[1, 1, 1], [1.004, 0.55, 0.95], [2, 0.6, 0.72], [2.76, 0.42, 0.5], [4.07, 0.24, 0.3]];
 const GONG_PARTIALS: Partials = [[1, 1, 1], [1.007, 0.7, 0.95], [1.48, 0.5, 0.8], [2.09, 0.42, 0.65], [2.76, 0.28, 0.5], [3.71, 0.16, 0.4]];
 
-interface Graph extends Record<"master" | "hall" | "ambience" | "waterGain" | "windGain" | "rainGain", GainNode> {
+interface Graph extends Record<"master" | "sfx" | "hall" | "ambience" | "waterGain" | "windGain" | "rainGain", GainNode> {
   ctx: AudioContext;
   noise: AudioBuffer;
   flute: PeriodicWave;
@@ -122,49 +123,49 @@ export class ShanshuiAudio {
   private perform(g: Graph, ev: AudioEvent): void {
     switch (ev.kind) {
       case "stroke-ok":
-        return this.pluck(g, GUZHENG[Math.max(0, ev.strokeIndex) % GUZHENG.length], 0, 0.55);
+        return this.pluck(g, GUZHENG[Math.max(0, ev.strokeIndex) % GUZHENG.length], 0, 0.36);
       case "stroke-miss":
       case "forge-miss":
       case "tone-miss":
         return this.woodenFish(g, WOODEN_FISH[ev.kind]);
       case "forge-pick":
-        return this.jade(g, JADE[Math.min(Math.max(0, ev.step), JADE.length - 1)], 0, 0.24, 1.3);
+        return this.jade(g, JADE[Math.min(Math.max(0, ev.step), JADE.length - 1)], 0, 0.18, 1.2);
       case "forge-complete":
         // Two notes a fifth apart, each doubled a few cents wide so the chord shimmers.
         for (const [k, note] of [81, 88].entries()) {
-          this.jade(g, note, k * 0.07, 0.24, 2.4);
-          this.jade(g, note + 0.06, k * 0.07 + 0.02, 0.14, 2.4);
+          this.jade(g, note, k * 0.07, 0.17, 2.1);
+          this.jade(g, note + 0.06, k * 0.07 + 0.02, 0.1, 2.1);
         }
         break;
       case "char-complete": {
-        this.templeBell(g, 0, 0.34, 4);
+        this.templeBell(g, 0, 0.18, 3.2);
         const notes = GUZHENG.slice(0, 4 + Math.min(4, Math.max(0, ev.combo)));
-        return notes.forEach((note, k) => this.pluck(g, note, 0.12 + k * 0.075, 0.24 + k * 0.012));
+        return notes.forEach((note, k) => this.pluck(g, note, 0.12 + k * 0.075, 0.16 + k * 0.008));
       }
       case "tone-ok":
-        return TONE_CHIMES[ev.tone].forEach((note, k) => this.jade(g, note, k * 0.09, 0.24, 1.5));
+        return TONE_CHIMES[ev.tone].forEach((note, k) => this.jade(g, note, k * 0.085, 0.16, 1.2));
       case "world-awaken": {
-        this.strike(g, 73.4, GONG_PARTIALS, 0, 0.3, 5.5, 0.4);
+        this.strike(g, 73.4, GONG_PARTIALS, 0, 0.24, 4.8, 0.4);
         // Each element starts the cascade at its own place in the chimes.
         const first = AWAKENING_KEYS.indexOf(ev.element);
         for (let k = 0; k < 9; k++) {
           const note = WIND_CHIMES[(first + k * 3) % WIND_CHIMES.length];
-          this.jade(g, note, 0.35 + k * 0.11 + Math.random() * 0.05, 0.055 * (1 - k * 0.06), 1.4);
+          this.jade(g, note, 0.35 + k * 0.11 + Math.random() * 0.05, 0.045 * (1 - k * 0.06), 1.3);
         }
         break;
       }
       case "chapter-clear": {
         const stars = Math.min(3, Math.max(0, Math.round(ev.stars)));
         const phrase = CLEAR_PHRASE.slice(0, 3 + stars * 2);
-        phrase.forEach((note, k) => this.pluck(g, note, k * 0.15, 0.26));
+        phrase.forEach((note, k) => this.pluck(g, note, k * 0.15, 0.2));
         const end = phrase.length * 0.15;
-        for (const note of [62, 69, 74, 78]) this.pluck(g, note, end + (note - 62) * 0.003, 0.15);
-        for (let k = 0; k < Math.max(1, stars); k++) this.templeBell(g, end + k * 0.55, 0.22 + stars * 0.04, 3.5 + stars);
+        for (const note of [62, 69, 74, 78]) this.pluck(g, note, end + (note - 62) * 0.003, 0.12);
+        for (let k = 0; k < Math.max(1, stars); k++) this.templeBell(g, end + k * 0.55, 0.16 + stars * 0.025, 3 + stars);
         break;
       }
       case "ui-tap":
-        this.tone(g, 1180, 0, 0.07, 0.045, 0.72);
-        return this.burst(g, 2100, 3, 0.09, 0.025);
+        this.tone(g, 1180, 0, 0.06, 0.045, 0.72);
+        return this.burst(g, 2100, 3, 0.08, 0.025);
     }
   }
 
@@ -232,10 +233,10 @@ export class ShanshuiAudio {
     const { wind, rain } = this.valley;
     const t = g.ctx.currentTime;
     g.ambience.gain.setTargetAtTime(1, t, 0.5);
-    g.waterGain.gain.setTargetAtTime(0.14 + 0.05 * rain, t, 0.8);
-    g.windTone.frequency.setTargetAtTime(320 + 420 * wind, t, 0.8);
-    g.windGain.gain.setTargetAtTime(0.07 + 0.17 * wind, t, 0.8);
-    g.rainGain.gain.setTargetAtTime(0.3 * rain, t, 0.6);
+    g.waterGain.gain.setTargetAtTime(0.055 + 0.025 * rain, t, 0.8);
+    g.windTone.frequency.setTargetAtTime(300 + 360 * wind, t, 0.8);
+    g.windGain.gain.setTargetAtTime(0.045 + 0.1 * wind, t, 0.8);
+    g.rainGain.gain.setTargetAtTime(0.2 * rain, t, 0.6);
   }
 
   /** Fetches and decodes the sprite once. A failure resolves to null and is forgotten, so a later word can try again. */
@@ -261,13 +262,16 @@ export class ShanshuiAudio {
   private playClip(g: Graph, buffer: AudioBuffer, clip: VoiceClip): void {
     const t = g.ctx.currentTime;
     const seconds = clip[1] + 0.04;
+    // Duck effects and their reverb tail while the word is spoken so chimes never mask the voice.
+    g.sfx.gain.cancelScheduledValues(t);
+    g.sfx.gain.setTargetAtTime(SFX_DUCK, t, 0.012);
+    g.sfx.gain.setTargetAtTime(SFX_LEVEL, t + seconds + 0.05, 0.14);
     const source = new AudioBufferSourceNode(g.ctx, { buffer });
     const fade = new GainNode(g.ctx, { gain: 1 });
     fade.gain.setValueAtTime(1, t + seconds - 0.018);
     fade.gain.linearRampToValueAtTime(0, t + seconds);
     const gain = new GainNode(g.ctx, { gain: VOICE_LEVEL });
     source.connect(fade).connect(gain).connect(g.master);
-    gain.connect(new GainNode(g.ctx, { gain: VOICE_HALL })).connect(g.hall);
     source.onended = () => gain.disconnect();
     source.start(t, clip[0], seconds);
     this.voiceSource = source;
@@ -291,12 +295,18 @@ export class ShanshuiAudio {
     this.voiceGain?.gain.setTargetAtTime(0, now, 0.004);
     this.voiceSource?.stop(now + 0.03);
     this.contourGate?.gain.setTargetAtTime(0, now, 0.012);
+    if (this.graph) {
+      this.graph.sfx.gain.cancelScheduledValues(now);
+      this.graph.sfx.gain.setTargetAtTime(SFX_LEVEL, now, 0.08);
+    }
     this.voiceSource = this.voiceGain = null;
   }
 
   private build(ctx: AudioContext): Graph {
     const master = new GainNode(ctx, { gain: this.muted ? 0 : MASTER_LEVEL });
     master.connect(new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5 })).connect(ctx.destination);
+    const sfx = new GainNode(ctx, { gain: SFX_LEVEL });
+    sfx.connect(master);
     const noise = this.whiteNoise(ctx, 6);
     const ambience = new GainNode(ctx, { gain: 0 });
     ambience.connect(master);
@@ -307,17 +317,17 @@ export class ShanshuiAudio {
       source.connect(tone).connect(gain).connect(ambience);
       return [tone, gain];
     };
-    const [waterTone, waterGain] = layer(bed, "bandpass", 520, 1.1);
-    const [windTone, windGain] = layer(bed, "bandpass", 320, 0.6);
+    const [waterTone, waterGain] = layer(bed, "bandpass", 380, 0.9);
+    const [windTone, windGain] = layer(bed, "bandpass", 300, 0.6);
     const drops = new AudioBufferSourceNode(ctx, { buffer: this.rainPatter(ctx, 5), loop: true });
     const [, rainGain] = layer(drops, "highpass", 900, 0.5);
     // Slow, unrelated drifts keep the stream and the breeze from sounding like a loop.
-    this.drift(ctx, 0.23, 150, waterTone.frequency);
-    this.drift(ctx, 0.09, 110, windTone.frequency);
+    this.drift(ctx, 0.23, 90, waterTone.frequency);
+    this.drift(ctx, 0.09, 90, windTone.frequency);
     bed.start();
     drops.start();
     const flute = ctx.createPeriodicWave(new Float32Array(7), new Float32Array([0, 1, 0.42, 0.24, 0.1, 0.06, 0.03]));
-    return { ctx, master, hall: this.templeHall(ctx, master), noise, flute, strings: new Map(), ambience, waterGain, windTone, windGain, rainGain };
+    return { ctx, master, sfx, hall: this.templeHall(ctx, sfx), noise, flute, strings: new Map(), ambience, waterGain, windTone, windGain, rainGain };
   }
 
   /** Four damped delays feeding each other in a ring: a warm hall with a tail of about two seconds. */
@@ -411,9 +421,9 @@ export class ShanshuiAudio {
     this.voice(g, string, gain, t, t + 2.6);
   }
 
-  /** Sends a one-shot to the room and the hall, and drops its nodes once it ends. */
+  /** Sends a one-shot to the effects bus and the hall, and drops its nodes once it ends. */
   private voice(g: Graph, source: AudioScheduledSourceNode, out: GainNode, start: number, stop: number): void {
-    out.connect(g.master);
+    out.connect(g.sfx);
     out.connect(g.hall);
     source.start(start);
     source.stop(stop);

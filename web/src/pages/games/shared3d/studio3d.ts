@@ -60,6 +60,10 @@ export function createStudioPipeline(
     exposure?: number;
     shadows?: boolean;
     bloom?: StudioBloomOptions;
+    /** Device pixel ratio ceiling, 2 by default. Software rasterizers always stay at 0.5. */
+    maxPixelRatio?: number;
+    /** Share of the drawing buffer's resolution the bloom works at, in (0, 1]. */
+    bloomResolutionScale?: number;
   },
 ): StudioContext {
   const renderer = new THREE.WebGLRenderer({
@@ -71,7 +75,8 @@ export function createStudioPipeline(
   });
 
   const software = !isHeroCaptureMode() && isSoftwareWebGLRenderer(renderer);
-  const maxPixelRatio = software ? 0.5 : 2;
+  const maxPixelRatio = software ? 0.5 : (opts.maxPixelRatio ?? 2);
+  const bloomScale = Math.min(1, Math.max(0.05, opts.bloomResolutionScale ?? 1));
   const dpr = Math.min(window.devicePixelRatio || 1, maxPixelRatio);
   renderer.setPixelRatio(dpr);
   renderer.setSize(Math.max(1, opts.width), Math.max(1, opts.height), false);
@@ -101,13 +106,19 @@ export function createStudioPipeline(
   composer.addPass(renderPass);
 
   const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(Math.max(1, opts.width), Math.max(1, opts.height)),
+    new THREE.Vector2(Math.max(1, opts.width * bloomScale), Math.max(1, opts.height * bloomScale)),
     opts.bloom?.strength ?? 0.62,
     opts.bloom?.radius ?? 0.55,
     opts.bloom?.threshold ?? 0.72,
   );
   if (software) bloomPass.enabled = false;
   composer.addPass(bloomPass);
+
+  // The composer sizes every pass to the full drawing buffer, so a reduced bloom is set again after it.
+  const scaleBloom = (w: number, h: number, ratio: number) => {
+    if (bloomScale < 1) bloomPass.setSize(Math.max(2, w * ratio * bloomScale), Math.max(2, h * ratio * bloomScale));
+  };
+  scaleBloom(opts.width, opts.height, dpr);
 
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
@@ -120,7 +131,8 @@ export function createStudioPipeline(
     renderer.setSize(safeW, safeH, false);
     composer.setPixelRatio(nextDpr);
     composer.setSize(safeW, safeH);
-    bloomPass.resolution.set(safeW, safeH);
+    bloomPass.resolution.set(safeW * bloomScale, safeH * bloomScale);
+    scaleBloom(safeW, safeH, nextDpr);
   };
 
   const dispose = (targetScene: THREE.Scene) => {

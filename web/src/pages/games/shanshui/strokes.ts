@@ -124,12 +124,13 @@ const reject = (reason: StrokeCheckResult["reason"], accuracy = 0): StrokeCheckR
 export function checkStroke(
   drawn: readonly Point2D[],
   template: StrokeTemplate,
-  opts: { strict?: boolean } = {},
+  opts: { strict?: boolean; coarse?: boolean } = {},
 ): StrokeCheckResult {
   const points = drawn.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
   if (points.length === 0 || template.length === 0) return reject("too-short");
 
   const strict = opts.strict ?? false;
+  const finger = opts.coarse ? 1.15 : 1;
   const drawnLength = strokeLength(points);
   const expectedLength = strokeLength(template);
   const a = resampleStroke(points);
@@ -137,7 +138,7 @@ export function checkStroke(
   const offset = distance(centroid(a), centroid(b));
 
   if (isDotTemplate(template)) {
-    const reach = strict ? 0.11 : 0.16;
+    const reach = (strict ? 0.11 : 0.16) * finger;
     if (drawnLength > Math.max(0.32, expectedLength * 2.5)) return reject("wrong-shape");
     if (offset > reach) return reject("out-of-place");
     return { accepted: true, accuracy: clamp01(1 - 0.5 * (offset / reach)), reason: "ok" };
@@ -149,10 +150,10 @@ export function checkStroke(
   const backwards = shapeDeviation([...a].reverse(), b);
   if (directionCosine(a, b) < MIN_DIRECTION || backwards < deviation * 0.6) return reject("wrong-direction");
 
-  const reach = strict ? 0.13 : 0.19;
+  const reach = (strict ? 0.13 : 0.19) * finger;
   if (offset > reach) return reject("out-of-place");
 
-  const tolerance = (0.05 + 0.06 * Math.min(expectedLength, 1.2)) * (strict ? 0.7 : 1);
+  const tolerance = (0.05 + 0.06 * Math.min(expectedLength, 1.2)) * (strict ? 0.7 : 1) * finger;
   const accuracy = 1 - 0.3 * (offset / reach) - 0.4 * (deviation / tolerance);
   // Averages can hide a corner cut straight across, as in the second stroke of 口. A missing hook is still fine.
   const expectedBow = bow(b);

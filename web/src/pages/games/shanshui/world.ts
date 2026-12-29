@@ -119,6 +119,8 @@ export class ShanshuiWorld {
   private readonly mirrorCamera = new THREE.PerspectiveCamera();
   private readonly heroCapture: boolean;
   private readonly calm: boolean;
+  /** A touch device with a real GPU: same scene, fewer pixels. */
+  private readonly mobile: boolean;
 
   /** Built the first time their mode is chosen, and kept until the world goes. */
   private readonly stages = new Map<StageMode, ScenarioStage>();
@@ -154,14 +156,17 @@ export class ShanshuiWorld {
   constructor(canvas: HTMLCanvasElement, width: number, height: number, opts: { heroCapture?: boolean } = {}) {
     this.heroCapture = opts.heroCapture ?? false;
     this.calm = calmMotion();
+    const coarse = !this.heroCapture && typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
     this.camera = new THREE.PerspectiveCamera(FOV, width / Math.max(1, height), 0.2, 260);
     this.studio = createStudioPipeline(canvas, this.scene, this.camera, {
       width,
       height,
       exposure: 1.12,
       bloom: { strength: BLOOM, radius: 0.52, threshold: BLOOM_THRESHOLD },
+      ...(coarse ? { maxPixelRatio: 1.5, bloomResolutionScale: 0.5 } : {}),
     });
     const { renderer, software } = this.studio;
+    this.mobile = coarse && !software;
 
     this.fog = new THREE.FogExp2("#d3d2ae", 0.0098);
     this.scene.fog = this.fog;
@@ -179,7 +184,7 @@ export class ShanshuiWorld {
     this.key = new THREE.DirectionalLight("#ffd092", 3);
     this.key.target.position.set(0, 0, 2);
     this.key.castShadow = !software;
-    this.key.shadow.mapSize.setScalar(2048);
+    this.key.shadow.mapSize.setScalar(this.mobile ? 1024 : 2048);
     this.key.shadow.radius = 4;
     this.key.shadow.bias = -0.0006;
     this.key.shadow.normalBias = 0.05;
@@ -199,7 +204,7 @@ export class ShanshuiWorld {
     this.camera.layers.enable(LABEL_LAYER);
 
     // CPU rasterizers cannot afford a second scene pass; the river falls back to reflecting the sky gradient.
-    this.mirror = software ? null : new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 2 });
+    this.mirror = software ? null : new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: this.mobile ? 0 : 2 });
     if (this.mirror) {
       this.uniforms.uReflection.value = this.mirror.texture;
       this.uniforms.uReflectionOn.value = 1;
@@ -429,7 +434,7 @@ export class ShanshuiWorld {
     this.camera.fov = THREE.MathUtils.radToDeg(half * 2);
     this.applyFrame();
     this.studio.resize(w, h);
-    const scale = Math.min(1, 1100 / w) * 0.85;
+    const scale = Math.min(1, 1100 / w) * (this.mobile ? 0.28 : 0.85);
     this.mirror?.setSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
   }
 

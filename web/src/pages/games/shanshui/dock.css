@@ -496,13 +496,13 @@
 /* Phones and narrow panes: the dock becomes a bottom sheet and the valley keeps the upper half. */
 @container shanshui (max-width: 640px) {
   .shanshui-dock {
-    --pad: clamp(190px, min(264px, 100cqh - 470px), 264px);
+    --pad: clamp(168px, min(236px, 100cqh - 490px), 236px);
     left: 8px;
     right: 8px;
     bottom: max(8px, env(safe-area-inset-bottom));
-    gap: 8px;
+    gap: 6px;
     width: auto;
-    padding: 12px;
+    padding: 10px 12px;
   }
 
   .shanshui-dock.is-free {

@@ -10,6 +10,7 @@ import {
   type DemonActionOutcome, type DemonKind, type DemonSession, type DemonUnit, type LanternSession, type LanternUnit,
   type ListenActionOutcome, type ListenSession,
 } from "../web/src/pages/games/shanshui/modes.ts";
+import { checkStroke } from "../web/src/pages/games/shanshui/strokes.ts";
 import { AWAKENING_KEYS, type ChapterId, type HanziEntry, type Point2D } from "../web/src/pages/games/shanshui/types.ts";
 
 const CHAPTER_IDS: readonly ChapterId[] = ["dawn", "grove", "bond", "sky", "echo", "verse"];
@@ -496,7 +497,9 @@ describe("Lantern Riddles", () => {
     assert.deepEqual(answerLantern(s, wrong), { ok: false, audio: [], world: [] }, "a struck choice does nothing");
     assert.equal(answerLantern(s, 9).ok, false);
 
-    assert.equal(answerLantern(s, pick(lantern, true)).lit, lantern);
+    const lit = answerLantern(s, pick(lantern, true));
+    assert.equal(lit.lit, lantern);
+    assert.deepEqual(lit.audio.map((a) => a.kind), ["tone-ok"], "lantern answer plays a light tone chime without a booming bell");
     assert.deepEqual([s.lit, s.streak, s.lampsLit, s.lanterns.length], [1, 0, 0, 0]);
   });
 
@@ -597,5 +600,14 @@ describe("shanshui atmosphere", () => {
       assert.ok(ambientGap(roll) >= 7 && ambientGap(roll) <= 10);
     }
     assert.equal(ambientLife("journey", "sky", 0), "lightning");
+  });
+
+  it("gives coarse touch input slightly wider placement tolerance without accepting reversed strokes", () => {
+    const tpl = [{ x: 0.15, y: 0.5 }, { x: 0.85, y: 0.5 }];
+    const slightlyOff = [{ x: 0.15, y: 0.7 }, { x: 0.85, y: 0.7 }];
+    assert.equal(checkStroke(slightlyOff, tpl).accepted, false);
+    assert.equal(checkStroke(slightlyOff, tpl, { coarse: true }).accepted, true);
+    const reversed = [{ x: 0.85, y: 0.5 }, { x: 0.15, y: 0.5 }];
+    assert.equal(checkStroke(reversed, tpl, { coarse: true }).accepted, false);
   });
 });

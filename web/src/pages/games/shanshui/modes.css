@@ -476,11 +476,23 @@
 
   .shanshui-dock.is-mode {
     left: 8px;
-    --pad: clamp(180px, min(250px, 100cqh - 560px), 250px);
+    --pad: clamp(164px, min(216px, 100cqh - 580px), 216px);
+  }
+
+  .shanshui-targets {
+    min-height: 66px;
+  }
+
+  .shanshui-target {
+    padding: 6px 10px;
+  }
+
+  .shanshui-hear {
+    min-height: 44px;
   }
 
   .shanshui-riddle.is-lantern {
-    min-height: 112px;
+    min-height: 98px;
   }
 
 }

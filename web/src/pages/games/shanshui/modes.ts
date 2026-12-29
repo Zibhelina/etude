@@ -95,11 +95,13 @@ export interface ModeOptions {
   readonly entries?: readonly HanziEntry[];
   /** Demons (boss included), lanterns or words in the run. Words round up to whole letters. */
   readonly targetTotal?: number;
+  readonly coarse?: boolean;
 }
 
 interface Run {
   scope: ChapterId | "all";
   difficulty: DifficultyTier;
+  readonly coarse: boolean;
   /** Every character the run may ask for. */
   pool: readonly HanziEntry[];
   queue: HanziEntry[];
@@ -127,7 +129,7 @@ function newRun(scope: ChapterId | "all", length: number, seed: number, opts: Mo
   const pool = opts.entries?.length ? [...opts.entries] : poolFor(scope);
   const { hearts } = DIFFICULTY_TUNING[difficulty];
   return {
-    scope, difficulty, pool, queue: deal(pool, length, rngFor(seed, 0)),
+    scope, difficulty, coarse: opts.coarse ?? false, pool, queue: deal(pool, length, rngFor(seed, 0)),
     hearts, maxHearts: hearts, score: 0, finished: false, won: false,
   };
 }
@@ -359,7 +361,7 @@ export function submitDemonStroke(s: DemonSession, drawn: readonly Point2D[]): D
 
   const locked = lockedDemon(s);
   const attempts = (locked ? [locked] : byUrgency(s.demons)).map((demon) => ({
-    demon, result: checkStroke(drawn, promptOf(demon).strokes[locked ? s.strokeIndex : 0], { strict: tuningOf(s).strictStrokes }),
+    demon, result: checkStroke(drawn, promptOf(demon).strokes[locked ? s.strokeIndex : 0], { strict: tuningOf(s).strictStrokes, coarse: s.coarse }),
   }));
   const match = attempts.find((a) => a.result.accepted);
   if (!match) {
@@ -507,7 +509,7 @@ export function stepListenSession(s: ListenSession, dt: number): { timedOut: boo
 export function submitListenStroke(s: ListenSession, drawn: readonly Point2D[]): ListenActionOutcome {
   const entry = currentListenEntry(s);
   if (!entry) return ignored();
-  const result = checkStroke(drawn, entry.strokes[s.strokeIndex], { strict: tuningOf(s).strictStrokes });
+  const result = checkStroke(drawn, entry.strokes[s.strokeIndex], { strict: tuningOf(s).strictStrokes, coarse: s.coarse });
   if (!result.accepted) {
     if (result.reason !== "too-short") s.mistakes++;
     return missStroke(s, result);
@@ -726,7 +728,7 @@ export function answerLantern(s: LanternSession, choiceIndex: number): LanternAc
   const outcome: LanternActionOutcome = {
     ok: true,
     lit: lantern,
-    audio: [{ kind: "tone-ok", tone: entry.tone }, { kind: "char-complete", combo: s.streak }],
+    audio: [{ kind: "tone-ok", tone: entry.tone }],
     world: [
       { kind: "tone-arc", tone: entry.tone, success: true },
       { kind: "talisman-launch", char: entry.char, awaken: "skyLanterns" },

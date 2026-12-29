@@ -86,8 +86,8 @@ export function collectPrecacheAssets(bundle: Record<string, BundleItem>, base: 
   const workerQueue: string[] = [];
   for (const [name, item] of Object.entries(bundle)) {
     if (item.type !== "asset") continue;
-    // A populated library can show any built-in covers, icons, market/course/game covers, and winter backdrops on its first visit.
-    if (item.originalFileNames?.some((path) => /(?:^|\/)(?:assets\/(?:(?:deck-(?:icons|skins)|market-covers|winter|games)\/[^/]+|games\/[^/]+\/capsule|home-horizon)|examples\/courses\/[^/]+\/media\/cover)\.webp$/.test(path.replaceAll("\\", "/")))) files.add(name);
+    // A populated library can show any built-in covers, icons, market/course/game covers, game voice sprites, and winter backdrops on its first visit.
+    if (item.originalFileNames?.some((path) => /(?:^|\/)(?:assets\/(?:(?:deck-(?:icons|skins)|market-covers|winter|games)\/[^/]+|games\/[^/]+\/capsule|home-horizon)|examples\/courses\/[^/]+\/media\/cover)\.webp$|assets\/games\/[^/]+\.mp3$/.test(path.replaceAll("\\", "/")))) files.add(name);
     if (/(^|\/)sqlite3[^/]*\.wasm$/i.test(name)) files.add(name);
     if (/(^|\/)worker(?:-[^/]*)?\.js$/i.test(name)) workerQueue.push(name);
   }

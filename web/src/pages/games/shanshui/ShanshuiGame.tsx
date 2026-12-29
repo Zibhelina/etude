@@ -24,7 +24,7 @@ import { HudBar } from "./hud";
 import { LexiconDrawer } from "./LexiconDrawer";
 import { BiomeBar, DemonDock, LanternDock, ListenDock, ModeCompleteCard, type ActionResult } from "./mode-panels";
 import type { BiomeId, GameMode } from "./modes";
-import { NO_MASTERY, loadProgress, masteredIds, storeProgress, type SavedGame } from "./progress";
+import { NO_MASTERY, freshProgress, hasProgress, loadProgress, masteredIds, storeProgress, type SavedGame } from "./progress";
 import { buildDailyPlan, recommendedDifficulty, DIFFICULTY_TUNING, type DailyStep, type DifficultyTier } from "./srs";
 import { TransitionCurtain } from "./TransitionCurtain";
 import { toneLabel } from "./tones";
@@ -218,7 +218,7 @@ export function ShanshuiGame() {
     const difficulty = step?.difficulty ?? recommendedDifficulty(progressRef.current, next);
     open(next, which, difficulty, step);
     const entries = step?.entryIds.flatMap((id) => entryById(id) ?? []);
-    action.start(next, which === "free" ? "all" : which, { difficulty, entries, targetTotal: step?.targetCount });
+    action.start(next, which === "free" ? "all" : which, { difficulty, entries, targetTotal: step?.targetCount, coarse });
   };
 
   const start = (which: Selection, entryId?: string, step?: DailyStep) => {
@@ -226,7 +226,7 @@ export function ShanshuiGame() {
     action.leave();
     const tier = step?.difficulty ?? recommendedDifficulty(progressRef.current, "journey");
     const next = createSession(which, masteredIds(progressRef.current), {
-      customEntries: step?.entryIds.flatMap((id) => entryById(id) ?? []), strictStrokes: DIFFICULTY_TUNING[tier].strictStrokes,
+      customEntries: step?.entryIds.flatMap((id) => entryById(id) ?? []), strictStrokes: DIFFICULTY_TUNING[tier].strictStrokes, coarse,
     });
     if (entryId) selectFreeChar(next, entryId);
     setSession(next);
@@ -290,6 +290,25 @@ export function ShanshuiGame() {
     setChoice(next);
     if (next === "daily" || next === "journey") setMode("journey");
     enter("menu");
+  };
+  const resetAll = () => {
+    if (busyRef.current) return;
+    window.clearTimeout(revealTimer.current);
+    action.leave();
+    daily.quit();
+    const clean = freshProgress(progressRef.current);
+    progressRef.current = clean;
+    setProgress(clean);
+    storeProgress(clean);
+    setSelected("dawn");
+    setChoice("daily");
+    setMode("journey");
+    setReveal(null);
+    setResult(null);
+    setActionResult(null);
+    setSession(createSession("dawn", []));
+    enter("menu");
+    toast(copy.resetDone);
   };
   /** Shows the world of the chosen mode behind the menu. A paused daily step keeps its own. */
   const choose = (next: Choice) => {
@@ -697,6 +716,7 @@ export function ShanshuiGame() {
               onSelect={setSelected}
               onSpeech={toggleSpeech}
               onLexicon={openLexicon}
+              onReset={hasProgress(progress) ? resetAll : undefined}
               onPlay={play}
             />
           )}

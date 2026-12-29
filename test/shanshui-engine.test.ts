@@ -582,7 +582,10 @@ describe("Shanshui audio while pausing", () => {
     const gain = (name: string) => ({ gain: { setTargetAtTime: (value: number) => value === 0 && silenced.push(name) } });
     const audio = new ShanshuiAudio();
     audio.hush();
-    Object.assign(audio, { graph: { ctx: { currentTime: 0 }, ambience: gain("ambience") }, contourGate: gain("contour") });
+    Object.assign(audio, {
+      graph: { ctx: { currentTime: 0 }, ambience: gain("ambience"), sfx: { gain: { cancelScheduledValues() {}, setTargetAtTime() {} } } },
+      contourGate: gain("contour"),
+    });
     audio.hush();
     assert.deepEqual(silenced, ["ambience", "contour"]);
   });
@@ -623,11 +626,11 @@ describe("Shanshui recorded voice", () => {
 
   /** A small Web Audio stand-in: the context starts suspended and records every slice of the sprite that plays. */
   function setup(t: TestContext, { ok = true, state = "suspended" } = {}) {
-    const log = { clips: [] as Played[], contours: 0, plucks: 0, fetches: 0, decodes: 0, ambience: [] as number[] };
+    const log = { clips: [] as Played[], contours: 0, plucks: 0, fetches: 0, decodes: 0, ambience: [] as number[], sfxDuck: [] as number[] };
     const sprite = {};
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const param = () => ({ setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, setValueCurveAtTime() {} });
+    const param = () => ({ cancelScheduledValues() {}, setValueAtTime() {}, setTargetAtTime() {}, linearRampToValueAtTime() {}, setValueCurveAtTime() {} });
     class FakeNode {
       gain = param();
       frequency = param();
@@ -682,10 +685,11 @@ describe("Shanshui recorded voice", () => {
     }
     const audio = new ShanshuiAudio("voice.mp3");
     const ambience = { gain: { setTargetAtTime: (value: number) => log.ambience.push(value) } };
+    const sfx = { gain: { cancelScheduledValues() {}, setTargetAtTime: (value: number) => log.sfxDuck.push(value) } };
     const strings = { get: () => "string" };
     const node = () => new FakeNode();
     Object.assign(audio, {
-      graph: { ctx, ambience, strings, master: node(), hall: node(), waterGain: node(), windTone: node(), windGain: node(), rainGain: node() },
+      graph: { ctx, ambience, sfx, strings, master: node(), hall: node(), waterGain: node(), windTone: node(), windGain: node(), rainGain: node() },
     });
     return { audio, log, ctx, release };
   }
@@ -786,5 +790,14 @@ describe("Shanshui recorded voice", () => {
     audio.hush();
     await settle();
     assert.deepEqual(log.ambience, [0]);
+  });
+
+  it("ducks sound effects while a recorded word is speaking and restores them afterward", async (t) => {
+    const { audio, log, release } = setup(t, { state: "running" });
+    release();
+    audio.speakMandarin("山", 1);
+    await settle();
+    const [ducked, restored] = log.sfxDuck.slice(-2);
+    assert.ok(log.sfxDuck.length >= 2 && ducked < restored, `expected ducked (${ducked}) < restored (${restored})`);
   });
 });

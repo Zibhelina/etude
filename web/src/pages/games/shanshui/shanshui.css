@@ -13,6 +13,9 @@
   container: shanshui / size;
   background: #7d9c94;
   color: var(--paper);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .shanshui-stage canvas {

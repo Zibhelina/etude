@@ -31,7 +31,8 @@ function setAlpha(el: HTMLElement, v: number) {
     el.style.removeProperty("--sbA");
   } else {
     if (el.dataset.scrolling !== "1") el.dataset.scrolling = "1";
-    el.style.setProperty("--sbA", v >= 1 ? "1" : v.toFixed(3));
+    // --sbA is inherited: changing it on <html> restyles the whole page, so the page's own bar doesn't fade.
+    if (el.localName !== "html") el.style.setProperty("--sbA", v >= 1 ? "1" : v.toFixed(3));
   }
 }
 

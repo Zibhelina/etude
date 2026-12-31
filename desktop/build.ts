@@ -141,6 +141,8 @@ const config: Configuration = {
   nsis: { oneClick: true, perMachine: false, artifactName: "Etude-windows-setup.${ext}" },
   linux: {
     target: ["AppImage", "deb", ...(hasRpmbuild ? ["rpm"] : [])],
+    // Icon themes look for the usual sizes; with only the 1024px one, menus can show none.
+    icon: "build/icons",
     // /usr/bin/etude is the etude command; the app's program gets another name.
     executableName: "etude-desktop",
     category: "Education",

@@ -140,7 +140,7 @@ function OpenNote({ seg }: { seg: Extract<Seg, { kind: "open" }> }) {
   const inEtudex = !!host.docked;
   const dispatchOpen = useCallback(
     (background: boolean) => {
-      const detail: OpenNoteDetail = { note: seg.note, side: seg.side, conv: host.conv, background };
+      const detail: OpenNoteDetail = { note: seg.note, side: seg.side, conv: host.conv, mode: "tab", background };
       window.dispatchEvent(new CustomEvent(OPEN_NOTE_EVENT, { detail }));
       if (!detail.handled && !background) navigate(`/notes?id=${encodeURIComponent(seg.note)}`);
     },

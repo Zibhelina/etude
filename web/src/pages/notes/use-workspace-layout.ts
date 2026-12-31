@@ -355,13 +355,14 @@ export function useWorkspaceNavigation(
       d.handled = true;
       void reloadFor(d.note)
         .catch(() => {})
-        .then(() =>
+        .then(() => {
+          const agentSidebarOpen = Boolean(document.querySelector('[data-shell-root][data-agent-open="true"]'));
           openNoteFromChatRef.current(d.note, {
             background: d.background,
             side: d.side,
-            split: d.mode !== "tab",
-          }),
-        );
+            split: d.mode === "split" || (d.mode !== "tab" && !agentSidebarOpen),
+          });
+        });
     };
     window.addEventListener(OPEN_NOTE_EVENT, h);
     return () => window.removeEventListener(OPEN_NOTE_EVENT, h);

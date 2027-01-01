@@ -7,7 +7,7 @@
 // browser (localStorage `etude.device`); `?device=auto` forgets it. CSS reads `html[data-device]`
 // through the `phone:` and `desktop:` variants in index.css.
 import { useEffect, useState } from "react";
-import { desktopApp, isIOSApp, isNativeApp } from "@/lib/platform";
+import { desktopApp, isIOSApp, isNativeApp } from "./platform.ts";
 
 export type Device = "phone" | "desktop";
 
@@ -118,14 +118,16 @@ export function useNarrow(px = 768) {
 
 /**
  * Dialogs are a bottom sheet on a phone and a centred box on a desktop, whatever the width. Their callers
- * style the centred box with `sm:` (from when the switch was a breakpoint): on a desktop those apply at
- * every width, on a phone they're dropped so the sheet stays a sheet in landscape too.
+ * style the centred box with `sm:` (from when the switch was a breakpoint): on a desktop keep both the
+ * original `sm:` token (so Tailwind's compiled `sm:` rule applies even when the unprefixed utility wasn't
+ * scanned) and the stripped token (so `twMerge` still overrides base `DialogContent` defaults and matches
+ * narrow desktop windows when the bare utility exists). On a phone `sm:` tokens are dropped so the sheet
+ * stays a sheet in landscape too.
  */
-export function dialogClasses(className?: string): string | undefined {
+export function dialogClasses(className?: string, phone = isPhone()): string | undefined {
   if (!className) return className;
-  const phone = isPhone();
   return className
     .split(/\s+/)
-    .flatMap((t) => (t.startsWith("sm:") ? (phone ? [] : [t.slice(3)]) : [t]))
+    .flatMap((t) => (t.startsWith("sm:") ? (phone ? [] : [t, t.slice(3)]) : [t]))
     .join(" ");
 }

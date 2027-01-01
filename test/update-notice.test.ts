@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { UpdateStatus } from "../web/src/lib/api/types/app.ts";
+import { dialogClasses } from "../web/src/lib/device.ts";
 import { resolveUpdateNotice, updateNoticeKey, type UpdateNoticePrefs } from "../web/src/lib/update-notice.ts";
 
 const emptyPrefs: UpdateNoticePrefs = { dismissedKey: null, readKey: null, clearedKey: null, reopenedKey: null };
@@ -63,5 +64,10 @@ describe("update notice popup -> inbox lifecycle", () => {
 
     // A newer release shows as a fresh popup even if the previous release was dismissed or cleared.
     assert.deepEqual(resolveUpdateNotice("desktop:3.12.3", cleared), { key: "desktop:3.12.3", popup: true, reopened: false, inInbox: false, unread: false });
+  });
+
+  it("keeps compiled sm: dialog utilities on desktop while dropping them on phone", () => {
+    assert.equal(dialogClasses("gap-4 sm:max-w-[420px] sm:p-7", false), "gap-4 sm:max-w-[420px] max-w-[420px] sm:p-7 p-7");
+    assert.equal(dialogClasses("gap-4 sm:max-w-[420px] sm:p-7", true), "gap-4");
   });
 });

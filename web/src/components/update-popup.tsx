@@ -31,7 +31,7 @@ export function UpdatePopup({ suppressed = false }: { suppressed?: boolean }) {
       <DialogContent
         data-update-popup
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="gap-4 p-6 sm:max-w-[420px]"
+        className="gap-4 p-6 desktop:max-w-[420px]"
       >
         <DialogHeader className="gap-3">
           <div className="flex items-center gap-2.5">

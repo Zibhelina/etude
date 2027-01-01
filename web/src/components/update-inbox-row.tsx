@@ -100,10 +100,10 @@ export function describeUpdate(
   return null;
 }
 
-function updateAge(checked: string | null | undefined) {
+function updateAge(checked: string | null | undefined, now: number) {
   const ts = checked ? Date.parse(checked) : NaN;
-  const created = Number.isFinite(ts) ? ts : Date.now();
-  const minutes = Math.max(0, Math.floor((Date.now() - created) / 60000));
+  const created = Number.isFinite(ts) ? ts : now;
+  const minutes = Math.max(0, Math.floor((now - created) / 60000));
   const [amount, unit] =
     minutes < 60
       ? ([minutes, "minute"] as const)
@@ -114,7 +114,7 @@ function updateAge(checked: string | null | undefined) {
 }
 
 /** Native Inbox row for a dismissed update; matches InboxRow typography, unread dot, and hover actions. */
-export function InboxUpdateRow({ close }: { close(): void }) {
+export function InboxUpdateRow({ now, close }: { now: number; close(): void }) {
   const { t } = useI18n();
   const { notice, st, webUpdate, busy, phase, update } = useResolvedUpdateNotice();
 
@@ -125,7 +125,7 @@ export function InboxUpdateRow({ close }: { close(): void }) {
   const key = notice.key;
   const unread = notice.unread;
   const checkedAt = st && "checked" in st ? st.checked : null;
-  const when = updateAge(checkedAt);
+  const when = updateAge(checkedAt, now);
 
   return (
     <li

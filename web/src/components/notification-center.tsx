@@ -129,10 +129,10 @@ function NotificationCenter({ offset, close }: { offset: number; close(): void }
   // A read or dismiss can remove the focused control after the refreshed list arrives.
   useLayoutEffect(() => {
     if (document.activeElement !== document.body || !dialog.current?.open) return;
-    const buttons = sheet.current!.querySelectorAll<HTMLButtonElement>("[data-inbox-row] > button");
-    const next = buttons[Math.min(focusedRow.current, buttons.length - 1)];
+    const rows = sheet.current!.querySelectorAll<HTMLElement>("[data-inbox-row]");
+    const next = rows[Math.min(focusedRow.current, rows.length - 1)]?.querySelector<HTMLButtonElement>("button");
     (next ?? sheet.current!.querySelector<HTMLButtonElement>("header button"))?.focus();
-  }, [items, status]);
+  }, [items, status, showUpdateRow, updateNotice.unread]);
 
   return (
     <dialog ref={dialog} aria-labelledby="inbox-heading" data-notification-center onCancel={close}
@@ -186,7 +186,7 @@ function NotificationCenter({ offset, close }: { offset: number; close(): void }
           <ul className="min-h-0 flex-1 divide-y divide-[var(--et-hairline)] overflow-y-auto overscroll-contain">
             {showUpdateRow && (
               <Suspense fallback={null}>
-                <LazyInboxUpdateRow close={close} />
+                <LazyInboxUpdateRow now={now} close={close} />
               </Suspense>
             )}
             {rows.map((item) => <InboxRow key={item.id} item={item} now={now} close={close} />)}

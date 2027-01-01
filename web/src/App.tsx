@@ -453,7 +453,7 @@ export function App() {
       <HolidaySnow hidden={studying} />
       {collectionReady && path !== "/embed" && <NotificationToast />}
       {path !== "/embed" && <WebUpdatePrompt />}
-      {path !== "/embed" && updateNotice.popup && !fullStudy && !inActiveGame && (
+      {path !== "/embed" && updateNotice.popup && (updateNotice.reopened || (!studying && !inActiveGame)) && (
         <Suspense fallback={null}>
           <LazyUpdatePopup />
         </Suspense>

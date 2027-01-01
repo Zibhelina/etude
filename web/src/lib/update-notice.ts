@@ -16,6 +16,7 @@ export interface UpdateNoticePrefs {
 export interface ResolvedUpdateNotice {
   key: string | null;
   popup: boolean;
+  reopened: boolean;
   inInbox: boolean;
   unread: boolean;
 }
@@ -43,14 +44,14 @@ export function updateNoticeKey(st: UpdateStatus | null, webReady = false): stri
 
 /** Pure state resolution: new updates show as a pop-up; dismissing moves them into the Inbox until cleared or updated. */
 export function resolveUpdateNotice(key: string | null, prefs: UpdateNoticePrefs): ResolvedUpdateNotice {
-  if (!key) return { key: null, popup: false, inInbox: false, unread: false };
+  if (!key) return { key: null, popup: false, reopened: false, inInbox: false, unread: false };
   if (prefs.reopenedKey === key) {
     const inInbox = prefs.dismissedKey === key && prefs.clearedKey !== key;
-    return { key, popup: true, inInbox, unread: inInbox && prefs.readKey !== key };
+    return { key, popup: true, reopened: true, inInbox, unread: inInbox && prefs.readKey !== key };
   }
-  if (prefs.clearedKey === key) return { key, popup: false, inInbox: false, unread: false };
-  if (prefs.dismissedKey !== key) return { key, popup: true, inInbox: false, unread: false };
-  return { key, popup: false, inInbox: true, unread: prefs.readKey !== key };
+  if (prefs.clearedKey === key) return { key, popup: false, reopened: false, inInbox: false, unread: false };
+  if (prefs.dismissedKey !== key) return { key, popup: true, reopened: false, inInbox: false, unread: false };
+  return { key, popup: false, reopened: false, inInbox: true, unread: prefs.readKey !== key };
 }
 
 function loadPrefs(): UpdateNoticePrefs {

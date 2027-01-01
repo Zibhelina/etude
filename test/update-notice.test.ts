@@ -43,25 +43,25 @@ describe("update notice popup -> inbox lifecycle", () => {
 
   it("shows a new update as a popup, moves it to unread Inbox on dismiss, and resurfaces for newer releases", () => {
     const key = "desktop:3.12.2";
-    assert.deepEqual(resolveUpdateNotice(key, emptyPrefs), { key, popup: true, inInbox: false, unread: false });
+    assert.deepEqual(resolveUpdateNotice(key, emptyPrefs), { key, popup: true, reopened: false, inInbox: false, unread: false });
 
     // After dismissing the popup, it moves to the Inbox as unread.
     const dismissed: UpdateNoticePrefs = { ...emptyPrefs, dismissedKey: key };
-    assert.deepEqual(resolveUpdateNotice(key, dismissed), { key, popup: false, inInbox: true, unread: true });
+    assert.deepEqual(resolveUpdateNotice(key, dismissed), { key, popup: false, reopened: false, inInbox: true, unread: true });
 
     // Marking read keeps it in the Inbox without an unread badge.
     const read: UpdateNoticePrefs = { ...dismissed, readKey: key };
-    assert.deepEqual(resolveUpdateNotice(key, read), { key, popup: false, inInbox: true, unread: false });
+    assert.deepEqual(resolveUpdateNotice(key, read), { key, popup: false, reopened: false, inInbox: true, unread: false });
 
     // Clicking the Inbox row reopens the popup while preserving Inbox state.
     const reopened: UpdateNoticePrefs = { ...read, reopenedKey: key };
-    assert.deepEqual(resolveUpdateNotice(key, reopened), { key, popup: true, inInbox: true, unread: false });
+    assert.deepEqual(resolveUpdateNotice(key, reopened), { key, popup: true, reopened: true, inInbox: true, unread: false });
 
     // Clearing from Inbox hides both popup and Inbox row for this version.
     const cleared: UpdateNoticePrefs = { ...dismissed, clearedKey: key };
-    assert.deepEqual(resolveUpdateNotice(key, cleared), { key, popup: false, inInbox: false, unread: false });
+    assert.deepEqual(resolveUpdateNotice(key, cleared), { key, popup: false, reopened: false, inInbox: false, unread: false });
 
     // A newer release shows as a fresh popup even if the previous release was dismissed or cleared.
-    assert.deepEqual(resolveUpdateNotice("desktop:3.12.3", cleared), { key: "desktop:3.12.3", popup: true, inInbox: false, unread: false });
+    assert.deepEqual(resolveUpdateNotice("desktop:3.12.3", cleared), { key: "desktop:3.12.3", popup: true, reopened: false, inInbox: false, unread: false });
   });
 });

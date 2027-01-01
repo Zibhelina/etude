@@ -315,12 +315,12 @@ const WEB_UPDATE_EVENT = "etude:web-update";
 /** In the web edition (etude.study/app/), feed a ready service worker into the shared update popup + Inbox flow. */
 export function WebUpdatePrompt() {
   useEffect(() => {
-    const sync = (handle?: WebUpdateHandle, force = false) => {
+    const sync = (handle?: WebUpdateHandle) => {
       const active = handle ?? (globalThis as { __etudeWebUpdate?: WebUpdateHandle }).__etudeWebUpdate ?? null;
-      if (active?.ready) setWebUpdateHandle(active, force);
+      if (active?.ready) setWebUpdateHandle(active, false);
     };
     sync();
-    const onUpdate = (e: Event) => sync((e as CustomEvent<WebUpdateHandle>).detail, true);
+    const onUpdate = (e: Event) => sync((e as CustomEvent<WebUpdateHandle>).detail);
     window.addEventListener(WEB_UPDATE_EVENT, onUpdate);
     return () => window.removeEventListener(WEB_UPDATE_EVENT, onUpdate);
   }, []);

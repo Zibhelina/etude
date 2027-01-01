@@ -622,6 +622,7 @@ html:not(.dark) .dk-stack-backdrop img { opacity: 0.2; }
 .dk-page .dk-hero-actions > button[data-variant=ghost]:hover { background: var(--dk-wash); color: var(--foreground); }
 /* Options keeps its groups above the fold with a one-line identity strip. */
 .dk-hero[data-compact] { grid-template-columns: 48px minmax(0, 1fr); gap: 14px; }
+.dk-hero.is-text-only[data-compact] { grid-template-columns: minmax(0, 1fr); }
 .dk-hero[data-compact] .skin-card { aspect-ratio: 1; border-radius: 12px; }
 .dk-hero[data-compact] .skin-face { box-shadow: none; }
 .dk-hero[data-compact] :is(.dk-aura, .skin-edit, .dk-topic, .dk-tally) { display: none; }

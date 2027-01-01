@@ -42,7 +42,7 @@ function fade(el: HTMLElement, bar: Bar, to: number, ms: number) {
     bar.raf = 0;
   }
   const from = bar.value;
-  if (Math.abs(from - to) < 0.005 || reduced?.matches || ms <= 0) {
+  if (el.localName === "html" || Math.abs(from - to) < 0.005 || reduced?.matches || ms <= 0) {
     bar.value = to;
     setAlpha(el, to);
     return;

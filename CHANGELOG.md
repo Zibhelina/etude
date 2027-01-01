@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.12.3
+
+- **Update Pop-up & Notification Inbox Flow:** Made new Etude releases impossible to miss across Desktop, Git, Package, and Web Edition — new updates open once as a native glass pop-up (bottom sheet on phones, suppressed during active study, games, or embeds), and dismissing them moves the update straight into the notification Inbox with an unread badge, relative timestamp, inline action pill (`Restart now`, `Update`, `Download`, or `Reload`), click-to-reopen details, and full read/clear support across all 18 languages.
+
 ## 3.12.2
 
 - **Database Subpages Beside Ask / Etudex:** Kept database row subpages (full-page, side-peek, and center-peek) bounded to the main workspace so the docked Ask panel and sidebar stay visible and interactive while editing a row, added a parent database breadcrumb in full-page mode, hid desktop peek-mode icons on phones, and published the active database row to Ask context.

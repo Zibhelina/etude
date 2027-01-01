@@ -330,8 +330,8 @@ export function App() {
           data-agent-open={showAgentPanel}
           data-agent-side={panelSide}
           style={{
-            "--agent-offset": !onEtudex && panelMounted && panelSide === "right" ? `${agent.width}px` : "0px",
-            "--agent-left-offset": !onEtudex && panelMounted && panelSide === "left" ? `${agent.width}px` : "0px",
+            "--agent-offset": dockedDesktopPanel && !onEtudex && panelMounted && panelSide === "right" ? `${agent.width}px` : "0px",
+            "--agent-left-offset": dockedDesktopPanel && !onEtudex && panelMounted && panelSide === "left" ? `${agent.width}px` : "0px",
           } as React.CSSProperties}
         >
           {!phone && !inActiveGame && <Sidebar path={path === "/etudex" || path === "/agents/graph" ? "/agents" : path} mode={sbMode} onMode={setSbMode} />}

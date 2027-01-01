@@ -1811,24 +1811,59 @@ html:not(.dark) .db-tile {
 }
 
 /* ================================================================ Row Peek & Page Layout */
-.db-scrim { position: fixed; inset: 0; z-index: 48; background: color-mix(in oklab, var(--background) 45%, transparent); }
+/* Bound row overlays to the main workspace so the sidebar and docked Ask/Etudex panel stay visible and interactive. */
+.db-scrim {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sb-offset, 0px) + var(--agent-left-offset, 0px));
+  right: var(--agent-offset, 0px);
+  z-index: 28;
+  background: color-mix(in oklab, var(--background) 45%, transparent);
+}
 .db-peek {
   position: fixed;
-  inset: 0 0 0 auto;
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: var(--agent-offset, 0px);
   display: flex;
   flex-direction: column;
-  width: min(650px, 94vw);
-  z-index: 49;
+  width: min(650px, calc(100vw - var(--sb-offset, 0px) - var(--agent-offset, 0px) - var(--agent-left-offset, 0px)));
+  max-width: 94vw;
+  z-index: 29;
   outline: none;
   animation: db-glide 320ms var(--et-spring);
   border-radius: 18px 0 0 18px;
   overflow: hidden;
 }
-.db-peek.db-center { inset: 6dvh 0; margin: auto; width: min(790px, 94vw); border-radius: 18px; animation-name: db-appear; }
-.db-peek.db-full { inset: 0; width: auto; border-radius: 0; background: var(--background); border: 0; box-shadow: none; animation-name: db-appear; }
+.db-peek.db-center {
+  top: 6dvh;
+  bottom: 6dvh;
+  left: calc(var(--sb-offset, 0px) + var(--agent-left-offset, 0px));
+  right: var(--agent-offset, 0px);
+  margin: auto;
+  width: min(790px, calc(100vw - var(--sb-offset, 0px) - var(--agent-offset, 0px) - var(--agent-left-offset, 0px) - 32px));
+  border-radius: 18px;
+  animation-name: db-appear;
+}
+.db-peek.db-full {
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sb-offset, 0px) + var(--agent-left-offset, 0px));
+  right: var(--agent-offset, 0px);
+  width: auto;
+  max-width: none;
+  border-radius: 0;
+  background: var(--background);
+  border: 0;
+  box-shadow: none;
+  animation-name: db-appear;
+}
 @keyframes db-glide { from { transform: translate3d(100%, 0, 0); opacity: 0.6; } }
 @keyframes db-appear { from { transform: translate3d(0, 14px, 0); opacity: 0; } }
 .db-peek-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: var(--line); flex: none; }
+.db-ui .db-peek-parent { max-width: 220px; font-weight: 500; }
 .db-peek-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .db-peek-scroll > .db-cover { height: clamp(110px, 16dvh, 200px); }
 .db-sheet { padding: 26px clamp(24px, 4vw, 54px) 94px; width: min(100%, 960px); margin: auto; }
@@ -2169,7 +2204,8 @@ html:not(.dark) .db-tile {
 [data-device=phone] .db-body .note-prose ul[data-type=taskList] > li { min-height: 44px; }
 [data-device=phone] .db-body .note-prose ul[data-type=taskList] > li > label { position: relative; }
 [data-device=phone] .db-body .note-prose ul[data-type=taskList] > li > label::before { content: ""; position: absolute; top: -8px; left: -14px; width: 44px; height: 44px; }
-[data-device=phone] .db-peek { border-radius: 0; inset: 0; width: 100%; padding-top: env(safe-area-inset-top); }
+[data-device=phone] .db-peek { border-radius: 0; inset: 0; width: 100%; max-width: none; padding-top: env(safe-area-inset-top); }
+[data-device=phone] .db-peek-modes { display: none; }
 [data-device=phone] .db-peek-head { padding: 4px; gap: 0; }
 [data-device=phone] .db-peek-head .db-line { gap: 0; }
 [data-device=phone] .db-ui .db-split button:last-child,

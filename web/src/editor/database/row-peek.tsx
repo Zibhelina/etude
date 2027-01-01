@@ -1,5 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Dialog } from "radix-ui";
+import { useMemo, useState } from "react";
 import {
   Archive,
   ArrowRight,
@@ -15,21 +14,20 @@ import {
   GripVertical,
   ImagePlus,
   Link2,
-  Maximize2,
-  PanelRight,
   Pencil,
   Plus,
   Shield,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Square,
   Trash2,
   Unlink,
   X,
 } from "lucide-react";
+import { PeekFrame } from "./peek-frame";
 import { NoteIcon } from "../note-icon";
 import { currentLocale, intlLocale, t as tr } from "@/lib/i18n";
+import { useScreenLines } from "@/lib/screen";
 import { AddPropertyPopover } from "./property";
 import { toast } from "sonner";
 import {
@@ -218,104 +216,7 @@ function VerificationPopoverBody({
   );
 }
 
-type PeekMode = "side" | "center" | "full";
 type Child = { links: NoteLinkOptions; renderEditor?: Editor };
-
-function Frame({
-  children,
-  actions,
-  close,
-  name,
-  side,
-  drawer,
-}: {
-  side?: boolean;
-  children: ReactNode;
-  actions: ReactNode;
-  close: () => void;
-  name: string;
-  drawer?: ReactNode;
-}) {
-  const { peekMode, setPeekMode } = useDb();
-  const [overrideMode, setOverrideMode] = useState<PeekMode | null>(() => (side ? "side" : null));
-  const [fallbackMode, setFallbackMode] = useState<PeekMode>(() => {
-    if (side) return "side";
-    const m = localStorage.getItem("etude.database.peek");
-    return m === "center" || m === "full" ? m : "side";
-  });
-  const mode: PeekMode = overrideMode ?? peekMode ?? fallbackMode;
-
-  const chooseMode = (next: PeekMode) => {
-    setOverrideMode(next);
-    setFallbackMode(next);
-    setPeekMode?.(next);
-    localStorage.setItem("etude.database.peek", next);
-  };
-
-  return (
-    <Dialog.Root open onOpenChange={(v) => !v && close()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="db-scrim" />
-        <Dialog.Content
-          className={"db-peek db-" + mode}
-          aria-describedby={undefined}
-          onEscapeKeyDown={(e) => {
-            const suggestion = document.querySelector(".note-slash-host:not([data-closing])");
-            if (suggestion || document.querySelector(".db-pop[data-state=open],.db-dialog[data-state=open]")) e.preventDefault();
-            suggestion?.dispatchEvent(new Event("dismiss-suggestion"));
-          }}
-          onPointerDownOutside={(e) => {
-            if ((e.target as HTMLElement)?.closest(".db-pop,.db-dialog,.note-slash-host")) e.preventDefault();
-          }}
-        >
-          <Dialog.Title className="sr-only">{name}</Dialog.Title>
-          <div className="db-ui db-peek-head">
-            <div className="db-line">
-              {(
-                [
-                  ["side", PanelRight],
-                  ["center", Square],
-                  ["full", Maximize2],
-                ] as const
-              ).map(([key, Icon]) => (
-                <button
-                  key={key}
-                  aria-pressed={mode === key}
-                  title={dt(key)}
-                  onClick={() => chooseMode(key)}
-                >
-                  <Icon size={16} />
-                </button>
-              ))}
-            </div>
-            {actions}
-            <button title={dt("close")} onClick={close}>
-              <X size={19} />
-            </button>
-          </div>
-          <div className="db-peek-body" style={{ display: "flex", flex: 1, minHeight: 0, overflow: "hidden" }}>
-            <div className="db-peek-scroll">{children}</div>
-            {drawer && (
-              <aside
-                className="db-peek-drawer"
-                style={{
-                  width: "min(320px, 44%)",
-                  flex: "none",
-                  overflowY: "auto",
-                  borderLeft: "var(--line)",
-                  padding: "14px",
-                  background: "var(--card)",
-                }}
-              >
-                {drawer}
-              </aside>
-            )}
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
 
 function Page({
   row,
@@ -727,10 +628,21 @@ export function RowPeek({ row, links, renderEditor, side }: { row: DatabaseRow; 
   const titleProp = db.properties.find((p) => p.type === "title") ?? title;
   const [version, setVersion] = useState(0);
   const [customizeOpen, setLocalCustomize] = useState(false);
+  const [backgrounded, setBackgrounded] = useState(false);
   const setCustomize = (next: boolean) => {
     setLocalCustomize(next);
     if (next && customizeLayoutOpen) setCustomizeLayoutOpen(false);
   };
+
+  const rowTitle = label(row, titleProp);
+  const dbTitle = note.local?.pageTitle || note.title || dt("untitled");
+  useScreenLines(
+    "database-row",
+    useMemo(
+      () => (backgrounded ? null : [`Database page open: "${rowTitle}" (row ${row.id}) in database "${dbTitle}" (note ${note.id})`]),
+      [backgrounded, rowTitle, row.id, dbTitle, note.id],
+    ),
+  );
 
   const close = () => {
     setLocalCustomize(false);
@@ -750,10 +662,12 @@ export function RowPeek({ row, links, renderEditor, side }: { row: DatabaseRow; 
   const verStatus = verProp ? verificationStatus(row.props[verProp.id]) : null;
 
   return (
-    <Frame
+    <PeekFrame
       close={close}
       side={side}
-      name={label(row, titleProp)}
+      name={rowTitle}
+      parentName={dbTitle}
+      onBackgrounded={setBackgrounded}
       drawer={customizeOpen ? <CustomizeLayoutPanel onClose={() => setCustomize(false)} /> : undefined}
       actions={
         <>
@@ -915,7 +829,7 @@ export function RowPeek({ row, links, renderEditor, side }: { row: DatabaseRow; 
         links={links}
         renderEditor={renderEditor}
       />
-    </Frame>
+    </PeekFrame>
   );
 }
 
@@ -1078,7 +992,7 @@ export function NewRows({ links, renderEditor }: Child) {
         </Pop>
       </div>
       {draft && (
-        <Frame
+        <PeekFrame
           name={dt("templates")}
           close={() => set(undefined)}
           actions={
@@ -1131,7 +1045,7 @@ export function NewRows({ links, renderEditor }: Child) {
             links={links}
             renderEditor={renderEditor}
           />
-        </Frame>
+        </PeekFrame>
       )}
     </>
   );

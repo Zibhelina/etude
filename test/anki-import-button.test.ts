@@ -84,7 +84,7 @@ test("Anki import only writes after confirmation, and restores the draft on ever
   assert.equal(document.getElementById(dialog()!.getAttribute("aria-describedby")!)?.textContent, "Sample.APKG");
   await act(async () => { action("cancel").click(); });
   assert.equal(dialog(), null);
-  assert.equal(document.activeElement, document.querySelector("#root button"));
+  assert.ok(document.activeElement === document.querySelector("#root button"), "trigger button regains focus");
   assert.deepEqual(uploads, []);
   await select("broken.apkg");
   await act(async () => { action("import").click(); });

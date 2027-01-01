@@ -360,7 +360,7 @@ test("the mounted inbox filters, marks read, jumps, dismisses and clears against
   await click("[data-inbox-trigger]");
   await t.waitFor(() => assert.ok(find("dialog header button[aria-pressed]")));
   const filter = find("dialog header button[aria-pressed]")!;
-  assert.equal(window.document.activeElement, find("[data-notification-center] section[tabindex='-1']"));
+  assert.ok(window.document.activeElement === find("[data-notification-center] section[tabindex='-1']"), "inbox sheet focused on open");
   assert.equal(find("dialog")?.getAttribute("aria-labelledby"), "inbox-heading");
   assert.ok(window.document.activeElement?.classList.contains("outline-none"));
   assert.equal(find("dialog select"), null);
@@ -376,14 +376,14 @@ test("the mounted inbox filters, marks read, jumps, dismisses and clears against
   filter.focus();
   filter.click();
   await t.waitFor(() => assert.equal(filter.getAttribute("aria-pressed"), "true"));
-  assert.equal(window.document.activeElement, filter);
+  assert.ok(window.document.activeElement === filter, "filter button keeps focus");
   assert.equal(window.document.querySelectorAll("[data-inbox-row]").length, 2);
   assert.ok(!find(`[data-inbox-row="${read.id}"]`));
   find(`[data-inbox-row="${done.id}"] [aria-label="Done"]`)!.focus();
   await click(`[data-inbox-row="${done.id}"] [aria-label="Done"]`);
   await t.waitFor(() => assert.equal(find("[data-inbox-unread]")?.textContent, "1"));
   await t.waitFor(() => assert.equal(window.document.querySelectorAll("[data-inbox-row]").length, 1));
-  assert.equal(window.document.activeElement, find(`[data-inbox-row="${note.id}"] button`));
+  assert.ok(window.document.activeElement === find(`[data-inbox-row="${note.id}"] button`), "next inbox row button focused");
   filter.click();
   await t.waitFor(() => assert.equal(filter.getAttribute("aria-pressed"), "false"));
   assert.ok(find(`[data-inbox-row="${done.id}"]`));

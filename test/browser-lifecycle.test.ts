@@ -1601,7 +1601,7 @@ test("a reset ignores pre-commit reads and accepts progress only from the new fr
     worker.reply(stale, { status: 503, headers: {}, body: new ArrayBuffer(0) });
     await tick();
   });
-  assert.equal(window.document.querySelector("iframe")?.contentWindow, source);
+  assert.ok(window.document.querySelector("iframe")?.contentWindow === source, "iframe contentWindow preserved");
   await post({ kind: "save", state: { lesson: 3 } });
   await React.act(() => {
     window.dispatchEvent(new window.MessageEvent("message", {

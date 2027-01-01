@@ -117,7 +117,7 @@ test("desktop: keep find, tab stops and drag targets; move the expensive content
   name.focus();
   const last = row(279);
   await act(() => changes([...observed].map((target) => ({ target, isIntersecting: target === last }))));
-  assert.equal(document.activeElement, name);
+  assert.ok(document.activeElement === name, "focused deck name stays focused");
   assert.equal(tallies(), 1);
   assert.ok(row(279).querySelector(".dk-tally"));
   await act(() => row(0).querySelector<HTMLButtonElement>("[aria-expanded]")!.click());
@@ -173,7 +173,7 @@ test("drag can reach a cold row without replacing the captured grip on scroll", 
     changes([{ target: row(0), isIntersecting: false }]);
     await new Promise((resolve) => window.requestAnimationFrame(resolve));
   });
-  assert.equal(row(0).querySelector("[data-grip]"), grip);
+  assert.ok(row(0).querySelector("[data-grip]") === grip, "captured grip element preserved");
   assert.equal(last.querySelector("svg"), null);
   await act(async () => { grip.dispatchEvent(new window.PointerEvent("pointerup", { clientY: 228 })); });
   assert.deepEqual(moves.at(-1), ["Set 0", "Set 279", undefined]);

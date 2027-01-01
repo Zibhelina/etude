@@ -174,13 +174,13 @@ test("phone sheet wraps keyboard focus, skips disabled actions and restores the 
   const buttons = dialog.querySelectorAll<HTMLElement>("button:enabled");
   const first = buttons[0], last = buttons[buttons.length - 1];
   assert.ok(first && last && first !== last, "sheet action buttons");
-  assert.equal(document.activeElement, first);
+  assert.ok(document.activeElement === first, "first action button focused");
   await press("Tab", first, { shiftKey: true });
-  assert.equal(document.activeElement, last);
+  assert.ok(document.activeElement === last, "last action button focused");
   await press("Tab", last);
-  assert.equal(document.activeElement, first);
+  assert.ok(document.activeElement === first, "wraps focus to first action button");
   await render(ActionSheet, { open: false, groups });
-  assert.equal(document.activeElement, opener);
+  assert.ok(document.activeElement === opener, "opener regains focus on close");
 });
 
 async function loadArchive(api: object) {

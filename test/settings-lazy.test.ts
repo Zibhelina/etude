@@ -131,7 +131,7 @@ test("the wide page preserves the section index but skips distant controls until
   assert.equal(document.querySelector("#vim-keys, #ai"), null);
   await act(async () => document.querySelector<HTMLElement>('a[data-id="keys"]')!.click());
   assert.ok(document.querySelector("#vim-keys"));
-  assert.equal(document.querySelector("#navigation"), control);
+  assert.ok(document.querySelector("#navigation") === control, "navigation control preserved");
   assert.ok(initial < document.querySelectorAll("*").length / 2, "most of the synthetic page should stay off the initial render path");
 });
 
@@ -139,7 +139,7 @@ async function search(query: string) {
   const input = document.querySelector<HTMLInputElement>('input[type="search"]')!;
   await act(async () => {
     window.dispatchEvent(new window.KeyboardEvent("keydown", { key: "/" }));
-    assert.equal(document.activeElement, input);
+    assert.ok(document.activeElement === input, "search input focused");
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, query);
     input.dispatchEvent(new window.Event("input", { bubbles: true }));
   });

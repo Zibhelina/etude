@@ -561,9 +561,9 @@ test("grouped selection keeps keyboard focus and bulk archive takes one undo acr
   cell.focus();
   await key(cell, "ArrowDown");
   const second = find('[data-row="b"] .db-sticky');
-  assert.equal(window.document.activeElement, second);
+  assert.ok(window.document.activeElement === second, "second row sticky cell focused");
   await act(() => find(".db-head input").click());
-  assert.equal(window.document.activeElement, second);
+  assert.ok(window.document.activeElement === second, "second row sticky cell keeps focus");
   await act(() => find('.db-bulk [title="notes.database.archive"]').click());
   assert.ok(workspace().db.rows.every(r => r.archived));
   await act(async () => { assert.ok(await draft().flush()); });

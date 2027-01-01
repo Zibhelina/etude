@@ -1,18 +1,23 @@
 import { createPortal } from "react-dom";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check, CheckCheck, ChevronsLeft, CircleAlert, CircleCheck, Inbox, Info, ListFilter, MailOpen, Trash2, TriangleAlert, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { fmtDateTime, fmtNumber, fmtRelativeTime, useI18n } from "@/lib/i18n";
 import { openNotification, refreshInbox, updateInbox, useInbox, useUnread, type InboxNotification } from "@/lib/notifications";
+import { clearUpdateFromInbox, markUpdateRead } from "@/lib/update-notice";
 import { badgeNumber } from "@/lib/workbench-status";
 import { cn } from "@/lib/utils";
+import { useResolvedUpdateNotice } from "./update-bar";
+const LazyInboxUpdateRow = lazy(() => import("./update-inbox-row").then((m) => ({ default: m.InboxUpdateRow })));
 
 export const countBadge = "pointer-events-none inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 text-[10.5px] font-semibold leading-none text-background tabular-nums";
 export const railBadge = countBadge + " absolute -top-px -right-px ring-1 ring-sidebar";
 
 export function InboxTrigger({ phone = false, expanded = false }: { phone?: boolean; expanded?: boolean }) {
   const { t } = useI18n();
-  const unread = useUnread();
+  const inboxUnread = useUnread();
+  const { notice: updateNotice } = useResolvedUpdateNotice();
+  const unread = inboxUnread + (updateNotice.inInbox && updateNotice.unread ? 1 : 0);
   const [open, setOpen] = useState(false);
   const [offset, setOffset] = useState(0);
   const label = unread ? t("inbox.count", { n: fmtNumber(unread) }) : t("inbox.title");
@@ -90,10 +95,14 @@ function NotificationCenter({ offset, close }: { offset: number; close(): void }
   const dialog = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLElement>(null);
   const focusedRow = useRef(-1);
-  const { items, unread, status } = useInbox();
+  const { items, unread: inboxUnread, status } = useInbox();
+  const { notice: updateNotice } = useResolvedUpdateNotice();
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [now, setNow] = useState(Date.now);
   const rows = onlyUnread ? items.filter((n) => n.readAt === null) : items;
+  const showUpdateRow = updateNotice.inInbox && (!onlyUnread || updateNotice.unread);
+  const unread = inboxUnread + (updateNotice.inInbox && updateNotice.unread ? 1 : 0);
+  const hasAny = items.length > 0 || updateNotice.inInbox;
 
   useLayoutEffect(() => {
     const el = dialog.current!;
@@ -152,15 +161,21 @@ function NotificationCenter({ offset, close }: { offset: number; close(): void }
             <ListFilter />
             {onlyUnread && <span aria-hidden className="absolute end-1 top-1 size-1.5 rounded-full bg-new" />}
           </Action>
-          <Action label={t("inbox.markAll")} disabled={!unread} onClick={() => void updateInbox(api.notifications.readAll)}><CheckCheck /></Action>
-          <Action label={t("inbox.clear")} disabled={!items.length} onClick={() => void updateInbox(api.notifications.clear)}><Trash2 /></Action>
+          <Action label={t("inbox.markAll")} disabled={!unread} onClick={() => {
+            if (updateNotice.inInbox && updateNotice.unread && updateNotice.key) markUpdateRead(updateNotice.key);
+            if (inboxUnread > 0) void updateInbox(api.notifications.readAll);
+          }}><CheckCheck /></Action>
+          <Action label={t("inbox.clear")} disabled={!hasAny} onClick={() => {
+            if (updateNotice.inInbox && updateNotice.key) clearUpdateFromInbox(updateNotice.key);
+            if (items.length > 0) void updateInbox(api.notifications.clear);
+          }}><Trash2 /></Action>
           <Action label={t("editor.common.close")} onClick={close}><ChevronsLeft /></Action>
         </header>
         {status === "failed" && <div role="alert" className="flex flex-wrap items-center justify-center gap-x-2 border-b border-[var(--et-hairline)] px-3 py-1 text-[13px]">
           {t("inbox.error")}
           <button type="button" className="min-h-8 px-1 font-medium underline underline-offset-4 outline-foreground focus-visible:outline-2 pointer-coarse:min-h-11" onClick={() => void refreshInbox()}>{t("compose.retry")}</button>
         </div>}
-        {rows.length === 0 ? status !== "failed" && (
+        {rows.length === 0 && !showUpdateRow ? status !== "failed" && (
           <div role="status" className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-sm text-foreground/75">
             <span className="grid size-10 place-items-center rounded-full bg-foreground/[0.055] text-muted-foreground">
               {status === "ready" ? <Check className="size-5" /> : <Inbox className="size-5" />}
@@ -169,6 +184,11 @@ function NotificationCenter({ offset, close }: { offset: number; close(): void }
           </div>
         ) : (
           <ul className="min-h-0 flex-1 divide-y divide-[var(--et-hairline)] overflow-y-auto overscroll-contain">
+            {showUpdateRow && (
+              <Suspense fallback={null}>
+                <LazyInboxUpdateRow close={close} />
+              </Suspense>
+            )}
             {rows.map((item) => <InboxRow key={item.id} item={item} now={now} close={close} />)}
           </ul>
         )}

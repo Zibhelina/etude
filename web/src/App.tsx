@@ -1,5 +1,5 @@
 import { shortcutBlocked } from "@/lib/shortcut-blocked";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { navigate, useLocation } from "@/lib/router";
@@ -18,7 +18,8 @@ import { profileFrom, useAgentProfiles, type ProfileView } from "@/lib/agent-pro
 import { loadHoliday } from "@/lib/holiday";
 import { HolidaySnow } from "@/components/holiday-snow";
 import { loadMinimiFace } from "@/lib/minimi-face";
-import { useUpdateDot, WebUpdatePrompt } from "@/components/update-bar";
+import { useResolvedUpdateNotice, useUpdateDot, WebUpdatePrompt } from "@/components/update-bar";
+const LazyUpdatePopup = lazy(() => import("@/components/update-popup").then((m) => ({ default: m.UpdatePopup })));
 import { LAST_NOTES_KEY } from "@/lib/phone-nav";
 import { usePhone, usePhoneKeyboardEffect } from "@/lib/phone";
 import { isLocal } from "@/lib/transport";
@@ -211,6 +212,7 @@ export function App() {
     if (!seated || phone || studying || minimiOff || agent.open) agent.setMini(false);
   }, [seated, phone, studying, minimiOff, agent.open]);
   const updateDot = useUpdateDot();
+  const { notice: updateNotice } = useResolvedUpdateNotice();
   // Bumped after the assistant changed something, so the page remounts and reloads its data.
   const [dataKey, setDataKey] = useState(0);
   useEffect(() => {
@@ -451,6 +453,11 @@ export function App() {
       <HolidaySnow hidden={studying} />
       {collectionReady && path !== "/embed" && <NotificationToast />}
       {path !== "/embed" && <WebUpdatePrompt />}
+      {path !== "/embed" && updateNotice.popup && !fullStudy && !inActiveGame && (
+        <Suspense fallback={null}>
+          <LazyUpdatePopup />
+        </Suspense>
+      )}
       <Toaster
         position="top-center"
         duration={phone ? 2200 : undefined}

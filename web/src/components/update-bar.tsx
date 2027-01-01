@@ -1,7 +1,7 @@
 // Routine updates live in Settings → About. Only an install in progress or an urgent
 // update needs a persistent affordance in the shell.
 // The CLI is `etude update [--check]`. In the desktop app the app's own updater speaks instead (kind "desktop").
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowDownToLine, Check, CircleArrowUp, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -12,17 +12,31 @@ import { cn } from "@/lib/utils";
 import { serverless } from "@/lib/native";
 import { desktopApp, isNativeApp, type DesktopUpdateState } from "@/lib/platform";
 import { fmtNumber, t, useI18n } from "@/lib/i18n";
+import { resolveUpdateNotice, setWebUpdateHandle, updateNoticeKey, useUpdateNoticeStore, type WebUpdateHandle } from "@/lib/update-notice";
+
+const LazyUpdateDetails = lazy(() => import("./update-details").then((m) => ({ default: m.UpdateDetails })));
 
 type Phase = "idle" | "checking" | "updating" | "restarting";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const versionOf = (st: UpdateStatus) => (st.kind === "git" ? `${st.version} (${st.commit})` : st.version);
-const behindOf = (st: UpdateStatus) => (st.kind === "git" ? st.behind : st.kind === "desktop" && st.mode === "self" ? (st.ready ? 1 : 0) : st.latest ? 1 : 0);
+const behindOf = (st: UpdateStatus) =>
+  !st || !("kind" in st) || !st.kind
+    ? 0
+    : st.kind === "git"
+      ? st.behind
+      : st.kind === "desktop" && st.mode === "self"
+        ? st.ready
+          ? 1
+          : 0
+        : st.latest
+          ? 1
+          : 0;
 const DOWNLOAD = "https://etude.study/download";
 
 /** The news in a few words: "3 updates available", "Etude 2.5.1 is out", "Etude 2.5.1 is ready". */
-const headline = (st: UpdateStatus) =>
+export const updateHeadline = (st: UpdateStatus) =>
   st.kind === "git"
     ? t("shell.update.availableCount", { count: st.behind, n: fmtNumber(st.behind) })
     : st.kind === "desktop" && st.ready
@@ -148,90 +162,11 @@ export function useUpdater() {
   return { ...s, busy, behind: !isNativeApp() && s.st ? behindOf(s.st) : 0, check, update };
 }
 
-function openDownloadOutside(e: React.MouseEvent, url: string) {
+export function openDownloadOutside(e: React.MouseEvent, url: string) {
   const outside = desktopApp()?.web?.outside;
   if (!outside) return;
   e.preventDefault();
   void outside(url);
-}
-
-function DesktopDetails({ st }: { st: Extract<UpdateStatus, { kind: "desktop" }> }) {
-  const { t } = useI18n();
-  const text =
-    st.mode === "self"
-      ? t("shell.update.desktopSelfDetail")
-      : st.mode === "system"
-        ? t("shell.update.desktopSystemDetail")
-        : t("shell.update.desktopLinkDetail");
-  return (
-    <div className="px-4 py-3 text-sm">
-      <div className="font-medium">{headline(st)}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{text}</div>
-      {st.mode === "self" ? (
-        <Button size="sm" className="mt-3" onClick={() => void desktopApp()?.updates.restart()}>
-          {t("shell.update.restartNow")}
-        </Button>
-      ) : st.mode === "link" ? (
-        <Button size="sm" className="mt-3" asChild>
-          <a href={st.url} target="_blank" rel="noreferrer" onClick={(e) => openDownloadOutside(e, st.url)}>
-            {t("shell.update.download")}
-          </a>
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-function UpdateDetails({ st, onUpdate }: { st: UpdateStatus; onUpdate(): void }) {
-  const { t, fmtNumber } = useI18n();
-  const version = versionOf(st);
-  if (st.kind === "desktop") return <DesktopDetails st={st} />;
-  if (st.kind !== "git")
-    return (
-      <div className="px-4 py-3 text-sm">
-        <div className="font-medium">{t("shell.update.versionOut", { version: st.latest ?? "" })}</div>
-        <div className="mt-1 text-xs text-muted-foreground">{t("shell.update.packageDetail")}</div>
-        <Button size="sm" className="mt-3" asChild>
-          <a href={st.url} target="_blank" rel="noreferrer" onClick={(e) => openDownloadOutside(e, st.url)}>
-            {t("shell.update.openReleases")}
-          </a>
-        </Button>
-      </div>
-    );
-  const keptCount = st.kept?.length ?? 0;
-  const gitNote =
-    st.blocked ??
-    (keptCount
-      ? t(st.canRestart ? "shell.update.gitKeptCanRestart" : "shell.update.gitKeptRestartAfter", { count: keptCount, n: fmtNumber(keptCount) })
-      : t(st.canRestart ? "shell.update.gitTakesMinute" : "shell.update.gitRestartAfter"));
-  const extraCount = st.behind - st.incoming.length;
-  return (
-    <>
-      <div className="border-b px-4 py-3">
-        <div className="text-sm font-medium">
-          {t("shell.update.gitCommitsHeader", { count: st.behind, n: fmtNumber(st.behind), upstream: st.upstream })}
-        </div>
-        <div className="mt-0.5 text-xs text-muted-foreground">
-          {t("shell.update.gitCommitsDetail", { count: st.behind, version })}
-        </div>
-      </div>
-      <ul className="max-h-56 overflow-y-auto px-4 py-2 text-xs">
-        {st.incoming.map((c) => (
-          <li key={c.sha} className="flex gap-2 py-1">
-            <span className="shrink-0 font-mono text-muted-foreground">{c.sha}</span>
-            <span className="min-w-0 flex-1">{c.subject}</span>
-          </li>
-        ))}
-        {extraCount > 0 && <li className="py-1 text-muted-foreground">{t("shell.update.andMore", { count: extraCount, n: fmtNumber(extraCount) })}</li>}
-      </ul>
-      <div className="flex items-center justify-between gap-3 border-t px-4 py-3">
-        <span className="text-xs text-muted-foreground">{gitNote}</span>
-        <Button size="sm" className="shrink-0" disabled={!!st.blocked} onClick={onUpdate}>
-          {t("shell.update.updateButton")}
-        </Button>
-      </div>
-    </>
-  );
 }
 
 /** Accent-tinted surface for the sidebar button: theme tokens only, no gradient. */
@@ -248,7 +183,7 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
   const { st, busy, behind, phase } = useUpdater();
   const [open, setOpen] = useState(false);
   if (!st || (!busy && !(behind && urgent(st)))) return null;
-  const label = busy ? (phase === "updating" ? t("shell.update.updating") : t("shell.update.restarting")) : st.kind === "git" ? t("shell.update.updateEtude") : headline(st);
+  const label = busy ? (phase === "updating" ? t("shell.update.updating") : t("shell.update.restarting")) : st.kind === "git" ? t("shell.update.updateEtude") : updateHeadline(st);
   const aria = busy ? label : st.kind === "git" ? t("shell.update.gitAvailableAria", { count: st.behind, n: fmtNumber(st.behind) }) : label;
   const button = (
     <button
@@ -288,7 +223,11 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
         </TooltipContent>
       </Tooltip>
       <PopoverContent side="right" align="end" sideOffset={10} className="w-[22rem] max-w-[calc(100vw-2rem)] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
-        <UpdateDetails st={st} onUpdate={() => update(() => setOpen(false))} />
+        {open && (
+          <Suspense fallback={null}>
+            <LazyUpdateDetails st={st} onUpdate={() => update(() => setOpen(false))} />
+          </Suspense>
+        )}
       </PopoverContent>
     </Popover>
   );
@@ -298,6 +237,14 @@ export function SidebarUpdate({ collapsed }: { collapsed: boolean }) {
 export function useUpdateDot() {
   const { st, behind, busy } = useUpdater();
   return busy || (behind > 0 && urgent(st));
+}
+
+export function useResolvedUpdateNotice() {
+  const { st, busy, phase, update } = useUpdater();
+  const { prefs, webUpdate } = useUpdateNoticeStore();
+  const key = updateNoticeKey(st, !!webUpdate?.ready);
+  const notice = resolveUpdateNotice(key, prefs);
+  return { notice, st, webUpdate, busy, phase, update };
 }
 
 /** Settings → About: whether Etude is current, and "Check for updates" / "Review update". */
@@ -319,7 +266,7 @@ export function UpdateSettingsRow() {
         ) : behind ? (
           <>
             <span className="size-1.5 rounded-full bg-highlight" aria-hidden />
-            {headline(st)}
+            {updateHeadline(st)}
           </>
         ) : st.kind === "desktop" && st.mode === "self" && st.latest ? (
           <>
@@ -346,7 +293,11 @@ export function UpdateSettingsRow() {
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-[22rem] max-w-[calc(100vw-2rem)] p-0">
-            <UpdateDetails st={st} onUpdate={() => update(() => setOpen(false))} />
+            {open && (
+              <Suspense fallback={null}>
+                <LazyUpdateDetails st={st} onUpdate={() => update(() => setOpen(false))} />
+              </Suspense>
+            )}
           </PopoverContent>
         </Popover>
       ) : (
@@ -360,60 +311,19 @@ export function UpdateSettingsRow() {
 }
 
 const WEB_UPDATE_EVENT = "etude:web-update";
-const WEB_UPDATE_TOAST_ID = "etude-web-update";
 
-interface WebUpdateHandle {
-  readonly ready: boolean;
-  apply(): void;
-}
-
-/** In the web edition (etude.study/app/), prompt once a waiting service worker is ready to activate. */
+/** In the web edition (etude.study/app/), feed a ready service worker into the shared update popup + Inbox flow. */
 export function WebUpdatePrompt() {
-  const { locale } = useI18n();
-  const shownRef = useRef(false);
-  const dismissedRef = useRef(false);
-
   useEffect(() => {
-    const show = (handle?: WebUpdateHandle, force = false) => {
-      const active = handle ?? (globalThis as { __etudeWebUpdate?: WebUpdateHandle }).__etudeWebUpdate;
-      if (!active?.ready) return;
-      if (force) dismissedRef.current = false;
-      if (dismissedRef.current) return;
-      shownRef.current = true;
-      toast(t("shell.update.ready"), {
-        id: WEB_UPDATE_TOAST_ID,
-        duration: Infinity,
-        onDismiss: () => {
-          dismissedRef.current = true;
-        },
-        action: {
-          label: t("shell.errorBoundary.reload"),
-          onClick: () => active.apply(),
-        },
-      });
+    const sync = (handle?: WebUpdateHandle, force = false) => {
+      const active = handle ?? (globalThis as { __etudeWebUpdate?: WebUpdateHandle }).__etudeWebUpdate ?? null;
+      if (active?.ready) setWebUpdateHandle(active, force);
     };
-    show();
-    const onUpdate = (e: Event) => show((e as CustomEvent<WebUpdateHandle>).detail, true);
+    sync();
+    const onUpdate = (e: Event) => sync((e as CustomEvent<WebUpdateHandle>).detail, true);
     window.addEventListener(WEB_UPDATE_EVENT, onUpdate);
     return () => window.removeEventListener(WEB_UPDATE_EVENT, onUpdate);
   }, []);
-
-  useEffect(() => {
-    if (!shownRef.current || dismissedRef.current) return;
-    const active = (globalThis as { __etudeWebUpdate?: WebUpdateHandle }).__etudeWebUpdate;
-    if (!active?.ready) return;
-    toast(t("shell.update.ready"), {
-      id: WEB_UPDATE_TOAST_ID,
-      duration: Infinity,
-      onDismiss: () => {
-        dismissedRef.current = true;
-      },
-      action: {
-        label: t("shell.errorBoundary.reload"),
-        onClick: () => active.apply(),
-      },
-    });
-  }, [locale]);
 
   return null;
 }

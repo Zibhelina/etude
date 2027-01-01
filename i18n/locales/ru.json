@@ -9057,6 +9057,7 @@
   },
   "shell.update.gitRestartAfter": "После этого перезапустите Etude.",
   "shell.update.gitTakesMinute": "Займёт около минуты.",
+  "shell.update.laterInInbox": "Если закрыть окно, обновление переместится во Входящие.",
   "shell.update.newCount": {
     "one": "{n} новое",
     "few": "{n} новых",
@@ -9086,6 +9087,7 @@
   "shell.update.updating": "Обновление…",
   "shell.update.versionOut": "Вышла версия Etude {version}",
   "shell.update.versionReady": "Версия Etude {version} готова",
+  "shell.update.webReadyDetail": "Новая версия Etude готова. Перезагрузите страницу, чтобы перейти на неё.",
   "stats.action.browse": "Обзор",
   "stats.action.practice": "Потренироваться",
   "stats.action.practiceCount": "Тренировать {n}",

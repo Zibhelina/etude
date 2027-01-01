@@ -8127,6 +8127,7 @@
   },
   "shell.update.gitRestartAfter": "Mulai ulang Etude setelahnya.",
   "shell.update.gitTakesMinute": "Memerlukan waktu sekitar satu menit.",
+  "shell.update.laterInInbox": "Menutup jendela ini memindahkan pembaruan ke Kotak Masuk.",
   "shell.update.newCount": {
     "other": "{n} baru"
   },
@@ -8150,6 +8151,7 @@
   "shell.update.updating": "Memperbarui…",
   "shell.update.versionOut": "Etude {version} telah dirilis",
   "shell.update.versionReady": "Etude {version} siap",
+  "shell.update.webReadyDetail": "Versi baru Etude sudah siap. Muat ulang untuk beralih ke versi tersebut.",
   "stats.action.browse": "Jelajahi",
   "stats.action.practice": "Latihan",
   "stats.action.practiceCount": "Latihan {n}",

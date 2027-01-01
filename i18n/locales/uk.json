@@ -9057,6 +9057,7 @@
   },
   "shell.update.gitRestartAfter": "Перезапустіть Etude після цього.",
   "shell.update.gitTakesMinute": "Це займе близько хвилини.",
+  "shell.update.laterInInbox": "Якщо закрити вікно, оновлення переміститься у Вхідні.",
   "shell.update.newCount": {
     "one": "{n} новий",
     "few": "{n} нові",
@@ -9086,6 +9087,7 @@
   "shell.update.updating": "Оновлення…",
   "shell.update.versionOut": "Вийшла версія Etude {version}",
   "shell.update.versionReady": "Версія Etude {version} готова",
+  "shell.update.webReadyDetail": "Нова версія Etude готова. Перезавантажте сторінку, щоб перейти на неї.",
   "stats.action.browse": "Переглянути",
   "stats.action.practice": "Тренуватися",
   "stats.action.practiceCount": "Тренуватися ({n})",

@@ -8127,6 +8127,7 @@
   },
   "shell.update.gitRestartAfter": "更新後請重新啟動 Etude。",
   "shell.update.gitTakesMinute": "約需一分鐘。",
+  "shell.update.laterInInbox": "關閉後，此更新會移至你的收件匣。",
   "shell.update.newCount": {
     "other": "{n} 項更新"
   },
@@ -8150,6 +8151,7 @@
   "shell.update.updating": "更新中…",
   "shell.update.versionOut": "Etude {version} 已推出",
   "shell.update.versionReady": "Etude {version} 已準備就緒",
+  "shell.update.webReadyDetail": "新版本 Etude 已就緒。重新載入即可切換。",
   "stats.action.browse": "瀏覽",
   "stats.action.practice": "練習",
   "stats.action.practiceCount": "練習 {n} 張",

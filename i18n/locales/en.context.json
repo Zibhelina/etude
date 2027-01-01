@@ -34559,6 +34559,11 @@
     "description": "Footer note in the git update popover estimating duration when Etude restarts automatically.",
     "kind": "sentence"
   },
+  "shell.update.laterInInbox": {
+    "description": "Short note inside the update pop-up explaining that dismissing it moves the update into the notification Inbox.",
+    "kind": "sentence",
+    "maxChars": 72
+  },
   "shell.update.newCount": {
     "description": "Suffix in the collapsed sidebar update tooltip showing how many new commits are available.",
     "kind": "label",
@@ -34655,6 +34660,11 @@
     "vars": {
       "version": "New Etude version number, e.g. 2.5.1"
     }
+  },
+  "shell.update.webReadyDetail": {
+    "description": "Description inside the update pop-up and Inbox row when a new Web Edition service worker is ready to activate.",
+    "kind": "sentence",
+    "maxChars": 80
   },
   "stats.action.browse": {
     "description": "Row button in the weak tags list that opens the Browse screen filtered to that tag.",

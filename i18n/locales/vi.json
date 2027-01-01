@@ -8419,6 +8419,7 @@
   },
   "shell.update.gitRestartAfter": "Khởi động lại Etude sau đó.",
   "shell.update.gitTakesMinute": "Mất khoảng một phút.",
+  "shell.update.laterInInbox": "Đóng thông báo này sẽ chuyển bản cập nhật vào Hộp thư đến.",
   "shell.update.newCount": {
     "one": "{n} mới",
     "other": "{n} mới"
@@ -8444,6 +8445,7 @@
   "shell.update.updating": "Đang cập nhật…",
   "shell.update.versionOut": "Etude {version} đã phát hành",
   "shell.update.versionReady": "Etude {version} đã sẵn sàng",
+  "shell.update.webReadyDetail": "Phiên bản Etude mới đã sẵn sàng. Tải lại để chuyển sang phiên bản mới.",
   "stats.action.browse": "Duyệt",
   "stats.action.practice": "Luyện tập",
   "stats.action.practiceCount": "Luyện tập {n}",

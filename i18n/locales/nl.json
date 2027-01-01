@@ -8437,6 +8437,7 @@
   },
   "shell.update.gitRestartAfter": "Start Etude daarna opnieuw.",
   "shell.update.gitTakesMinute": "Duurt ongeveer een minuut.",
+  "shell.update.laterInInbox": "Als je dit sluit, wordt deze update naar je Inbox verplaatst.",
   "shell.update.newCount": {
     "one": "{n} nieuw",
     "other": "{n} nieuw"
@@ -8462,6 +8463,7 @@
   "shell.update.updating": "Bijwerken…",
   "shell.update.versionOut": "Etude {version} is uit",
   "shell.update.versionReady": "Etude {version} staat klaar",
+  "shell.update.webReadyDetail": "Er staat een nieuwe versie van Etude klaar. Herlaad om over te schakelen.",
   "stats.action.browse": "Bladeren",
   "stats.action.practice": "Oefenen",
   "stats.action.practiceCount": "{n} oefenen",

@@ -8437,6 +8437,7 @@
   },
   "shell.update.gitRestartAfter": "Ardından Etude'ü yeniden başlatın.",
   "shell.update.gitTakesMinute": "Yaklaşık bir dakika sürer.",
+  "shell.update.laterInInbox": "Kapatıldığında bu güncelleme Gelen kutunuza taşınır.",
   "shell.update.newCount": {
     "one": "{n} yeni",
     "other": "{n} yeni"
@@ -8462,6 +8463,7 @@
   "shell.update.updating": "Güncelleniyor…",
   "shell.update.versionOut": "Etude {version} çıktı",
   "shell.update.versionReady": "Etude {version} hazır",
+  "shell.update.webReadyDetail": "Etude’ün yeni sürümü hazır. Geçmek için sayfayı yenileyin.",
   "stats.action.browse": "Göz at",
   "stats.action.practice": "Alıştırma yap",
   "stats.action.practiceCount": "Alıştırma ({n})",

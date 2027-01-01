@@ -8437,6 +8437,7 @@
   },
   "shell.update.gitRestartAfter": "Restart Etude afterwards.",
   "shell.update.gitTakesMinute": "Takes about a minute.",
+  "shell.update.laterInInbox": "Dismissing moves this update to your Inbox.",
   "shell.update.newCount": {
     "one": "{n} new",
     "other": "{n} new"
@@ -8462,6 +8463,7 @@
   "shell.update.updating": "Updating…",
   "shell.update.versionOut": "Etude {version} is out",
   "shell.update.versionReady": "Etude {version} is ready",
+  "shell.update.webReadyDetail": "A new version of Etude is ready. Reload to switch to it.",
   "stats.action.browse": "Browse",
   "stats.action.practice": "Practice",
   "stats.action.practiceCount": "Practice {n}",

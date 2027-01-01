@@ -8437,6 +8437,7 @@
   },
   "shell.update.gitRestartAfter": "बाद में Etude को पुनः प्रारंभ करें।",
   "shell.update.gitTakesMinute": "लगभग एक मिनट लगेगा।",
+  "shell.update.laterInInbox": "इसे बंद करने पर यह अपडेट आपके इनबॉक्स में चला जाएगा।",
   "shell.update.newCount": {
     "one": "{n} नया",
     "other": "{n} नए"
@@ -8462,6 +8463,7 @@
   "shell.update.updating": "अपडेट हो रहा है…",
   "shell.update.versionOut": "Etude {version} आ गया है",
   "shell.update.versionReady": "Etude {version} तैयार है",
+  "shell.update.webReadyDetail": "Etude का नया संस्करण तैयार है। उस पर स्विच करने के लिए रीलोड करें।",
   "stats.action.browse": "ब्राउज़ करें",
   "stats.action.practice": "अभ्यास करें",
   "stats.action.practiceCount": "{n} का अभ्यास करें",

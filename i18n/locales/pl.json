@@ -9057,6 +9057,7 @@
   },
   "shell.update.gitRestartAfter": "Uruchom potem Etude ponownie.",
   "shell.update.gitTakesMinute": "Zajmie to około minuty.",
+  "shell.update.laterInInbox": "Zamknięcie przeniesie tę aktualizację do Skrzynki odbiorczej.",
   "shell.update.newCount": {
     "one": "{n} nowy",
     "few": "{n} nowe",
@@ -9086,6 +9087,7 @@
   "shell.update.updating": "Aktualizowanie…",
   "shell.update.versionOut": "Etude {version} jest już dostępne",
   "shell.update.versionReady": "Etude {version} jest gotowe",
+  "shell.update.webReadyDetail": "Nowa wersja Etude jest gotowa. Odśwież, aby się na nią przełączyć.",
   "stats.action.browse": "Przeglądaj",
   "stats.action.practice": "Ćwicz",
   "stats.action.practiceCount": "Ćwicz {n}",

@@ -8127,6 +8127,7 @@
   },
   "shell.update.gitRestartAfter": "完了後に Etude を再起動してください。",
   "shell.update.gitTakesMinute": "約1分かかります。",
+  "shell.update.laterInInbox": "閉じると、このアップデートは受信トレイに移動します。",
   "shell.update.newCount": {
     "other": "{n}件の新着"
   },
@@ -8150,6 +8151,7 @@
   "shell.update.updating": "アップデート中…",
   "shell.update.versionOut": "Etude {version} が公開されました",
   "shell.update.versionReady": "Etude {version} の準備ができました",
+  "shell.update.webReadyDetail": "新しいバージョンの Etude の準備ができました。再読み込みして切り替えてください。",
   "stats.action.browse": "ブラウズ",
   "stats.action.practice": "練習",
   "stats.action.practiceCount": "練習 {n}",

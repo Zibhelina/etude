@@ -8127,6 +8127,7 @@
   },
   "shell.update.gitRestartAfter": "이후 Etude를 재시작해 주세요.",
   "shell.update.gitTakesMinute": "약 1분 정도 걸려요.",
+  "shell.update.laterInInbox": "닫으면 이 업데이트가 받은편지함으로 이동합니다.",
   "shell.update.newCount": {
     "other": "새 커밋 {n}개"
   },
@@ -8150,6 +8151,7 @@
   "shell.update.updating": "업데이트 중…",
   "shell.update.versionOut": "Etude {version} 출시",
   "shell.update.versionReady": "Etude {version} 준비 완료",
+  "shell.update.webReadyDetail": "새 버전의 Etude가 준비되었습니다. 새로고침하여 전환하세요.",
   "stats.action.browse": "탐색",
   "stats.action.practice": "연습",
   "stats.action.practiceCount": "{n}개 연습",

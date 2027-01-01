@@ -8748,6 +8748,7 @@
   },
   "shell.update.gitRestartAfter": "Redémarrez Etude ensuite.",
   "shell.update.gitTakesMinute": "Cela prend environ une minute.",
+  "shell.update.laterInInbox": "Fermer cette fenêtre déplace la mise à jour dans votre boîte de réception.",
   "shell.update.newCount": {
     "one": "{n} nouveau",
     "many": "{n} nouveaux",
@@ -8775,6 +8776,7 @@
   "shell.update.updating": "Mise à jour…",
   "shell.update.versionOut": "Etude {version} est sorti",
   "shell.update.versionReady": "Etude {version} est prêt",
+  "shell.update.webReadyDetail": "Une nouvelle version d’Etude est prête. Rechargez la page pour l’utiliser.",
   "stats.action.browse": "Parcourir",
   "stats.action.practice": "S’entraîner",
   "stats.action.practiceCount": "S’entraîner ({n})",

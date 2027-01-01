@@ -8747,6 +8747,7 @@
   },
   "shell.update.gitRestartAfter": "Reinicia Etude después.",
   "shell.update.gitTakesMinute": "Tarda alrededor de un minuto.",
+  "shell.update.laterInInbox": "Al descartar, esta actualización pasa a tu Bandeja de entrada.",
   "shell.update.newCount": {
     "one": "{n} nuevo",
     "many": "{n} nuevos",
@@ -8774,6 +8775,7 @@
   "shell.update.updating": "Actualizando…",
   "shell.update.versionOut": "Ya salió Etude {version}",
   "shell.update.versionReady": "Etude {version} está listo",
+  "shell.update.webReadyDetail": "Hay una nueva versión de Etude lista. Recarga para cambiar a ella.",
   "stats.action.browse": "Explorar",
   "stats.action.practice": "Practicar",
   "stats.action.practiceCount": "Practicar {n}",

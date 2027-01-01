@@ -777,6 +777,8 @@ export function NoteEditor({ doc, onChange, onChangeLazy, editorRef, onEscapeUp,
     editable,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
+    // Its built-in rules are in notebook-prose.css, without the ones that restyle the whole page.
+    injectCSS: false,
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },

@@ -206,6 +206,9 @@ html.dark {
   [data-scrolling]::-webkit-scrollbar-thumb {
     background-color: color-mix(in oklab, var(--foreground) calc(var(--sbA, 1) * 16%), transparent);
   }
+  html[data-scrolling]::-webkit-scrollbar-thumb {
+    background-color: color-mix(in oklab, var(--foreground) 16%, transparent);
+  }
   [data-scrolling]::-webkit-scrollbar-thumb:active {
     background-color: color-mix(in oklab, var(--foreground) calc(var(--sbA, 1) * 26%), transparent);
   }
